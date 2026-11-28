@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143528" />
-  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.7.3</title>
+  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.7.3.1</title>
 
   <!-- 8 Eğitim & Okuma Yazı Tipi (Offline'da sistem fontlarına sorunsuz düşer) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1722,7 +1722,7 @@
           </div>
           <div>
             <div class="brand-title">Sohbet Okulu</div>
-            <div class="brand-sub">Ders stüdyosu · v4.7.3</div>
+            <div class="brand-sub">Ders stüdyosu · v4.7.3.1</div>
           </div>
         </div>
         <button class="sidebar-collapse-icon" onclick="toggleSidebar()" title="Sol Paneli Daralt">◧</button>
@@ -2106,11 +2106,11 @@
     </div>
   </div>
 
-  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.7.3) -->
+  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.7.3.1) -->
   <div class="modal-backdrop" id="backupModal">
     <div class="modal-box" style="max-width:680px;">
       <div class="modal-head">
-        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.7.3)</strong>
+        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.7.3.1)</strong>
         <button class="card-mini-btn" onclick="closeModal('backupModal')">✕ Kapat</button>
       </div>
 
@@ -2154,7 +2154,12 @@
         <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📜 Sürüm Notları (Son 3 Güncelleme)</div>
 
         <div class="changelog-item">
-          <span class="changelog-ver">v4.7.3 — Bölüm Bazlı Konum İşaretçisi (Marker) &amp; Klasör Aç/Kapa Düzeltmesi (Güncel)</span>
+          <span class="changelog-ver">v4.7.3.1 — Başlık + Paragraf Çoklu Vurgu (Marker) Düzeltmesi (Güncel)</span>
+          Başlık (<code>H1–H4</code>) ve altındaki paragraf/liste birlikte seçilip fosforlu kalemle (marker) boyandığında <code>range.extractContents()</code> nedeniyle blokların bölünmesi ve üst/altta boş renk lekesi kalması sorunu giderildi; <code>applyHighlight()</code> yalnızca seçili metin düğümlerini boyar, <code>removeHighlight()</code> çoklu vurguları biçimi bozmadan temizler.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.7.3 — Bölüm Bazlı Konum İşaretçisi (Marker) &amp; Klasör Aç/Kapa Düzeltmesi</span>
           Tek karttan oluşan uzun notlarda da çalışabilmesi için <strong>🚩 Buraya geldim</strong> butonu akıllı bölüm seçicisiyle (<code>openCardSectionMarkerPicker</code>) birleştirildi ve metin seçim çubuğuna doğrudan kart içi <code>📍 Buraya Kadar Geldim</code> işaretçisi (<code>.so-progress-marker</code>, <code>placeProgressMarkerAtSelection</code>) eklendi (çok kartlı notlarda eski kartlar <code>✓ Geçildi</code> kalırken işaretli kart içi yüzdeyle birlikte hesaplanır); <code>ensureNotesHaveValidFolders()</code> ve <code>cloud.js</code> içinde <code>Kurtarılan Klasör</code> daraltma (<code>collapsed</code>) durumunun sıfırlanmasına yol açan hata giderildi.
         </div>
 
@@ -2163,14 +2168,13 @@
           PC'de sol panel adlandırma ve buton tepkilerindeki hantallık giderildi: adlandırma/sıralama/klasör işlemlerinde editörü ve KaTeX formüllerini baştan çizen gereksiz <code>renderAll()</code> çağrıları kaldırıldı; IndexedDB bağlantısı önbelleğe alındı ve <code>localStorage</code> 5 MB senkron takılma eşiği devreden çıkarılarak <code>JSON.stringify</code> tamamen bekleme süresine taşındı; PC Chrome'da yazım alanını yavaşlatan <code>content-visibility: auto</code> kaldırıldı; tam ZIP ve JSON yedekleri artık tüm alt klasör ağacını ve gruplamaları iç içe korur.
         </div>
 
+        <details style="margin-top:8px;">
+          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.7.1 → v1.0.0)</summary>
+          <div style="margin-top:8px;">
         <div class="changelog-item">
           <span class="changelog-ver">v4.7.1 — Engelli Çalışma Parkuru &amp; İlerleme İşaretçisi ("Buraya Geldim")</span>
           Her kartın üst araç çubuğuna <strong>🚩 Buraya geldim</strong> (<code>toggleNoteProgressCheckpoint</code>) butonu ve not tepesindeki sabit gezinti çubuğuna animasyonlu kıvrımlı engel rotası (🚩 → 🪨 → 🌉 → ⚡ → 🏆), <code>%</code> tamamlama sayacı, doğrudan konuma atlama (<code>📍 Git</code>) ve aşama kutlama mesajları eklendi; ilerleme bilgisi (<code>progressBlockId</code>) buluta ve bağımsız HTML çıktısına da kaydedilir.
         </div>
-
-        <details style="margin-top:8px;">
-          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.7.0 → v1.0.0)</summary>
-          <div style="margin-top:8px;">
         <div class="changelog-item">
           <span class="changelog-ver">v4.7.0 — iPad/WebKit Performans Optimizasyonu, Tarihli Bulut Yedekleri, Yönetici Çöp Kutusu &amp; Sol Panel İçi Düzenleme</span>
           iPad Chrome/WebKit takılmalarını gidermek için tekil JSON serileştirme, geciktirmeli IndexedDB yazımı, aktif-not kapsamlı hafif <code>pushUndo()</code>, <code>content-visibility: auto</code> ve dokunmatik ekranlarda hafifletilmiş katmanlar eklendi; <strong>☁️ Buluta Yedekle</strong> (parçalı snapshot) + <strong>tarihli bulut yedek seçicisi</strong> eklendi; yalnızca sahip hesabına özel otomatik kapasite korumalı <strong>🗑️ Çöp Kutusu</strong> eklendi; aynı klasör içinde sürükle-bırak/oklarla özel not sıralama ve sol panelden doğrudan <strong>satır içi klasör/not adı değiştirme</strong> eklendi.
@@ -2386,7 +2390,7 @@
 
   <script>
     /* ==========================================================================
-       SOHBET OKULU v4.7.3 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
+       SOHBET OKULU v4.7.3.1 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
        ========================================================================== */
     const DB_KEY = 'ders_studyosu_db_v1';
     const IDB_NAME = 'SohbetOkuluMasterIDB';
@@ -2405,7 +2409,7 @@
     const ROMANS = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.'];
 
     let db = {
-      version: '4.7.3',
+      version: '4.7.3.1',
       folders: [],
       notes: [],
       activeNoteId: null,
@@ -2694,7 +2698,7 @@
 
       if (parsed) {
         db = {
-          version: '4.7.3',
+          version: '4.7.3.1',
           folders: Array.isArray(parsed.folders) ? parsed.folders : [],
           notes: Array.isArray(parsed.notes) ? parsed.notes : [],
           activeNoteId: parsed.activeNoteId || null,
@@ -3025,7 +3029,7 @@
     });
 
     function saveDatabase(triggerCloud = true, immediatePersist = false) {
-      db.version = '4.7.3';
+      db.version = '4.7.3.1';
       persistPending = true;
 
       if (immediatePersist) {
@@ -6212,7 +6216,7 @@
 
     function applyHighlight(cls) {
       const sel = window.getSelection();
-      if (!sel || sel.isCollapsed) return;
+      if (!sel || sel.isCollapsed || !sel.rangeCount) return;
       const range = sel.getRangeAt(0);
       const editableEl = (range.commonAncestorContainer.nodeType === 1
         ? range.commonAncestorContainer
@@ -6220,12 +6224,57 @@
       if (!editableEl) return;
 
       pushUndo();
-      const mark = document.createElement('mark');
-      mark.className = cls;
-      const frag = range.extractContents();
-      mark.appendChild(frag);
-      range.insertNode(mark);
 
+      // Tek metin düğümü içinde seçimse hızlı böl-sar; çoklu başlık/paragraf seçiminde blok yapısını bozmadan yalnız metin düğümlerini boya
+      const textTargets = [];
+      const walker = document.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT, {
+        acceptNode: (tn) => {
+          if (!tn.nodeValue || !/\S/.test(tn.nodeValue)) return NodeFilter.FILTER_REJECT;
+          if (tn === range.startContainer && range.startOffset >= tn.nodeValue.length) return NodeFilter.FILTER_REJECT;
+          if (tn === range.endContainer && range.endOffset === 0) return NodeFilter.FILTER_REJECT;
+          if (tn.parentElement?.closest('.katex-mathml, .so-progress-marker, .fit-zoom-btn')) return NodeFilter.FILTER_REJECT;
+          try { return range.intersectsNode(tn) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT; } catch (_) { return NodeFilter.FILTER_REJECT; }
+        }
+      });
+
+      if (range.commonAncestorContainer.nodeType === 3) {
+        const tn = range.commonAncestorContainer;
+        if (/\S/.test(tn.nodeValue || '') && !tn.parentElement?.closest('.katex-mathml, .so-progress-marker')) {
+          textTargets.push(tn);
+        }
+      } else {
+        let cur;
+        while ((cur = walker.nextNode())) textTargets.push(cur);
+      }
+
+      const startNode = range.startContainer;
+      const startOff = range.startOffset;
+      const endNode = range.endContainer;
+      const endOff = range.endOffset;
+
+      textTargets.forEach((tn) => {
+        let target = tn;
+        if (tn === startNode && tn === endNode) {
+          if (endOff < target.nodeValue.length) target.splitText(endOff);
+          if (startOff > 0) target = target.splitText(startOff);
+        } else if (tn === startNode && startOff > 0 && startOff < target.nodeValue.length) {
+          target = target.splitText(startOff);
+        } else if (tn === endNode && endOff > 0 && endOff < target.nodeValue.length) {
+          target.splitText(endOff);
+        }
+        if (!/\S/.test(target.nodeValue || '')) return;
+        const parentMark = target.parentElement?.closest('mark');
+        if (parentMark && parentMark.textContent.trim() === target.nodeValue.trim()) {
+          parentMark.className = cls;
+        } else if (target.parentNode) {
+          const m = document.createElement('mark');
+          m.className = cls;
+          target.parentNode.insertBefore(m, target);
+          m.appendChild(target);
+        }
+      });
+
+      editableEl.querySelectorAll('mark').forEach(m => { if (!m.textContent.trim()) m.remove(); });
       syncEditableContainer(editableEl);
       renderEditor();
       sel.removeAllRanges();
@@ -6234,11 +6283,29 @@
 
     function removeHighlight() {
       const sel = window.getSelection();
-      const mark = sel?.anchorNode?.parentElement?.closest('mark');
-      if (mark) {
-        const editableEl = mark.closest('.card-content, .premise-text-area, .side-note-body');
+      if (!sel || !sel.rangeCount) {
+        document.getElementById('selectionPopover').style.display = 'none';
+        return;
+      }
+      const range = sel.getRangeAt(0);
+      const anchorEl = (range.commonAncestorContainer.nodeType === 1
+        ? range.commonAncestorContainer
+        : range.commonAncestorContainer.parentElement);
+      const editableEl = anchorEl?.closest('.card-content, .premise-text-area, .side-note-body');
+      const marks = [];
+      const singleMark = anchorEl?.closest('mark');
+      if (singleMark) marks.push(singleMark);
+      if (editableEl) {
+        editableEl.querySelectorAll('mark').forEach(m => {
+          try { if (range.intersectsNode(m) && !marks.includes(m)) marks.push(m); } catch (_) {}
+        });
+      }
+      if (marks.length && editableEl) {
         pushUndo();
-        mark.replaceWith(document.createTextNode(mark.textContent));
+        marks.forEach(m => {
+          while (m.firstChild) m.parentNode.insertBefore(m.firstChild, m);
+          m.remove();
+        });
         syncEditableContainer(editableEl);
         renderEditor();
       }
@@ -7561,7 +7628,7 @@
     }
 
     function buildStandaloneNoteHtml(note) {
-      const APP_VER = '4.7.3';
+      const APP_VER = '4.7.3.1';
       const safeTitle = escapeHtml(note.title || 'Ders Notu');
       const liveCss = document.querySelector('style')?.textContent || '';
       const standaloneExtraCss = `
@@ -8603,15 +8670,47 @@
     }
     function applyHighlight(cls) {
       const sel = window.getSelection();
-      if (!sel || sel.isCollapsed) return;
+      if (!sel || sel.isCollapsed || !sel.rangeCount) return;
       const range = sel.getRangeAt(0);
       const editableEl = (range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement)?.closest('.card-content, .premise-text-area, .side-note-body');
       if (!editableEl) return;
       pushUndo();
-      const mark = document.createElement('mark');
-      mark.className = cls;
-      mark.appendChild(range.extractContents());
-      range.insertNode(mark);
+      const textTargets = [];
+      if (range.commonAncestorContainer.nodeType === 3) {
+        const tn = range.commonAncestorContainer;
+        if (/\\S/.test(tn.nodeValue || '') && !tn.parentElement?.closest('.katex-mathml, .so-progress-marker')) textTargets.push(tn);
+      } else {
+        const walker = document.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT, {
+          acceptNode: (tn) => {
+            if (!tn.nodeValue || !/\\S/.test(tn.nodeValue)) return NodeFilter.FILTER_REJECT;
+            if (tn === range.startContainer && range.startOffset >= tn.nodeValue.length) return NodeFilter.FILTER_REJECT;
+            if (tn === range.endContainer && range.endOffset === 0) return NodeFilter.FILTER_REJECT;
+            if (tn.parentElement?.closest('.katex-mathml, .so-progress-marker, .fit-zoom-btn')) return NodeFilter.FILTER_REJECT;
+            try { return range.intersectsNode(tn) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT; } catch (_) { return NodeFilter.FILTER_REJECT; }
+          }
+        });
+        let cur;
+        while ((cur = walker.nextNode())) textTargets.push(cur);
+      }
+      const startNode = range.startContainer, startOff = range.startOffset, endNode = range.endContainer, endOff = range.endOffset;
+      textTargets.forEach((tn) => {
+        let target = tn;
+        if (tn === startNode && tn === endNode) {
+          if (endOff < target.nodeValue.length) target.splitText(endOff);
+          if (startOff > 0) target = target.splitText(startOff);
+        } else if (tn === startNode && startOff > 0 && startOff < target.nodeValue.length) target = target.splitText(startOff);
+        else if (tn === endNode && endOff > 0 && endOff < target.nodeValue.length) target.splitText(endOff);
+        if (!/\\S/.test(target.nodeValue || '')) return;
+        const pm = target.parentElement?.closest('mark');
+        if (pm && pm.textContent.trim() === target.nodeValue.trim()) pm.className = cls;
+        else if (target.parentNode) {
+          const m = document.createElement('mark');
+          m.className = cls;
+          target.parentNode.insertBefore(m, target);
+          m.appendChild(target);
+        }
+      });
+      editableEl.querySelectorAll('mark').forEach(m => { if (!m.textContent.trim()) m.remove(); });
       syncEditableContainer(editableEl);
       renderEditor();
       sel.removeAllRanges();
@@ -8619,11 +8718,17 @@
     }
     function removeHighlight() {
       const sel = window.getSelection();
-      const mark = sel?.anchorNode?.parentElement?.closest('mark');
-      if (mark) {
-        const editableEl = mark.closest('.card-content, .premise-text-area, .side-note-body');
+      if (!sel || !sel.rangeCount) { document.getElementById('selectionPopover').style.display = 'none'; return; }
+      const range = sel.getRangeAt(0);
+      const anchorEl = range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement;
+      const editableEl = anchorEl?.closest('.card-content, .premise-text-area, .side-note-body');
+      const marks = [];
+      const singleMark = anchorEl?.closest('mark');
+      if (singleMark) marks.push(singleMark);
+      if (editableEl) editableEl.querySelectorAll('mark').forEach(m => { try { if (range.intersectsNode(m) && !marks.includes(m)) marks.push(m); } catch (_) {} });
+      if (marks.length && editableEl) {
         pushUndo();
-        mark.replaceWith(document.createTextNode(mark.textContent));
+        marks.forEach(m => { while (m.firstChild) m.parentNode.insertBefore(m.firstChild, m); m.remove(); });
         syncEditableContainer(editableEl);
         renderEditor();
       }
