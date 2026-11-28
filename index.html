@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143528" />
-  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.7.4</title>
+  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.7.4.1</title>
 
   <!-- 8 Eğitim & Okuma Yazı Tipi (Offline'da sistem fontlarına sorunsuz düşer) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -819,6 +819,7 @@
       position: fixed; display: none; align-items: center; gap: 5px;
       background: #1e2430; color: #fff; padding: 6px 9px; border-radius: 11px;
       box-shadow: 0 10px 25px rgba(0,0,0,0.3); z-index: 95;
+      max-width: calc(100vw - 18px); flex-wrap: wrap;
     }
     .fmt-btn {
       border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.08);
@@ -826,6 +827,14 @@
       cursor: pointer; font-size: 12.5px; display: inline-grid; place-items: center;
     }
     .fmt-btn:hover { background: rgba(255,255,255,0.22); }
+    .fmt-pill-btn {
+      border: 1px solid rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.18);
+      color: #fef3c7; height: 28px; padding: 0 8px; border-radius: 7px;
+      cursor: pointer; font-family: inherit; font-size: 11.5px; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
+      touch-action: manipulation;
+    }
+    .fmt-pill-btn:hover { background: rgba(251, 191, 36, 0.34); color: #fff; }
     .hl-swatch { width: 23px; height: 23px; border-radius: 99px; border: 2px solid rgba(255,255,255,0.45); cursor: pointer; }
 
     /* HIZLI ARAÇLAR DOCK */
@@ -1763,7 +1772,7 @@
           </div>
           <div>
             <div class="brand-title">Sohbet Okulu</div>
-            <div class="brand-sub">Ders stüdyosu · v4.7.4</div>
+            <div class="brand-sub">Ders stüdyosu · v4.7.4.1</div>
           </div>
         </div>
         <button class="sidebar-collapse-icon" onclick="toggleSidebar()" title="Sol Paneli Daralt">◧</button>
@@ -2066,6 +2075,7 @@
     <button class="fmt-btn" onpointerdown="event.preventDefault();applyTextStyle('underline')" title="Altı Çizili (Ctrl+U)"><u>U</u></button>
     <button class="fmt-btn" onpointerdown="event.preventDefault();toggleMathFocusSelection()" title="Formül / Çözüm Olarak Büyüt (fx)"><strong>fx</strong></button>
     <button class="fmt-btn" onpointerdown="event.preventDefault();placeProgressMarkerAtSelection()" title="Buraya Geldim İşaretçisi (Marker) Koy">🚩</button>
+    <button class="fmt-pill-btn" onpointerdown="event.preventDefault();splitCardAtSelection()" title="Kartı Buradan Kes (İkiye Böl)">✂️ Kes</button>
   </div>
 
   <!-- Yukarı Çık Butonu (Mobilde Aşağı Kaydırınca Görünür) -->
@@ -2150,11 +2160,11 @@
     </div>
   </div>
 
-  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.7.4) -->
+  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.7.4.1) -->
   <div class="modal-backdrop" id="backupModal">
     <div class="modal-box" style="max-width:680px;">
       <div class="modal-head">
-        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.7.4)</strong>
+        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.7.4.1)</strong>
         <button class="card-mini-btn" onclick="closeModal('backupModal')">✕ Kapat</button>
       </div>
 
@@ -2198,7 +2208,12 @@
         <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📜 Sürüm Notları (Son 3 Güncelleme)</div>
 
         <div class="changelog-item">
-          <span class="changelog-ver">v4.7.4 — Çoklu Cihaz Klasör Ağacı / Sıralama Eşitlemesi, Adlandırma Kararlılığı &amp; Sabit Çubuk Kaldırımı (Güncel)</span>
+          <span class="changelog-ver">v4.7.4.1 — Uzun Kartları Marker Menüsünden İkiye Kesme ("✂️ Kes") (Güncel)</span>
+          Tek kartta birleşen uzun notları bölebilmek için metin seçim/marker çubuğuna (<code>#selectionPopover</code>) <strong>✂️ Kes</strong> ve uzun kart bölüm seçicisine (<code>openCardSectionMarkerPicker</code>) bölüm başından <strong>✂️ Kes</strong> düğmesi eklendi; KaTeX formülleri ve vurgular korunarak kart seçili noktadan iki bağımsız karta ayrılır ve <code>↩ Geri Al</code> ile birleştirilebilir.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.7.4 — Çoklu Cihaz Klasör Ağacı / Sıralama Eşitlemesi, Adlandırma Kararlılığı &amp; Sabit Çubuk Kaldırımı</span>
           Android telefon, iPad ve Windows PC arasında alt klasörlerin (<code>parentId</code>) ana klasör gibi açılması ve sıranın kaybolması sorunu <code>cloud.js</code> zaman damgalı birleştirme, <code>deletedFolderIds</code> silme koruması ve <code>sortMode</code> kalıcılığı ile giderildi; her klasörün <code>•••</code> menüsüne dokunmatik cihazlar için <strong>⬆ Yukarı / ⬇ Aşağı Taşı</strong> ve <strong>⇄ Üst Klasör Seç (Ana Düzey dahil)</strong> kontrolleri eklendi; satır içi yeniden adlandırmada <code>draggable</code>/bulut-yenileme/sanal-klavye odak kopması düzeltildi (iOS otomatik zoom engellendi + <code>✓/✕</code> butonları eklendi); notu kaydırırken üstünü örten yapışkan gezinti/ilerleme çubuğu sabitlemesi kaldırıldı.
         </div>
 
@@ -2207,14 +2222,13 @@
           Başlık (<code>H1–H4</code>) ve altındaki paragraf/liste birlikte seçilip fosforlu kalemle (marker) boyandığında <code>range.extractContents()</code> nedeniyle blokların bölünmesi ve üst/altta boş renk lekesi kalması sorunu giderildi; <code>applyHighlight()</code> yalnızca seçili metin düğümlerini boyar, <code>removeHighlight()</code> çoklu vurguları biçimi bozmadan temizler.
         </div>
 
+        <details style="margin-top:8px;">
+          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.7.3 → v1.0.0)</summary>
+          <div style="margin-top:8px;">
         <div class="changelog-item">
           <span class="changelog-ver">v4.7.3 — Bölüm Bazlı Konum İşaretçisi (Marker) &amp; Klasör Aç/Kapa Düzeltmesi</span>
           Tek karttan oluşan uzun notlarda da çalışabilmesi için <strong>🚩 Buraya geldim</strong> butonu akıllı bölüm seçicisiyle (<code>openCardSectionMarkerPicker</code>) birleştirildi ve metin seçim çubuğuna doğrudan kart içi <code>📍 Buraya Kadar Geldim</code> işaretçisi (<code>.so-progress-marker</code>, <code>placeProgressMarkerAtSelection</code>) eklendi (çok kartlı notlarda eski kartlar <code>✓ Geçildi</code> kalırken işaretli kart içi yüzdeyle birlikte hesaplanır); <code>ensureNotesHaveValidFolders()</code> ve <code>cloud.js</code> içinde <code>Kurtarılan Klasör</code> daraltma (<code>collapsed</code>) durumunun sıfırlanmasına yol açan hata giderildi.
         </div>
-
-        <details style="margin-top:8px;">
-          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.7.2 → v1.0.0)</summary>
-          <div style="margin-top:8px;">
         <div class="changelog-item">
           <span class="changelog-ver">v4.7.2 — Windows PC / iOS / Android Sıfır Takılma Optimizasyonu &amp; İç İçe Klasör Yedekleme</span>
           PC'de sol panel adlandırma ve buton tepkilerindeki hantallık giderildi: adlandırma/sıralama/klasör işlemlerinde editörü ve KaTeX formüllerini baştan çizen gereksiz <code>renderAll()</code> çağrıları kaldırıldı; IndexedDB bağlantısı önbelleğe alındı ve <code>localStorage</code> 5 MB senkron takılma eşiği devreden çıkarılarak <code>JSON.stringify</code> tamamen bekleme süresine taşındı; PC Chrome'da yazım alanını yavaşlatan <code>content-visibility: auto</code> kaldırıldı; tam ZIP ve JSON yedekleri artık tüm alt klasör ağacını ve gruplamaları iç içe korur.
@@ -2438,7 +2452,7 @@
 
   <script>
     /* ==========================================================================
-       SOHBET OKULU v4.7.4 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
+       SOHBET OKULU v4.7.4.1 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
        ========================================================================== */
     const DB_KEY = 'ders_studyosu_db_v1';
     const IDB_NAME = 'SohbetOkuluMasterIDB';
@@ -2457,7 +2471,7 @@
     const ROMANS = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.'];
 
     let db = {
-      version: '4.7.4',
+      version: '4.7.4.1',
       folders: [],
       deletedFolderIds: {},
       foldersUpdatedAt: 0,
@@ -2822,7 +2836,7 @@
 
       if (parsed) {
         db = {
-          version: '4.7.4',
+          version: '4.7.4.1',
           folders: Array.isArray(parsed.folders) ? parsed.folders : [],
           deletedFolderIds: (parsed.deletedFolderIds && typeof parsed.deletedFolderIds === 'object') ? parsed.deletedFolderIds : {},
           foldersUpdatedAt: Number(parsed.foldersUpdatedAt || parsed.updatedAt || 0),
@@ -3188,7 +3202,7 @@
     });
 
     function saveDatabase(triggerCloud = true, immediatePersist = false) {
-      db.version = '4.7.4';
+      db.version = '4.7.4.1';
       if (triggerCloud) {
         db.updatedAt = Date.now();
         if (foldersDirty) {
@@ -4878,12 +4892,15 @@
           </button>
         `;
       }
-      html += `<div style="font-size:11.5px;color:var(--text-muted);margin:6px 0 6px;">Veya kart içinden tam kaldığın bölümü seç (marker eklenir):</div>`;
+      html += `<div style="font-size:11.5px;color:var(--text-muted);margin:6px 0 6px;">Veya kart içinden tam kaldığın bölümü seç (marker eklenir; ✂️ Kes ile kartı o bölümden ikiye ayırabilirsiniz):</div>`;
       html += targets.map(t => `
-        <button class="picker-option-btn" onclick="placeProgressMarkerAtChildIndex('${blockId}', ${t.idx})">
-          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${t.isHeading ? '📌 ' : '• '}${escapeHtml(t.label)}</span>
-          <small style="color:var(--accent);font-weight:700;">%${t.totalPct}</small>
-        </button>
+        <div class="picker-option-btn" style="padding:5px 8px;" onclick="placeProgressMarkerAtChildIndex('${blockId}', ${t.idx})">
+          <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${t.isHeading ? '📌 ' : '• '}${escapeHtml(t.label)}</span>
+          <span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
+            ${t.idx > 0 ? `<button type="button" class="card-mini-btn" style="border:1px solid var(--border-soft);background:var(--bg-subtle);" onclick="event.stopPropagation();splitCardAtChildIndex('${blockId}', ${t.idx})" title="Kartı bu bölümün başından ikiye kes">✂️ Kes</button>` : ''}
+            <small style="color:var(--accent);font-weight:700;">%${t.totalPct}</small>
+          </span>
+        </div>
       `).join('');
 
       body.innerHTML = html;
@@ -4966,6 +4983,138 @@
       saveDatabase();
       renderEditor();
       announceParkurProgress(note);
+    }
+
+    function hasMeaningfulCardNode(node) {
+      if (!node) return false;
+      if (node.nodeType === 3) return /\S/.test(node.nodeValue || '');
+      if (node.nodeType !== 1) return false;
+      if (node.classList.contains('a4-page-guide') || node.classList.contains('auto-page-break-badge')) return false;
+      if (/\S/.test(node.textContent || '')) return true;
+      return Boolean(node.querySelector('img, table, hr, .katex, .inline-photo-card, .so-progress-marker, svg, video, audio'));
+    }
+
+    function trimSplitBoundaryNodes(root, fromEnd) {
+      let cur = fromEnd ? root.lastChild : root.firstChild;
+      while (cur && !hasMeaningfulCardNode(cur)) {
+        const next = fromEnd ? cur.previousSibling : cur.nextSibling;
+        cur.remove();
+        cur = next;
+      }
+    }
+
+    function extractSplitCardHalves(cardContent, { range = null, childNode = null } = {}) {
+      if (!cardContent) return null;
+      const rBefore = document.createRange();
+      const rAfter = document.createRange();
+      rBefore.setStart(cardContent, 0);
+      rAfter.setEnd(cardContent, cardContent.childNodes.length);
+
+      if (childNode && childNode.parentNode === cardContent) {
+        rBefore.setEndBefore(childNode);
+        rAfter.setStartBefore(childNode);
+      } else if (range) {
+        let sc = range.startContainer;
+        let so = range.startOffset;
+        const guardAncestor = (sc.nodeType === 1 ? sc : sc.parentElement)?.closest('.katex-display, .katex, .so-progress-marker, .fit-zoom-btn');
+        if (guardAncestor && cardContent.contains(guardAncestor)) {
+          rBefore.setEndBefore(guardAncestor);
+          rAfter.setStartBefore(guardAncestor);
+        } else {
+          rBefore.setEnd(sc, so);
+          rAfter.setStart(sc, so);
+        }
+      } else {
+        return null;
+      }
+
+      const beforeTmp = document.createElement('div');
+      const afterTmp = document.createElement('div');
+      beforeTmp.appendChild(rBefore.cloneContents());
+      afterTmp.appendChild(rAfter.cloneContents());
+      trimSplitBoundaryNodes(beforeTmp, true);
+      trimSplitBoundaryNodes(afterTmp, false);
+
+      if (![...beforeTmp.childNodes].some(hasMeaningfulCardNode)) {
+        showStudioToast('Kartın en başından kesilemez; bölmek istediğiniz bölümün başını seçin.', null, null, 3400);
+        return null;
+      }
+      if (![...afterTmp.childNodes].some(hasMeaningfulCardNode)) {
+        showStudioToast('Kartın en sonundan kesilemez; kesilen noktadan sonra içerik olmalıdır.', null, null, 3400);
+        return null;
+      }
+
+      const markerInAfter = Boolean(afterTmp.querySelector('.so-progress-marker'));
+      return {
+        beforeHtml: extractCleanEditorHtml(beforeTmp),
+        afterHtml: extractCleanEditorHtml(afterTmp),
+        markerInAfter
+      };
+    }
+
+    function commitCardSplit(note, blkIdx, halves) {
+      if (!note || !halves || blkIdx < 0 || !note.blocks[blkIdx]) return;
+      pushUndo('active');
+      const blk = note.blocks[blkIdx];
+      blk.html = halves.beforeHtml;
+      const newBlk = {
+        id: uid('blk'),
+        role: '',
+        pin: '',
+        pageBreak: false,
+        premisesHidden: false,
+        sideNotesHidden: false,
+        premises: [],
+        html: halves.afterHtml,
+        sideNotes: []
+      };
+      note.blocks.splice(blkIdx + 1, 0, newBlk);
+      if (note.progressBlockId === blk.id && halves.markerInAfter) {
+        note.progressBlockId = newBlk.id;
+      }
+      note.updatedAt = Date.now();
+      saveDatabase();
+      renderEditor();
+      showStudioToast('✂️ Kart ikiye kesildi.', '↩ Geri Al', () => undoLastAction(), 4500);
+      requestAnimationFrame(() => {
+        document.getElementById('row_' + newBlk.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    }
+
+    function splitCardAtSelection() {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0) return;
+      const range = sel.getRangeAt(0);
+      const node = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+      const cardContent = node?.closest('.card-content');
+      const row = cardContent?.closest('.block-row');
+      const blockId = row?.id?.replace('row_', '');
+      const note = getActiveNote();
+      const blkIdx = note ? note.blocks.findIndex(b => b.id === blockId) : -1;
+      const pop = document.getElementById('selectionPopover');
+      if (pop) pop.style.display = 'none';
+      if (!note || blkIdx < 0 || !cardContent) {
+        showStudioToast('Kartı kesmek için lütfen kart metni içinden bir nokta veya bölüm seçin.', null, null, 3400);
+        return;
+      }
+      const halves = extractSplitCardHalves(cardContent, { range });
+      sel.removeAllRanges();
+      if (!halves) return;
+      commitCardSplit(note, blkIdx, halves);
+    }
+
+    function splitCardAtChildIndex(blockId, childIdx) {
+      closeModal('pickerModal');
+      const note = getActiveNote();
+      const blkIdx = note ? note.blocks.findIndex(b => b.id === blockId) : -1;
+      const cardContent = document.querySelector(`#row_${blockId} .card-content`);
+      if (!note || blkIdx < 0 || !cardContent) return;
+      const children = [...cardContent.children].filter(el => !el.classList.contains('so-progress-marker') && !el.classList.contains('a4-page-guide'));
+      const targetEl = children[childIdx];
+      if (!targetEl) return;
+      const halves = extractSplitCardHalves(cardContent, { childNode: targetEl });
+      if (!halves) return;
+      commitCardSplit(note, blkIdx, halves);
     }
 
     function scrollToNoteProgress() {
@@ -6561,11 +6710,12 @@
         return;
       }
       const rect = sel.getRangeAt(0).getBoundingClientRect();
-      const left = Math.min(window.innerWidth - 260, Math.max(10, rect.left + rect.width / 2 - 125));
-      const top = Math.max(10, rect.top - 50);
+      pop.style.display = 'flex';
+      const popW = pop.offsetWidth || 350;
+      const left = Math.min(window.innerWidth - popW - 10, Math.max(10, rect.left + rect.width / 2 - popW / 2));
+      const top = Math.max(10, rect.top - (pop.offsetHeight || 40) - 8);
       pop.style.left = `${left}px`;
       pop.style.top = `${top}px`;
-      pop.style.display = 'flex';
     }
 
     function triggerMobileHighlightAction() {
@@ -8050,7 +8200,7 @@
     }
 
     function buildStandaloneNoteHtml(note) {
-      const APP_VER = '4.7.4';
+      const APP_VER = '4.7.4.1';
       const safeTitle = escapeHtml(note.title || 'Ders Notu');
       const liveCss = document.querySelector('style')?.textContent || '';
       const standaloneExtraCss = `
@@ -8931,9 +9081,10 @@
       if (!sel || sel.isCollapsed || !sel.toString().trim()) { pop.style.display = 'none'; return; }
       if (isMobileUI()) { pop.style.display = 'flex'; return; }
       const rect = sel.getRangeAt(0).getBoundingClientRect();
-      pop.style.left = Math.min(window.innerWidth - 260, Math.max(10, rect.left + rect.width / 2 - 125)) + 'px';
-      pop.style.top = Math.max(10, rect.top - 50) + 'px';
       pop.style.display = 'flex';
+      const popW = pop.offsetWidth || 350;
+      pop.style.left = Math.min(window.innerWidth - popW - 10, Math.max(10, rect.left + rect.width / 2 - popW / 2)) + 'px';
+      pop.style.top = Math.max(10, rect.top - (pop.offsetHeight || 40) - 8) + 'px';
     }
     function triggerMobileHighlightAction() {
       const sel = window.getSelection();
@@ -9298,6 +9449,60 @@
       syncEmbeddedDataTag();
       renderEditor();
     }
+    function hasMeaningfulCardNode(node) {
+      if (!node) return false;
+      if (node.nodeType === 3) return /\\S/.test(node.nodeValue || '');
+      if (node.nodeType !== 1) return false;
+      if (node.classList.contains('a4-page-guide') || node.classList.contains('auto-page-break-badge')) return false;
+      if (/\\S/.test(node.textContent || '')) return true;
+      return Boolean(node.querySelector('img, table, hr, .katex, .inline-photo-card, .so-progress-marker, svg, video, audio'));
+    }
+    function trimSplitBoundaryNodes(root, fromEnd) {
+      let cur = fromEnd ? root.lastChild : root.firstChild;
+      while (cur && !hasMeaningfulCardNode(cur)) {
+        const next = fromEnd ? cur.previousSibling : cur.nextSibling;
+        cur.remove();
+        cur = next;
+      }
+    }
+    function splitCardAtSelection() {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0) return;
+      const range = sel.getRangeAt(0);
+      const node = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+      const cardContent = node?.closest('.card-content');
+      const row = cardContent?.closest('.block-row');
+      const blockId = row?.id?.replace('row_', '');
+      const blkIdx = noteData.blocks.findIndex(b => b.id === blockId);
+      const pop = document.getElementById('selectionPopover');
+      if (pop) pop.style.display = 'none';
+      if (blkIdx < 0 || !cardContent) return;
+      const rBefore = document.createRange(), rAfter = document.createRange();
+      rBefore.setStart(cardContent, 0);
+      rAfter.setEnd(cardContent, cardContent.childNodes.length);
+      const guard = (range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement)?.closest('.katex-display, .katex, .so-progress-marker, .fit-zoom-btn');
+      if (guard && cardContent.contains(guard)) { rBefore.setEndBefore(guard); rAfter.setStartBefore(guard); }
+      else { rBefore.setEnd(range.startContainer, range.startOffset); rAfter.setStart(range.startContainer, range.startOffset); }
+      const bTmp = document.createElement('div'), aTmp = document.createElement('div');
+      bTmp.appendChild(rBefore.cloneContents()); aTmp.appendChild(rAfter.cloneContents());
+      trimSplitBoundaryNodes(bTmp, true); trimSplitBoundaryNodes(aTmp, false);
+      sel.removeAllRanges();
+      if (![...bTmp.childNodes].some(hasMeaningfulCardNode) || ![...aTmp.childNodes].some(hasMeaningfulCardNode)) {
+        showStudioToast('Kartın en başından veya en sonundan kesilemez.');
+        return;
+      }
+      pushUndo();
+      const blk = noteData.blocks[blkIdx];
+      const markerInAfter = Boolean(aTmp.querySelector('.so-progress-marker'));
+      blk.html = extractCleanEditorHtml(bTmp);
+      const newBlk = { id: 'blk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), role: '', pin: '', pageBreak: false, premisesHidden: false, sideNotesHidden: false, premises: [], html: extractCleanEditorHtml(aTmp), sideNotes: [] };
+      noteData.blocks.splice(blkIdx + 1, 0, newBlk);
+      if (noteData.progressBlockId === blk.id && markerInAfter) noteData.progressBlockId = newBlk.id;
+      noteData.updatedAt = Date.now();
+      syncEmbeddedDataTag();
+      renderEditor();
+      showStudioToast('✂️ Kart ikiye kesildi.');
+    }
     function scrollToNoteProgress() {
       const m = document.querySelector('#editorContainer .so-progress-marker');
       if (m) { m.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
@@ -9649,6 +9854,7 @@ ${standaloneExtraCss}</style>
     <button class="fmt-btn" onpointerdown="event.preventDefault();applyTextStyle('underline')" title="Altı Çizili"><u>U</u></button>
     <button class="fmt-btn" onpointerdown="event.preventDefault();toggleMathFocusSelection()" title="Formül / Çözüm Büyüt (fx)"><strong>fx</strong></button>
     <button class="fmt-btn" onpointerdown="event.preventDefault();placeProgressMarkerAtSelection()" title="Buraya Geldim İşaretçisi (Marker) Koy">🚩</button>
+    <button class="fmt-pill-btn" onpointerdown="event.preventDefault();splitCardAtSelection()" title="Kartı Buradan Kes (İkiye Böl)">✂️ Kes</button>
   </div>
 
   <button class="scroll-top-fab" id="scrollTopFab" onclick="document.getElementById('editorScroll').scrollTo({top:0,behavior:'smooth'})">↑ Başa Dön</button>
