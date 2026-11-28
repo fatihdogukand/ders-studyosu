@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143528" />
-  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.7.3.1</title>
+  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.7.4</title>
 
   <!-- 8 Eğitim & Okuma Yazı Tipi (Offline'da sistem fontlarına sorunsuz düşer) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -266,7 +266,7 @@
     pre, code { font-family: var(--font-mono) !important; }
     pre { max-width: 100%; overflow-x: auto; background: var(--bg-subtle); padding: 10px 12px; border-radius: 10px; font-size: 0.88em; }
 
-    .app-shell { display: flex; height: 100vh; height: 100dvh; width: 100vw; overflow: hidden; position: relative; }
+    .app-shell { display: flex; height: 100vh; height: 100dvh; width: 100%; overflow: hidden; position: relative; }
 
     /* Mobil & Tablet Çekmece Arka Plan Perdesi */
     .drawer-backdrop {
@@ -352,13 +352,26 @@
     }
     .folder-create-pill:hover { background: rgba(255,255,255,0.24); }
 
-    .sidebar-tree { flex: 1; overflow-y: auto; padding: 2px 8px 10px; }
+    .sidebar-tree {
+      flex: 1; overflow-y: auto; padding: 2px 8px 42px;
+      -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+    }
+    .sidebar-tree.drag-root-over {
+      box-shadow: inset 0 -3px 0 #d9e89c;
+      background: rgba(217, 232, 156, 0.06);
+    }
     .folder-block { margin-bottom: 3px; border-radius: 9px; }
     .folder-header {
-      display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 5px 8px;
+      display: flex; align-items: center; gap: 5px; min-height: 34px; padding: 5px 8px;
       border-radius: 9px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--sidebar-text);
-      position: relative; user-select: none;
+      position: relative; user-select: none; touch-action: manipulation;
     }
+    .folder-collapse-arrow {
+      width: 22px; height: 24px; border: none; background: transparent; color: inherit;
+      display: inline-grid; place-items: center; border-radius: 6px; cursor: pointer;
+      flex-shrink: 0; font-size: 12px; padding: 0; touch-action: manipulation;
+    }
+    .folder-collapse-arrow:hover { background: rgba(255, 255, 255, 0.14); }
     .folder-header:hover { background: rgba(255, 255, 255, 0.09); }
     .folder-header.drag-inside { background: rgba(217, 232, 156, 0.25); outline: 1.5px dashed #d9e89c; }
     .folder-header.drag-top::before, .note-item.drag-top::before { content: ''; position: absolute; left: 8px; right: 8px; top: -2px; height: 2px; background: #d9e89c; }
@@ -384,7 +397,7 @@
     .note-item {
       display: flex; align-items: center; justify-content: space-between; gap: 5px;
       min-height: 34px; padding: 5px 8px; border-radius: 8px; font-size: 12.5px;
-      color: var(--sidebar-muted); cursor: pointer; position: relative;
+      color: var(--sidebar-muted); cursor: pointer; position: relative; touch-action: manipulation;
     }
     .note-item:hover { background: rgba(255, 255, 255, 0.09); color: #fff; }
     .note-item.active { background: rgba(255, 255, 255, 0.16); color: #fff; font-weight: 600; box-shadow: inset 3px 0 0 var(--sidebar-cta-bg); }
@@ -874,9 +887,9 @@
       .quick-dock-wrap { bottom: calc(68px + env(safe-area-inset-bottom)); right: 12px; }
     }
     
-    /* Yapışkan Not Üstü Hızlı Gezinti & Çoklu Süzgeç Çubuğu */
+    /* Not Tepesi Hızlı Gezinti, Çoklu Süzgeç & Parkur Çubuğu (kaydırırken notun üstünü örtmez) */
     .sticky-note-nav {
-      position: sticky; top: 0; z-index: 18;
+      position: static;
       background: var(--bg-paper);
       border: 1px solid var(--border-soft);
       border-radius: 13px;
@@ -979,12 +992,13 @@
     .sb-item-menu-wrap { position: relative; flex-shrink: 0; }
     .sb-dropdown-menu {
       position: absolute; right: 0; top: calc(100% + 4px);
-      width: 196px; background: var(--bg-elevated); color: var(--text-main);
+      width: 210px; background: var(--bg-elevated); color: var(--text-main);
       border: 1px solid var(--border-soft); border-radius: 12px;
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.32);
       padding: 5px; display: none; flex-direction: column; gap: 2px;
       z-index: 90;
     }
+    .sb-dropdown-menu.open-up { top: auto; bottom: calc(100% + 4px); }
     .sb-dropdown-menu.open { display: flex; }
     .sb-dropdown-menu .dropdown-menu-item {
       min-height: 34px; padding: 6px 9px; font-size: 12.5px;
@@ -1509,21 +1523,45 @@
     }
 
     /* SOL PANEL SATIR İÇİ ADLANDIRMA & YEDEKLEME KARTLARI & İPAD WEBKİT HIZLANDIRMA */
+    .sb-inline-rename-wrap {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
     .sb-inline-rename-input {
       flex: 1;
       min-width: 0;
       width: 100%;
-      height: 26px;
+      height: 28px;
       padding: 2px 7px;
       border-radius: 6px;
       border: 1.5px solid var(--sidebar-cta-bg);
-      background: rgba(15, 23, 20, 0.92);
+      background: rgba(15, 23, 20, 0.94);
       color: #fff;
       font-family: inherit;
-      font-size: 12.5px;
+      font-size: 13px;
       font-weight: 600;
       outline: none;
     }
+    .sb-inline-rename-btn {
+      width: 24px;
+      height: 26px;
+      border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 6px;
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      padding: 0;
+      touch-action: manipulation;
+    }
+    .sb-inline-rename-btn.ok { background: var(--sidebar-cta-bg); color: var(--sidebar-cta-text); border-color: transparent; }
     .backup-section-card {
       border: 1px solid var(--border-soft);
       border-radius: 12px;
@@ -1568,6 +1606,9 @@
       .editor-scroll { scroll-behavior: auto !important; }
       .lesson-card { transition: none !important; }
       .lesson-card:hover { box-shadow: var(--shadow-card) !important; }
+      button, .tool-btn, .card-mini-btn, .multi-chip, .sb-nav-item, .mob-nav-btn { touch-action: manipulation; }
+      .sb-inline-rename-input, .in-note-search-input, #snapshotLabelInput { font-size: 16px !important; min-height: 32px; }
+      .sb-inline-rename-btn { width: 30px; height: 32px; font-size: 13px; }
     }
 
     /* ENGELLİ ÇALIŞMA PARKURU & İLERLEME İŞARETÇİSİ */
@@ -1722,7 +1763,7 @@
           </div>
           <div>
             <div class="brand-title">Sohbet Okulu</div>
-            <div class="brand-sub">Ders stüdyosu · v4.7.3.1</div>
+            <div class="brand-sub">Ders stüdyosu · v4.7.4</div>
           </div>
         </div>
         <button class="sidebar-collapse-icon" onclick="toggleSidebar()" title="Sol Paneli Daralt">◧</button>
@@ -1764,7 +1805,10 @@
         <span>KLASÖRLER</span>
         <button class="folder-create-pill" onclick="createNewFolder(null)" title="Yeni Ana Klasör Oluştur">+ Yeni Klasör</button>
       </div>
-      <div class="sidebar-tree" id="sidebarTree"></div>
+      <div class="sidebar-tree" id="sidebarTree"
+           ondragover="onSidebarRootDragOver(event)"
+           ondragleave="onSidebarRootDragLeave(event)"
+           ondrop="onSidebarRootDrop(event)"></div>
 
       <div class="sidebar-footer">
         <div class="sb-footer-toggle" onclick="toggleFooterSectionCollapse()" title="Aktarım araçları ve hesap bölümünü aç / kapat">
@@ -2106,11 +2150,11 @@
     </div>
   </div>
 
-  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.7.3.1) -->
+  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.7.4) -->
   <div class="modal-backdrop" id="backupModal">
     <div class="modal-box" style="max-width:680px;">
       <div class="modal-head">
-        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.7.3.1)</strong>
+        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.7.4)</strong>
         <button class="card-mini-btn" onclick="closeModal('backupModal')">✕ Kapat</button>
       </div>
 
@@ -2154,7 +2198,12 @@
         <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📜 Sürüm Notları (Son 3 Güncelleme)</div>
 
         <div class="changelog-item">
-          <span class="changelog-ver">v4.7.3.1 — Başlık + Paragraf Çoklu Vurgu (Marker) Düzeltmesi (Güncel)</span>
+          <span class="changelog-ver">v4.7.4 — Çoklu Cihaz Klasör Ağacı / Sıralama Eşitlemesi, Adlandırma Kararlılığı &amp; Sabit Çubuk Kaldırımı (Güncel)</span>
+          Android telefon, iPad ve Windows PC arasında alt klasörlerin (<code>parentId</code>) ana klasör gibi açılması ve sıranın kaybolması sorunu <code>cloud.js</code> zaman damgalı birleştirme, <code>deletedFolderIds</code> silme koruması ve <code>sortMode</code> kalıcılığı ile giderildi; her klasörün <code>•••</code> menüsüne dokunmatik cihazlar için <strong>⬆ Yukarı / ⬇ Aşağı Taşı</strong> ve <strong>⇄ Üst Klasör Seç (Ana Düzey dahil)</strong> kontrolleri eklendi; satır içi yeniden adlandırmada <code>draggable</code>/bulut-yenileme/sanal-klavye odak kopması düzeltildi (iOS otomatik zoom engellendi + <code>✓/✕</code> butonları eklendi); notu kaydırırken üstünü örten yapışkan gezinti/ilerleme çubuğu sabitlemesi kaldırıldı.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.7.3.1 — Başlık + Paragraf Çoklu Vurgu (Marker) Düzeltmesi</span>
           Başlık (<code>H1–H4</code>) ve altındaki paragraf/liste birlikte seçilip fosforlu kalemle (marker) boyandığında <code>range.extractContents()</code> nedeniyle blokların bölünmesi ve üst/altta boş renk lekesi kalması sorunu giderildi; <code>applyHighlight()</code> yalnızca seçili metin düğümlerini boyar, <code>removeHighlight()</code> çoklu vurguları biçimi bozmadan temizler.
         </div>
 
@@ -2163,14 +2212,13 @@
           Tek karttan oluşan uzun notlarda da çalışabilmesi için <strong>🚩 Buraya geldim</strong> butonu akıllı bölüm seçicisiyle (<code>openCardSectionMarkerPicker</code>) birleştirildi ve metin seçim çubuğuna doğrudan kart içi <code>📍 Buraya Kadar Geldim</code> işaretçisi (<code>.so-progress-marker</code>, <code>placeProgressMarkerAtSelection</code>) eklendi (çok kartlı notlarda eski kartlar <code>✓ Geçildi</code> kalırken işaretli kart içi yüzdeyle birlikte hesaplanır); <code>ensureNotesHaveValidFolders()</code> ve <code>cloud.js</code> içinde <code>Kurtarılan Klasör</code> daraltma (<code>collapsed</code>) durumunun sıfırlanmasına yol açan hata giderildi.
         </div>
 
+        <details style="margin-top:8px;">
+          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.7.2 → v1.0.0)</summary>
+          <div style="margin-top:8px;">
         <div class="changelog-item">
           <span class="changelog-ver">v4.7.2 — Windows PC / iOS / Android Sıfır Takılma Optimizasyonu &amp; İç İçe Klasör Yedekleme</span>
           PC'de sol panel adlandırma ve buton tepkilerindeki hantallık giderildi: adlandırma/sıralama/klasör işlemlerinde editörü ve KaTeX formüllerini baştan çizen gereksiz <code>renderAll()</code> çağrıları kaldırıldı; IndexedDB bağlantısı önbelleğe alındı ve <code>localStorage</code> 5 MB senkron takılma eşiği devreden çıkarılarak <code>JSON.stringify</code> tamamen bekleme süresine taşındı; PC Chrome'da yazım alanını yavaşlatan <code>content-visibility: auto</code> kaldırıldı; tam ZIP ve JSON yedekleri artık tüm alt klasör ağacını ve gruplamaları iç içe korur.
         </div>
-
-        <details style="margin-top:8px;">
-          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.7.1 → v1.0.0)</summary>
-          <div style="margin-top:8px;">
         <div class="changelog-item">
           <span class="changelog-ver">v4.7.1 — Engelli Çalışma Parkuru &amp; İlerleme İşaretçisi ("Buraya Geldim")</span>
           Her kartın üst araç çubuğuna <strong>🚩 Buraya geldim</strong> (<code>toggleNoteProgressCheckpoint</code>) butonu ve not tepesindeki sabit gezinti çubuğuna animasyonlu kıvrımlı engel rotası (🚩 → 🪨 → 🌉 → ⚡ → 🏆), <code>%</code> tamamlama sayacı, doğrudan konuma atlama (<code>📍 Git</code>) ve aşama kutlama mesajları eklendi; ilerleme bilgisi (<code>progressBlockId</code>) buluta ve bağımsız HTML çıktısına da kaydedilir.
@@ -2390,7 +2438,7 @@
 
   <script>
     /* ==========================================================================
-       SOHBET OKULU v4.7.3.1 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
+       SOHBET OKULU v4.7.4 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
        ========================================================================== */
     const DB_KEY = 'ders_studyosu_db_v1';
     const IDB_NAME = 'SohbetOkuluMasterIDB';
@@ -2409,8 +2457,11 @@
     const ROMANS = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.'];
 
     let db = {
-      version: '4.7.3.1',
+      version: '4.7.4',
       folders: [],
+      deletedFolderIds: {},
+      foldersUpdatedAt: 0,
+      updatedAt: 0,
       notes: [],
       activeNoteId: null,
       settings: {
@@ -2419,6 +2470,7 @@
         fontSizePx: 16,
         dynamicMinutes: 0,
         spotlightOn: false,
+        sortMode: 'updated',
         a4View: false,
         quickTools: DEFAULT_QUICK_TOOLS
       }
@@ -2433,6 +2485,9 @@
     let selectedBlockIds = new Set();
     let openDropdownCardId = null;
     let openSidebarMenuId = null;
+    let activeInlineRename = null;
+    let deferredSidebarRender = false;
+    let folderSingleClickTimer = null;
     let mobileNavBarExpanded = false;
     let librarySectionCollapsed = window.innerWidth <= 640;
     let footerSectionCollapsed = window.innerWidth <= 640;
@@ -2478,10 +2533,14 @@
       renderAll();
     }
 
+    let resizeUiTimer = null;
     window.addEventListener('resize', () => {
-      applyViewportModeClass();
-      updateDrawerBackdrop();
-    });
+      if (resizeUiTimer) clearTimeout(resizeUiTimer);
+      resizeUiTimer = setTimeout(() => {
+        applyViewportModeClass();
+        updateDrawerBackdrop();
+      }, 90);
+    }, { passive: true });
 
     /* Açık ••• menülerini dışarı tıklayınca kapat */
     document.addEventListener('click', (e) => {
@@ -2623,6 +2682,45 @@
         }
       });
     }
+    window.ensureFolderTrailsSynced = () => {
+      if (foldersDirty) {
+        attachFolderTrailsToNotes();
+        foldersDirty = false;
+      }
+    };
+
+    function getSortedSiblings(parentId = null) {
+      return (db.folders || [])
+        .filter(f => (f.parentId || null) === (parentId || null))
+        .sort((a, b) => {
+          if (Boolean(b.pinned) !== Boolean(a.pinned)) return b.pinned ? 1 : -1;
+          const oa = Number.isFinite(Number(a.order)) ? Number(a.order) : 999999;
+          const ob = Number.isFinite(Number(b.order)) ? Number(b.order) : 999999;
+          if (oa !== ob) return oa - ob;
+          return String(a.name || '').localeCompare(String(b.name || ''), 'tr');
+        });
+    }
+
+    function normalizeSiblingOrders(parentId = null, touchTs = false) {
+      const sibs = getSortedSiblings(parentId);
+      const now = Date.now();
+      sibs.forEach((f, idx) => {
+        f.order = idx;
+        if (touchTs) f.updatedAt = now;
+      });
+    }
+
+    function getOrderedFoldersForPicker() {
+      const ordered = [];
+      const walk = (parentId, depth) => {
+        getSortedSiblings(parentId).forEach(f => {
+          ordered.push({ folder: f, depth });
+          walk(f.id, depth + 1);
+        });
+      };
+      walk(null, 0);
+      return ordered;
+    }
 
     function refreshActiveCrumb() {
       const crumb = document.getElementById('topbarCrumb');
@@ -2639,47 +2737,73 @@
 
     function ensureNotesHaveValidFolders() {
       if (!Array.isArray(db.folders)) db.folders = [];
+      if (!db.deletedFolderIds || typeof db.deletedFolderIds !== 'object') db.deletedFolderIds = {};
       if (!db.folders.length) {
-        db.folders.push({ id: 'folder_general', parentId: null, name: 'Genel Dersler', pinned: false, collapsed: false, order: 0 });
+        db.folders.push({ id: 'folder_general', parentId: null, name: 'Genel Dersler', pinned: false, collapsed: false, order: 0, updatedAt: Date.now() });
       }
       const folderMap = new Map(db.folders.map(f => [f.id, f]));
       const isPh = (s) => /^Kurtarılan Klasör\s*\d*$/i.test(String(s || '').trim());
-      // Notlarda gömülü folderTrail varsa yalnızca eksik/gerçek adları tamamla; mevcut collapsed durumunu ASLA sıfırlama!
+      const isDeletedFolder = (fid, ts) => {
+        const delTs = Number(db.deletedFolderIds?.[fid] || 0);
+        return Boolean(delTs && delTs >= Number(ts || 0));
+      };
+      // Notlarda gömülü folderTrail varsa yalnızca eksik/gerçek adları tamamla; silinmiş klasörleri diriltme ve mevcut collapsed durumunu ASLA sıfırlama!
       (db.notes || []).forEach(n => {
         if (!n || !Array.isArray(n.folderTrail)) return;
         n.folderTrail.forEach(tf => {
-          if (!tf || !tf.id || !tf.name) return;
+          if (!tf || !tf.id || !tf.name || isDeletedFolder(tf.id, n.updatedAt || 0)) return;
           const existing = folderMap.get(tf.id);
           if (!existing) {
-            const restored = { id: tf.id, parentId: tf.parentId || null, name: tf.name, pinned: Boolean(tf.pinned), collapsed: false, order: Number(tf.order ?? db.folders.length) };
+            const restored = {
+              id: tf.id,
+              parentId: tf.parentId || null,
+              name: tf.name,
+              pinned: Boolean(tf.pinned),
+              collapsed: false,
+              order: Number.isFinite(Number(tf.order)) ? Number(tf.order) : db.folders.length,
+              updatedAt: Number(n.updatedAt || 0)
+            };
             db.folders.push(restored);
             folderMap.set(tf.id, restored);
           } else if (isPh(existing.name) && !isPh(tf.name)) {
             existing.name = tf.name;
             if (tf.parentId && !existing.parentId) existing.parentId = tf.parentId;
+            if (Number.isFinite(Number(tf.order))) existing.order = Number(tf.order);
           }
         });
       });
       const folderIds = new Set(db.folders.map(f => f.id));
-      // Üst klasörü silinmiş alt klasörleri ana düzeye çıkar ki görünmez kalmasınlar
+      // Döngü (cycle) ve üst klasörü silinmiş alt klasörleri ana düzeye çıkar
       db.folders.forEach(f => {
-        if (f.parentId && !folderIds.has(f.parentId)) f.parentId = null;
+        if (f.parentId && (!folderIds.has(f.parentId) || f.parentId === f.id)) {
+          f.parentId = null;
+          return;
+        }
+        const seen = new Set([f.id]);
+        let cur = f.parentId ? folderMap.get(f.parentId) : null;
+        while (cur) {
+          if (seen.has(cur.id)) { f.parentId = null; break; }
+          seen.add(cur.id);
+          cur = cur.parentId ? folderMap.get(cur.parentId) : null;
+        }
       });
       let orphanIdx = 0;
       (db.notes || []).forEach(n => {
         if (!n || n.isQuickPool) return;
-        if (!n.folderId) {
+        if (!n.folderId || (!folderIds.has(n.folderId) && isDeletedFolder(n.folderId, n.updatedAt || 0))) {
           n.folderId = db.folders[0].id;
         } else if (!folderIds.has(n.folderId)) {
           orphanIdx++;
-          db.folders.push({
+          const rescued = {
             id: n.folderId,
             parentId: null,
             name: 'Kurtarılan Klasör ' + orphanIdx,
             pinned: false,
             collapsed: false,
-            order: db.folders.length
-          });
+            order: db.folders.length,
+            updatedAt: Number(n.updatedAt || 0)
+          };
+          db.folders.push(rescued);
           folderIds.add(n.folderId);
         }
       });
@@ -2698,8 +2822,11 @@
 
       if (parsed) {
         db = {
-          version: '4.7.3.1',
+          version: '4.7.4',
           folders: Array.isArray(parsed.folders) ? parsed.folders : [],
+          deletedFolderIds: (parsed.deletedFolderIds && typeof parsed.deletedFolderIds === 'object') ? parsed.deletedFolderIds : {},
+          foldersUpdatedAt: Number(parsed.foldersUpdatedAt || parsed.updatedAt || 0),
+          updatedAt: Number(parsed.updatedAt || 0),
           notes: Array.isArray(parsed.notes) ? parsed.notes : [],
           activeNoteId: parsed.activeNoteId || null,
           settings: {
@@ -2708,6 +2835,7 @@
             fontSizePx: Number(parsed.settings?.fontSizePx || 16),
             dynamicMinutes: Number(parsed.settings?.dynamicMinutes || 0),
             spotlightOn: Boolean(parsed.settings?.spotlightOn),
+            sortMode: parsed.settings?.sortMode || 'updated',
             viewportMode: parsed.settings?.viewportMode || 'auto',
             zoomPct: Number(parsed.settings?.zoomPct || 100),
             mathScalePct: Number(parsed.settings?.mathScalePct || 100),
@@ -2720,7 +2848,7 @@
       }
 
       if (!db.folders.length) {
-        db.folders.push({ id: 'folder_general', parentId: null, name: 'Genel Dersler', pinned: false, collapsed: false, order: 0 });
+        db.folders.push({ id: 'folder_general', parentId: null, name: 'Genel Dersler', pinned: false, collapsed: false, order: 0, updatedAt: Date.now() });
       }
       if (!db.notes.length) {
         const welcomeId = 'note_' + Date.now();
@@ -2745,7 +2873,7 @@
                 { id: 'pr_1', align: 'full', customW: '', customH: '', html: 'Sıcaklık artarsa endotermik tepkimede denge ürünler yönüne kayar.', mediaHtml: '' },
                 { id: 'pr_2', align: 'full', customW: '', customH: '', html: 'Katalizör yalnızca aktivasyon enerjisini düşürür; $K_c$ değerini değiştirmez.', mediaHtml: '' }
               ],
-              html: '<p><strong>Sohbet Okulu v4.6.0</strong> ile kart başlıkları sadeleştirildi; not başlığının hemen altında tarih, kart, pin ve boyut sayacı kompakt biçimde birleştirildi. Not tepesindeki sabit <strong>Gezinti &amp; Süzgeç</strong> çubuğundan aynı anda birden fazla pin veya vurgu rengini seçebilir, çoklu kart seçimiyle toplu taşıma/silme yapabilir, <strong>📥 Mesaj Ekle</strong> ile istediğiniz mesajı şablonu bozmadan doğrudan aktif nota ekleyebilirsiniz.</p>',
+              html: '<p><strong>Sohbet Okulu v4.7.4</strong> ile kart başlıkları sadeleştirildi; not başlığının hemen altında tarih, kart, pin ve boyut sayacı kompakt biçimde birleştirildi. Not tepesindeki <strong>Gezinti &amp; Süzgeç</strong> çubuğundan aynı anda birden fazla pin veya vurgu rengini seçebilir, çoklu kart seçimiyle toplu taşıma/silme yapabilir, <strong>📥 Mesaj Ekle</strong> ile istediğiniz mesajı şablonu bozmadan doğrudan aktif nota ekleyebilirsiniz.</p>',
               sideNotes: [
                 { id: 'sn_1', pos: 'right', offsetTop: 0, customW: '', customH: '', html: 'Sağ alt köşedeki ↘ tutamacını sürükleyerek bu kutuyu hem PC hem tablet/telefonda büyütebilirsiniz.' }
               ]
@@ -2758,15 +2886,39 @@
       window.getAppDb = () => db;
       window.setAppDb = (remoteDb) => {
         if (remoteDb && Array.isArray(remoteDb.notes)) {
+          const prevActiveNote = getActiveNote();
           const mergedSettings = { ...db.settings, ...(remoteDb.settings || {}) };
           const validFolders = Array.isArray(remoteDb.folders) && remoteDb.folders.length ? remoteDb.folders : db.folders;
-          db = { ...db, ...remoteDb, folders: validFolders, settings: mergedSettings };
+          db = {
+            ...db,
+            ...remoteDb,
+            folders: validFolders,
+            deletedFolderIds: remoteDb.deletedFolderIds || db.deletedFolderIds || {},
+            foldersUpdatedAt: Number(remoteDb.foldersUpdatedAt || db.foldersUpdatedAt || 0),
+            updatedAt: Number(remoteDb.updatedAt || db.updatedAt || Date.now()),
+            settings: mergedSettings
+          };
           ensureNotesHaveValidFolders();
           if (!db.notes.some(n => n.id === db.activeNoteId)) {
             db.activeNoteId = db.notes[0]?.id || null;
           }
           saveDatabase(false);
-          renderAll();
+          const nextActiveNote = getActiveNote();
+          const isEditingBody = Boolean(document.activeElement?.closest('#editorContainer'));
+          const activeNoteUnchanged = Boolean(prevActiveNote && nextActiveNote && prevActiveNote.id === nextActiveNote.id && (prevActiveNote.updatedAt || 0) === (nextActiveNote.updatedAt || 0));
+
+          if (activeInlineRename && document.querySelector('.sb-inline-rename-input')) {
+            deferredSidebarRender = true;
+          } else {
+            renderSidebar();
+          }
+
+          if (isEditingBody && activeNoteUnchanged) {
+            applySettingsToDOM();
+            refreshActiveCrumb();
+          } else {
+            renderEditor();
+          }
         }
       };
       window.onCloudSyncStatus = (info) => {
@@ -2809,9 +2961,11 @@
     }
 
     function triggerManualCloudSync() {
+      flushLocalPersistNow();
+      window.ensureFolderTrailsSynced?.();
       if (typeof window.syncToCloud === 'function') {
         window.syncToCloud(db, { immediate: true });
-        alert('Bulut eşitleme tamamlandı.');
+        showStudioToast('Bulut eşitleme tamamlandı.', null, null, 2800);
       }
       updateGlobalBatteryGauge();
       if (document.getElementById('backupModal')?.classList.contains('open')) {
@@ -2966,7 +3120,7 @@
       if (scope === 'active' && active) {
         snap = JSON.stringify({ type: 'note', noteId: active.id, data: active });
       } else {
-        snap = JSON.stringify({ type: 'all', data: db.notes });
+        snap = JSON.stringify({ type: 'all', data: db.notes, folders: db.folders, deletedFolderIds: db.deletedFolderIds || {} });
       }
       if (undoStack[undoStack.length - 1] === snap) return;
       undoStack.push(snap);
@@ -2982,6 +3136,11 @@
         else db.notes.unshift(entry.data);
       } else if (entry && entry.type === 'all' && Array.isArray(entry.data)) {
         db.notes = entry.data;
+        if (Array.isArray(entry.folders) && entry.folders.length) {
+          db.folders = entry.folders;
+          db.deletedFolderIds = entry.deletedFolderIds || {};
+          foldersDirty = true;
+        }
       } else if (Array.isArray(entry)) {
         db.notes = entry;
       }
@@ -3029,7 +3188,15 @@
     });
 
     function saveDatabase(triggerCloud = true, immediatePersist = false) {
-      db.version = '4.7.3.1';
+      db.version = '4.7.4';
+      if (triggerCloud) {
+        db.updatedAt = Date.now();
+        if (foldersDirty) {
+          db.foldersUpdatedAt = db.updatedAt;
+          attachFolderTrailsToNotes();
+          foldersDirty = false;
+        }
+      }
       persistPending = true;
 
       if (immediatePersist) {
@@ -3148,7 +3315,7 @@
 
     function setSortMode(mode) {
       db.settings.sortMode = mode || 'updated';
-      saveDatabase(false);
+      saveDatabase(true);
       renderSidebar();
     }
 
@@ -3425,17 +3592,28 @@
     function toggleSidebarItemMenu(e, menuKey) {
       e.stopPropagation();
       const wasOpen = openSidebarMenuId === menuKey;
-      document.querySelectorAll('.sb-dropdown-menu.open').forEach(m => m.classList.remove('open'));
+      document.querySelectorAll('.sb-dropdown-menu.open').forEach(m => {
+        m.classList.remove('open', 'open-up');
+      });
       openSidebarMenuId = wasOpen ? null : menuKey;
       if (!wasOpen) {
         const el = document.getElementById('sbMenu_' + menuKey);
-        if (el) el.classList.add('open');
+        if (el) {
+          el.classList.add('open');
+          const treeEl = document.getElementById('sidebarTree');
+          const treeBottom = treeEl ? treeEl.getBoundingClientRect().bottom : window.innerHeight;
+          const maxBottom = Math.min(treeBottom, window.innerHeight - 16);
+          const rect = el.getBoundingClientRect();
+          if (rect.bottom > maxBottom) {
+            el.classList.add('open-up');
+          }
+        }
       }
     }
 
     function closeAllSidebarMenus() {
       openSidebarMenuId = null;
-      document.querySelectorAll('.sb-dropdown-menu.open').forEach(m => m.classList.remove('open'));
+      document.querySelectorAll('.sb-dropdown-menu.open').forEach(m => m.classList.remove('open', 'open-up'));
     }
 
     function exportSpecificNoteHtml(noteId) {
@@ -3447,13 +3625,26 @@
       shareOrDownloadHtmlFile(htmlContent, `${safeFile}_${dateStr}.html`, note.title || 'Ders Notu');
     }
 
+    function onFolderHeaderClick(e, folderId) {
+      if (e.target.closest('.sb-inline-rename-wrap, .sb-inline-rename-input, .sb-inline-rename-btn, .sb-item-menu-wrap, .folder-collapse-arrow')) return;
+      if (activeInlineRename && activeInlineRename.type === 'folder' && activeInlineRename.id === folderId) return;
+      if (folderSingleClickTimer) clearTimeout(folderSingleClickTimer);
+      folderSingleClickTimer = setTimeout(() => {
+        folderSingleClickTimer = null;
+        if (activeInlineRename && activeInlineRename.type === 'folder' && activeInlineRename.id === folderId) return;
+        toggleFolderCollapse(folderId);
+      }, 170);
+    }
+
+    function onFolderHeaderDblClick(e, folderId) {
+      e.stopPropagation();
+      if (e.target.closest('.folder-collapse-arrow, .sb-item-menu-wrap')) return;
+      if (folderSingleClickTimer) { clearTimeout(folderSingleClickTimer); folderSingleClickTimer = null; }
+      startInlineRename('folder', folderId);
+    }
+
     function renderFolderBranch(parentId = null) {
-      const folders = [...db.folders]
-        .filter(f => (f.parentId || null) === parentId)
-        .sort((a, b) => {
-          if (Boolean(b.pinned) !== Boolean(a.pinned)) return b.pinned ? 1 : -1;
-          return (a.order ?? 0) - (b.order ?? 0);
-        });
+      const folders = getSortedSiblings(parentId);
 
       return folders.map(folder => {
         const folderNotes = sortItems(db.notes.filter(n => !n.isQuickPool && n.folderId === folder.id));
@@ -3467,25 +3658,34 @@
                  ondragover="onDragOver(event, 'folder', '${folder.id}')"
                  ondragleave="onDragLeave(event)"
                  ondrop="onDrop(event, 'folder', '${folder.id}')"
-                 ondblclick="event.stopPropagation();startInlineRename('folder', '${folder.id}')"
-                 onclick="toggleFolderCollapse('${folder.id}')">
-              <span>${folder.collapsed ? '▸' : '▾'}</span>
+                 ondblclick="onFolderHeaderDblClick(event, '${folder.id}')"
+                 onclick="onFolderHeaderClick(event, '${folder.id}')">
+              <button type="button" class="folder-collapse-arrow" onclick="event.stopPropagation();toggleFolderCollapse('${folder.id}')" title="Klasörü Aç / Kapat">${folder.collapsed ? '▸' : '▾'}</button>
               <span>${folder.pinned ? '📌' : '📁'}</span>
-              <span class="sb-rename-label" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="Çift tıkla: doğrudan adlandır">${escapeHtml(folder.name)}</span>
+              <span class="sb-rename-label" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="Çift tıkla veya ••• ile adlandır">${escapeHtml(folder.name)}</span>
               <div class="sb-item-menu-wrap" onclick="event.stopPropagation()">
                 <button class="mini-icon-btn" onclick="toggleSidebarItemMenu(event, 'f_${folder.id}')" title="Klasör İşlemleri">•••</button>
                 <div class="sb-dropdown-menu" id="sbMenu_f_${folder.id}">
                   <button class="dropdown-menu-item" onclick="closeAllSidebarMenus();createNewFolder('${folder.id}')">
                     <span>📁+</span><span>Alt Klasör Aç</span>
                   </button>
+                  <button class="dropdown-menu-item" onclick="closeAllSidebarMenus();startInlineRename('folder', '${folder.id}')">
+                    <span>✎</span><span>Yeniden Adlandır</span>
+                  </button>
+                  <button class="dropdown-menu-item" onclick="closeAllSidebarMenus();moveFolderOrder('${folder.id}', -1)">
+                    <span>⬆</span><span>Yukarı Taşı</span>
+                  </button>
+                  <button class="dropdown-menu-item" onclick="closeAllSidebarMenus();moveFolderOrder('${folder.id}', 1)">
+                    <span>⬇</span><span>Aşağı Taşı</span>
+                  </button>
+                  <button class="dropdown-menu-item" onclick="closeAllSidebarMenus();touchMoveFolder('${folder.id}')">
+                    <span>⇄</span><span>Üst Klasör / Konum Seç</span>
+                  </button>
                   <button class="dropdown-menu-item" onclick="closeAllSidebarMenus();toggleFolderPin('${folder.id}')">
                     <span>📌</span><span>${folder.pinned ? 'Sabitlemeyi Kaldır' : 'Klasörü Sabitle'}</span>
                   </button>
                   <button class="dropdown-menu-item" onclick="closeAllSidebarMenus();exportSingleFolderZip('${folder.id}')">
                     <span>📦</span><span>ZIP Olarak İndir</span>
-                  </button>
-                  <button class="dropdown-menu-item" onclick="closeAllSidebarMenus();startInlineRename('folder', '${folder.id}')">
-                    <span>✎</span><span>Yeniden Adlandır</span>
                   </button>
                   <div class="dropdown-sep"></div>
                   <button class="dropdown-menu-item danger" onclick="closeAllSidebarMenus();deleteFolder('${folder.id}')">
@@ -3543,6 +3743,11 @@
     }
 
     function renderSidebar() {
+      if (activeInlineRename && document.querySelector('.sb-inline-rename-input')) {
+        deferredSidebarRender = true;
+        return;
+      }
+      deferredSidebarRender = false;
       const tree = document.getElementById('sidebarTree');
       const allPermanent = db.notes.filter(n => !n.isQuickPool);
       const pinnedNotes = db.notes.filter(n => n.pinned);
@@ -3551,6 +3756,9 @@
       document.getElementById('countAllNotes').textContent = allPermanent.length;
       document.getElementById('countPinnedNotes').textContent = pinnedNotes.length;
       document.getElementById('quickCountBadge').textContent = quickNotes.length;
+
+      const sortSel = document.getElementById('sortSelect');
+      if (sortSel && db.settings?.sortMode) sortSel.value = db.settings.sortMode;
 
       const navList = document.getElementById('sbLibraryNavList');
       const arrow = document.getElementById('libCollapseArrow');
@@ -3618,6 +3826,7 @@
 
     let dragPayload = null;
     function onDragStart(e, type, id) {
+      if (activeInlineRename) { e.preventDefault(); return; }
       e.stopPropagation();
       dragPayload = { type, id };
       e.dataTransfer.effectAllowed = 'move';
@@ -3630,11 +3839,30 @@
       const rect = el.getBoundingClientRect();
       const relY = (e.clientY - rect.top) / rect.height;
       el.classList.remove('drag-top', 'drag-bottom', 'drag-inside');
-      if (targetType === 'folder' && relY > 0.25 && relY < 0.75) el.classList.add('drag-inside');
+      if (targetType === 'folder' && relY > 0.34 && relY < 0.66) el.classList.add('drag-inside');
       else if (relY < 0.5) el.classList.add('drag-top');
       else el.classList.add('drag-bottom');
     }
     function onDragLeave(e) { e.currentTarget.classList.remove('drag-top', 'drag-bottom', 'drag-inside'); }
+    function onSidebarRootDragOver(e) {
+      if (!dragPayload || dragPayload.type !== 'folder') return;
+      if (e.target.closest('.folder-header, .note-item')) return;
+      e.preventDefault();
+      e.currentTarget.classList.add('drag-root-over');
+    }
+    function onSidebarRootDragLeave(e) {
+      e.currentTarget.classList.remove('drag-root-over');
+    }
+    function onSidebarRootDrop(e) {
+      e.currentTarget.classList.remove('drag-root-over');
+      if (!dragPayload || dragPayload.type !== 'folder') return;
+      if (e.target.closest('.folder-header, .note-item')) return;
+      e.preventDefault();
+      const moved = db.folders.find(f => f.id === dragPayload.id);
+      dragPayload = null;
+      if (!moved || !moved.parentId) return;
+      executeMoveFolderToParent(moved.id, null);
+    }
     function onDrop(e, targetType, targetId) {
       e.preventDefault();
       e.stopPropagation();
@@ -3642,6 +3870,7 @@
       const isInside = el.classList.contains('drag-inside');
       const isTop = el.classList.contains('drag-top');
       el.classList.remove('drag-top', 'drag-bottom', 'drag-inside');
+      document.getElementById('sidebarTree')?.classList.remove('drag-root-over');
       if (!dragPayload || dragPayload.id === targetId) return;
 
       pushUndo('all');
@@ -3652,25 +3881,34 @@
         }
         const moved = db.folders.find(f => f.id === dragPayload.id);
         const targetFolder = db.folders.find(f => f.id === targetId);
-        if (!moved || !targetFolder) return;
+        if (!moved || !targetFolder) { dragPayload = null; return; }
+        const now = Date.now();
         if (isInside) {
           moved.parentId = targetId;
           targetFolder.collapsed = false;
+          const siblings = getSortedSiblings(targetId).filter(f => f.id !== moved.id);
+          siblings.push(moved);
+          siblings.forEach((f, idx) => { f.order = idx; });
+          moved.updatedAt = now;
         } else {
-          moved.parentId = targetFolder.parentId || null;
-          const fromIdx = db.folders.indexOf(moved);
-          db.folders.splice(fromIdx, 1);
-          let toIdx = db.folders.indexOf(targetFolder);
-          if (!isTop) toIdx += 1;
-          db.folders.splice(toIdx, 0, moved);
+          const newParentId = targetFolder.parentId || null;
+          if (Boolean(moved.pinned) !== Boolean(targetFolder.pinned)) {
+            showStudioToast('Sabitlenen klasörler (📌) üst bölümde gruplanır; kendi grubu içinde sıralandı.', null, null, 3200);
+          }
+          moved.parentId = newParentId;
+          const siblings = getSortedSiblings(newParentId).filter(f => f.id !== moved.id);
+          const targetPos = siblings.findIndex(f => f.id === targetFolder.id);
+          const insertAt = targetPos < 0 ? siblings.length : (isTop ? targetPos : targetPos + 1);
+          siblings.splice(insertAt, 0, moved);
+          siblings.forEach((f, idx) => { f.order = idx; f.updatedAt = now; });
         }
-        db.folders.forEach((f, idx) => f.order = idx);
       } else if (dragPayload.type === 'note') {
         const note = db.notes.find(n => n.id === dragPayload.id);
-        if (!note) return;
+        if (!note) { dragPayload = null; return; }
         if (targetType === 'folder') {
           note.folderId = targetId;
           note.isQuickPool = false;
+          note.updatedAt = Date.now();
           const tf = db.folders.find(f => f.id === targetId);
           if (tf) tf.collapsed = false;
         } else if (targetType === 'note') {
@@ -3679,6 +3917,7 @@
             const targetFolderId = targetNote.folderId;
             note.folderId = targetFolderId;
             note.isQuickPool = targetNote.isQuickPool;
+            note.updatedAt = Date.now();
             // Özel sıraya geç ki aynı klasör içi sürükle-bırak kalıcı ve görünür olsun
             const siblings = sortItems(db.notes.filter(n => !n.isQuickPool === !note.isQuickPool && n.folderId === targetFolderId && n.id !== note.id));
             const targetPos = siblings.indexOf(targetNote);
@@ -3704,6 +3943,78 @@
       refreshActiveCrumb();
     }
 
+    function moveFolderOrder(folderId, delta) {
+      const folder = db.folders.find(f => f.id === folderId);
+      if (!folder) return;
+      const parentId = folder.parentId || null;
+      const siblings = getSortedSiblings(parentId);
+      const samePinGroup = siblings.filter(f => Boolean(f.pinned) === Boolean(folder.pinned));
+      const curIdx = samePinGroup.indexOf(folder);
+      const nextIdx = curIdx + delta;
+      if (curIdx < 0 || nextIdx < 0 || nextIdx >= samePinGroup.length) {
+        if (siblings.length > samePinGroup.length) {
+          showStudioToast('Sabitlenen klasörler (📌) her zaman üstte gruplanır; kendi grubunun sınırındasınız.', null, null, 3000);
+        }
+        return;
+      }
+      pushUndo('all');
+      samePinGroup.splice(curIdx, 1);
+      samePinGroup.splice(nextIdx, 0, folder);
+      const pinnedGroup = folder.pinned ? samePinGroup : siblings.filter(f => Boolean(f.pinned));
+      const normalGroup = folder.pinned ? siblings.filter(f => !f.pinned) : samePinGroup;
+      const now = Date.now();
+      [...pinnedGroup, ...normalGroup].forEach((f, idx) => {
+        f.order = idx;
+        f.updatedAt = now;
+      });
+      foldersDirty = true;
+      saveDatabase(true);
+      renderSidebar();
+    }
+
+    function touchMoveFolder(folderId) {
+      const folder = db.folders.find(f => f.id === folderId);
+      if (!folder) return;
+      const body = document.getElementById('pickerModalBody');
+      document.getElementById('pickerModalTitle').textContent = `📁 "${folder.name}" Klasörünü Taşı`;
+      const ordered = getOrderedFoldersForPicker().filter(({ folder: cand }) =>
+        cand.id !== folderId && !isFolderDescendant(cand.id, folderId)
+      );
+      body.innerHTML = `
+        <button class="picker-option-btn" onclick="executeMoveFolderToParent('${folder.id}', '')">
+          <span>🏠 Ana Düzey (En Üst Klasör)</span>
+          ${!folder.parentId ? '<small style="color:var(--text-muted)">(Mevcut)</small>' : '<span>→</span>'}
+        </button>
+        ${ordered.map(({ folder: f, depth }) => `
+          <button class="picker-option-btn" style="padding-left:${12 + depth * 14}px;" onclick="executeMoveFolderToParent('${folder.id}', '${f.id}')">
+            <span>📁 ${escapeHtml(getFolderBreadcrumb(f.id))}</span>
+            ${f.id === folder.parentId ? '<small style="color:var(--text-muted)">(Mevcut Üst)</small>' : '<span>→</span>'}
+          </button>
+        `).join('')}
+      `;
+      document.getElementById('pickerModal').classList.add('open');
+    }
+
+    function executeMoveFolderToParent(folderId, parentIdRaw) {
+      const folder = db.folders.find(f => f.id === folderId);
+      if (!folder) return;
+      const newParentId = parentIdRaw || null;
+      if (newParentId && (newParentId === folderId || isFolderDescendant(newParentId, folderId))) return;
+      pushUndo('all');
+      folder.parentId = newParentId;
+      folder.updatedAt = Date.now();
+      if (newParentId) {
+        const parent = db.folders.find(f => f.id === newParentId);
+        if (parent) parent.collapsed = false;
+      }
+      normalizeSiblingOrders(newParentId, true);
+      foldersDirty = true;
+      closeModal('pickerModal');
+      saveDatabase(true);
+      renderSidebar();
+      refreshActiveCrumb();
+    }
+
     function moveNoteOrderInFolder(noteId, delta) {
       const note = db.notes.find(n => n.id === noteId);
       if (!note) return;
@@ -3723,6 +4034,7 @@
     }
 
     function startInlineRename(type, id) {
+      if (folderSingleClickTimer) { clearTimeout(folderSingleClickTimer); folderSingleClickTimer = null; }
       const attr = type === 'folder' ? `[data-inline-folder="${id}"]` : `[data-inline-note="${id}"]`;
       const row = document.querySelector(attr);
       const labelEl = row ? row.querySelector('.sb-rename-label') : null;
@@ -3733,22 +4045,55 @@
       const item = type === 'folder' ? db.folders.find(f => f.id === id) : db.notes.find(n => n.id === id);
       if (!item) return;
 
+      const startedAt = Date.now();
+      activeInlineRename = { type, id, startedAt };
+      row.setAttribute('draggable', 'false');
+
       const currentVal = type === 'folder' ? (item.name || '') : (item.title || '');
+      const wrap = document.createElement('span');
+      wrap.className = 'sb-inline-rename-wrap';
+
       const input = document.createElement('input');
       input.type = 'text';
       input.className = 'sb-inline-rename-input';
       input.value = currentVal;
-      input.onclick = (ev) => ev.stopPropagation();
-      input.ondblclick = (ev) => ev.stopPropagation();
+      input.setAttribute('autocomplete', 'off');
+      input.setAttribute('autocorrect', 'off');
+      input.setAttribute('spellcheck', 'false');
+
+      const okBtn = document.createElement('button');
+      okBtn.type = 'button';
+      okBtn.className = 'sb-inline-rename-btn ok';
+      okBtn.textContent = '✓';
+      okBtn.title = 'Kaydet';
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'sb-inline-rename-btn';
+      cancelBtn.textContent = '✕';
+      cancelBtn.title = 'İptal';
+
+      const stopBubble = (ev) => ev.stopPropagation();
+      [wrap, input].forEach(el => {
+        el.addEventListener('click', stopBubble);
+        el.addEventListener('dblclick', stopBubble);
+        el.addEventListener('mousedown', stopBubble);
+        el.addEventListener('pointerdown', stopBubble);
+        el.addEventListener('touchstart', stopBubble, { passive: true });
+      });
 
       let finished = false;
+      let blurTimer = null;
       const commit = (save) => {
         if (finished) return;
         finished = true;
+        if (blurTimer) { clearTimeout(blurTimer); blurTimer = null; }
+        activeInlineRename = null;
         const nextVal = input.value.trim();
         if (save && nextVal && nextVal !== currentVal) {
           if (type === 'folder') {
             item.name = nextVal;
+            item.updatedAt = Date.now();
             foldersDirty = true;
           } else {
             item.title = nextVal;
@@ -3758,7 +4103,7 @@
               if (titleInput) titleInput.value = nextVal;
             }
           }
-          saveDatabase();
+          saveDatabase(true);
           renderSidebar();
           refreshActiveCrumb();
         } else {
@@ -3766,35 +4111,76 @@
         }
       };
 
+      const keepFocusAndPreventBlur = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+      };
+      okBtn.addEventListener('mousedown', keepFocusAndPreventBlur);
+      okBtn.addEventListener('pointerdown', keepFocusAndPreventBlur);
+      okBtn.addEventListener('click', (ev) => { ev.stopPropagation(); commit(true); });
+      cancelBtn.addEventListener('mousedown', keepFocusAndPreventBlur);
+      cancelBtn.addEventListener('pointerdown', keepFocusAndPreventBlur);
+      cancelBtn.addEventListener('click', (ev) => { ev.stopPropagation(); commit(false); });
+
       input.onkeydown = (ev) => {
         ev.stopPropagation();
         if (ev.key === 'Enter') { ev.preventDefault(); commit(true); }
         else if (ev.key === 'Escape') { ev.preventDefault(); commit(false); }
       };
-      input.onblur = () => commit(true);
+      input.onblur = () => {
+        if (finished) return;
+        // Mobil sanal klavye açılırken ilk 320 ms içinde oluşan sahte blur olaylarını yoksay ve odağı koru
+        if (Date.now() - startedAt < 320 && document.body.contains(input)) {
+          setTimeout(() => { if (!finished && document.body.contains(input)) input.focus(); }, 40);
+          return;
+        }
+        if (blurTimer) clearTimeout(blurTimer);
+        blurTimer = setTimeout(() => {
+          if (!finished && document.activeElement !== input) {
+            commit(true);
+          }
+        }, 120);
+      };
 
-      labelEl.replaceWith(input);
-      input.focus();
-      input.select();
+      wrap.appendChild(input);
+      wrap.appendChild(okBtn);
+      wrap.appendChild(cancelBtn);
+      labelEl.replaceWith(wrap);
+
+      requestAnimationFrame(() => {
+        if (!document.body.contains(input)) return;
+        input.focus({ preventScroll: true });
+        try { input.setSelectionRange(0, input.value.length); } catch (_) {}
+      });
     }
 
     function renameFolderPromptFallback(id) {
       const f = db.folders.find(x => x.id === id);
       if (!f) return;
       const next = prompt('Klasör adı:', f.name);
-      if (next && next.trim()) { f.name = next.trim(); foldersDirty = true; saveDatabase(); renderSidebar(); refreshActiveCrumb(); }
+      if (next && next.trim()) {
+        f.name = next.trim();
+        f.updatedAt = Date.now();
+        foldersDirty = true;
+        saveDatabase(true);
+        renderSidebar();
+        refreshActiveCrumb();
+      }
     }
 
     function createNewFolder(parentId = null) {
       const autoName = getNextAutoFolderName(parentId);
       const newId = 'folder_' + Date.now() + '_' + Math.floor(Math.random() * 100);
+      const now = Date.now();
+      const sibCount = getSortedSiblings(parentId || null).length;
       db.folders.push({
         id: newId,
         parentId: parentId || null,
         name: autoName,
         pinned: false,
         collapsed: false,
-        order: db.folders.length
+        order: sibCount,
+        updatedAt: now
       });
       if (parentId) {
         const parent = db.folders.find(f => f.id === parentId);
@@ -3803,7 +4189,7 @@
       activeFolderId = newId;
       foldersDirty = true;
       setLibraryView('all');
-      saveDatabase(); renderSidebar();
+      saveDatabase(true); renderSidebar();
     }
     function toggleFolderCollapse(id) {
       const f = db.folders.find(x => x.id === id);
@@ -3813,7 +4199,17 @@
         saveDatabase(false); renderSidebar();
       }
     }
-    function toggleFolderPin(id) { const f = db.folders.find(x => x.id === id); if (f) { f.pinned = !f.pinned; foldersDirty = true; saveDatabase(); renderSidebar(); } }
+    function toggleFolderPin(id) {
+      const f = db.folders.find(x => x.id === id);
+      if (f) {
+        f.pinned = !f.pinned;
+        f.updatedAt = Date.now();
+        normalizeSiblingOrders(f.parentId || null, true);
+        foldersDirty = true;
+        saveDatabase(true);
+        renderSidebar();
+      }
+    }
     function renameFolder(id) {
       startInlineRename('folder', id);
     }
@@ -3824,13 +4220,28 @@
         return alert('En az bir ana klasör kalmalıdır.');
       }
       if (!confirm(`"${target.name}" klasörü silinsin mi? İçindeki notlar üst/ilk klasöre taşınır.`)) return;
+      pushUndo('all');
+      const now = Date.now();
       const fallback = target.parentId || db.folders.find(f => f.id !== id).id;
-      db.notes.forEach(n => { if (n.folderId === id) n.folderId = fallback; });
-      db.folders.forEach(f => { if (f.parentId === id) f.parentId = target.parentId || null; });
+      db.notes.forEach(n => {
+        if (n.folderId === id) {
+          n.folderId = fallback;
+          n.updatedAt = now;
+        }
+      });
+      db.folders.forEach(f => {
+        if (f.parentId === id) {
+          f.parentId = target.parentId || null;
+          f.updatedAt = now;
+        }
+      });
+      db.deletedFolderIds = db.deletedFolderIds || {};
+      db.deletedFolderIds[id] = now;
       db.folders = db.folders.filter(f => f.id !== id);
+      normalizeSiblingOrders(target.parentId || null, true);
       if (activeFolderId === id) activeFolderId = fallback;
       foldersDirty = true;
-      saveDatabase(); renderSidebar(); refreshActiveCrumb();
+      saveDatabase(true); renderSidebar(); refreshActiveCrumb();
     }
 
     function createNewNoteInFolder(folderId) {
@@ -3880,6 +4291,7 @@
     }
 
     function selectNote(id) {
+      const changed = db.activeNoteId !== id;
       db.activeNoteId = id;
       const n = db.notes.find(x => x.id === id);
       if (n && !n.isQuickPool && n.folderId) activeFolderId = n.folderId;
@@ -3887,19 +4299,29 @@
       activeMultiFilters.clear();
       currentJumpCursor = -1;
       closeMobileDrawers();
+      if (!changed) return;
       saveDatabase(false);
-      renderAll();
+      // DOM'u yıkmadan yalnız aktif sınıfı güncelle (çift tıklama adlandırmasını bozmaz ve anlık tepki verir)
+      document.querySelectorAll('#sidebarTree .note-item.active').forEach(el => el.classList.remove('active'));
+      const noteEl = document.querySelector(`#sidebarTree [data-inline-note="${id}"]`);
+      if (noteEl) noteEl.classList.add('active');
+      document.querySelectorAll('#sidebarTree .folder-header.active-folder').forEach(el => el.classList.remove('active-folder'));
+      if (activeFolderId) {
+        const fEl = document.querySelector(`#sidebarTree [data-inline-folder="${activeFolderId}"]`);
+        if (fEl) fEl.classList.add('active-folder');
+      }
+      renderEditor();
     }
 
-    function toggleNotePin(id) { const n = db.notes.find(x => x.id === id); if (n) { n.pinned = !n.pinned; saveDatabase(); renderSidebar(); } }
+    function toggleNotePin(id) { const n = db.notes.find(x => x.id === id); if (n) { n.pinned = !n.pinned; n.updatedAt = Date.now(); saveDatabase(true); renderSidebar(); } }
 
     function touchMoveNote(id) {
       const n = db.notes.find(x => x.id === id);
       if (!n) return;
       const body = document.getElementById('pickerModalBody');
       document.getElementById('pickerModalTitle').textContent = `📁 "${n.title}" Notunu Taşı`;
-      body.innerHTML = db.folders.map(f => `
-        <button class="picker-option-btn" onclick="executeMoveNoteToFolder('${n.id}', '${f.id}')">
+      body.innerHTML = getOrderedFoldersForPicker().map(({ folder: f, depth }) => `
+        <button class="picker-option-btn" style="padding-left:${12 + depth * 14}px;" onclick="executeMoveNoteToFolder('${n.id}', '${f.id}')">
           <span>📁 ${escapeHtml(getFolderBreadcrumb(f.id))}</span>
           ${f.id === n.folderId && !n.isQuickPool ? '<small style="color:var(--text-muted)">(Mevcut)</small>' : '<span>→</span>'}
         </button>
@@ -7628,7 +8050,7 @@
     }
 
     function buildStandaloneNoteHtml(note) {
-      const APP_VER = '4.7.3.1';
+      const APP_VER = '4.7.4';
       const safeTitle = escapeHtml(note.title || 'Ders Notu');
       const liveCss = document.querySelector('style')?.textContent || '';
       const standaloneExtraCss = `

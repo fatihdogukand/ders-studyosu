@@ -67,29 +67,163 @@ function isPlaceholderFolderName(name) {
   return /^Kurtarılan Klasör\s*\d*$/i.test(String(name || '').trim());
 }
 
-function mergeFoldersSafely(notes, ...folderLists) {
+function mergeDeletedFoldersMap(...maps) {
+  const merged = {};
+  for (const m of maps) {
+    if (!m || typeof m !== 'object') continue;
+    for (const [id, ts] of Object.entries(m)) {
+      const n = Number(ts || 0);
+      if (id && n > (merged[id] || 0)) merged[id] = n;
+    }
+  }
+  const keys = Object.keys(merged);
+  if (keys.length > 120) {
+    keys.sort((a, b) => merged[b] - merged[a]).slice(120).forEach(k => delete merged[k]);
+  }
+  return merged;
+}
+
+function reconcileFolders({
+  localFolders = [],
+  remoteFolders = [],
+  legacyFolders = [],
+  notes = [],
+  localFoldersTs = 0,
+  remoteFoldersTs = 0,
+  deletedFolderIds = {},
+  localWasSeedOnly = false
+}) {
+  const deletedMap = mergeDeletedFoldersMap(deletedFolderIds);
+  const localCollapsedById = new Map();
+  (localFolders || []).forEach(f => {
+    if (f && f.id) localCollapsedById.set(f.id, Boolean(f.collapsed));
+  });
+
+  const remoteList = Array.isArray(remoteFolders) ? remoteFolders : [];
+  const localList = Array.isArray(localFolders) ? localFolders : [];
+  const remoteWins = Boolean(localWasSeedOnly) || (remoteList.length > 0 && Number(remoteFoldersTs || 0) > Number(localFoldersTs || 0));
+
   const fMap = new Map();
-  const upsert = (f) => {
+  const isDeletedAt = (id, itemTs) => {
+    const delTs = deletedMap[id] || 0;
+    if (!delTs) return false;
+    return delTs >= Number(itemTs || 0);
+  };
+
+  const applyFolder = (f, listTs, { allowOverwrite = true, keepLocalCollapse = true } = {}) => {
     if (!f || !f.id) return;
+    const itemTs = Number(f.updatedAt || listTs || 0);
+    if (isDeletedAt(f.id, itemTs)) return;
+
     const prev = fMap.get(f.id);
-    const fIsPlaceholder = isPlaceholderFolderName(f.name);
-    const prevIsPlaceholder = isPlaceholderFolderName(prev?.name);
-    if (prev && !prevIsPlaceholder && fIsPlaceholder) {
-      if (typeof f.collapsed === 'boolean') prev.collapsed = f.collapsed;
+    const fIsPh = isPlaceholderFolderName(f.name);
+    const prevIsPh = isPlaceholderFolderName(prev?.name);
+
+    if (prev) {
+      const resolvedCollapsed = keepLocalCollapse && localCollapsedById.has(f.id)
+        ? localCollapsedById.get(f.id)
+        : (typeof f.collapsed === 'boolean' ? f.collapsed : Boolean(prev.collapsed));
+
+      if (!allowOverwrite) {
+        if (prevIsPh && !fIsPh) {
+          fMap.set(f.id, {
+            ...prev,
+            name: f.name,
+            parentId: f.parentId !== undefined ? (f.parentId || null) : (prev.parentId || null),
+            order: Number.isFinite(Number(f.order)) ? Number(f.order) : prev.order,
+            pinned: typeof f.pinned === 'boolean' ? f.pinned : Boolean(prev.pinned),
+            collapsed: resolvedCollapsed
+          });
+        }
+        return;
+      }
+      if (!prevIsPh && fIsPh) {
+        fMap.set(f.id, { ...prev, collapsed: resolvedCollapsed });
+        return;
+      }
+      fMap.set(f.id, {
+        ...prev,
+        ...f,
+        parentId: f.parentId || null,
+        order: Number.isFinite(Number(f.order)) ? Number(f.order) : (prev.order ?? 0),
+        pinned: Boolean(f.pinned),
+        updatedAt: Math.max(Number(prev.updatedAt || 0), itemTs),
+        collapsed: resolvedCollapsed
+      });
       return;
     }
-    const keptCollapsed = typeof f.collapsed === 'boolean' ? f.collapsed : Boolean(prev?.collapsed);
-    fMap.set(f.id, prev ? { ...prev, ...f, collapsed: keptCollapsed } : { ...f, collapsed: keptCollapsed });
+
+    fMap.set(f.id, {
+      ...f,
+      parentId: f.parentId || null,
+      order: Number.isFinite(Number(f.order)) ? Number(f.order) : fMap.size,
+      pinned: Boolean(f.pinned),
+      updatedAt: itemTs,
+      collapsed: keepLocalCollapse && localCollapsedById.has(f.id) ? localCollapsedById.get(f.id) : Boolean(f.collapsed)
+    });
   };
+
+  if (remoteWins) {
+    remoteList.forEach(f => applyFolder(f, remoteFoldersTs, { allowOverwrite: true, keepLocalCollapse: true }));
+    // Yerelde çevrimdışı oluşturulmuş/güncellenmiş daha yeni klasörleri koru
+    localList.forEach(f => {
+      const fTs = Number(f?.updatedAt || 0);
+      if (f && f.id && (!fMap.has(f.id) || fTs > Number(remoteFoldersTs || 0))) {
+        applyFolder(f, localFoldersTs, { allowOverwrite: fTs > Number(remoteFoldersTs || 0), keepLocalCollapse: true });
+      }
+    });
+  } else {
+    localList.forEach(f => applyFolder(f, localFoldersTs, { allowOverwrite: true, keepLocalCollapse: true }));
+    remoteList.forEach(f => {
+      const fTs = Number(f?.updatedAt || remoteFoldersTs || 0);
+      const existing = fMap.get(f?.id);
+      const newerRemote = existing && Number(f?.updatedAt || 0) > Number(existing.updatedAt || 0);
+      applyFolder(f, remoteFoldersTs, { allowOverwrite: Boolean(newerRemote), keepLocalCollapse: true });
+      if (!existing && f && f.id && isDeletedAt(f.id, fTs)) {
+        fMap.delete(f.id);
+      }
+    });
+  }
+
+  // Eksik veya "Kurtarılan Klasör" yer tutucusu olan klasörleri legacyMain ve note.folderTrail üzerinden onar (silinmişleri diriltmeden)
+  (Array.isArray(legacyFolders) ? legacyFolders : []).forEach(f => applyFolder(f, 0, { allowOverwrite: false, keepLocalCollapse: true }));
   for (const n of (notes || [])) {
     if (Array.isArray(n?.folderTrail)) {
-      n.folderTrail.forEach(tf => upsert(tf));
+      n.folderTrail.forEach(tf => applyFolder(tf, n.updatedAt || 0, { allowOverwrite: false, keepLocalCollapse: true }));
     }
   }
-  for (const list of folderLists) {
-    if (Array.isArray(list)) list.forEach(f => upsert(f));
-  }
-  return [...fMap.values()];
+
+  // Döngü (cycle) ve öksüz parentId temizliği
+  const result = [...fMap.values()];
+  const byId = new Map(result.map(f => [f.id, f]));
+  result.forEach(f => {
+    if (f.parentId && (!byId.has(f.parentId) || f.parentId === f.id)) {
+      f.parentId = null;
+      return;
+    }
+    const visited = new Set([f.id]);
+    let cur = f.parentId ? byId.get(f.parentId) : null;
+    while (cur) {
+      if (visited.has(cur.id)) {
+        f.parentId = null;
+        break;
+      }
+      visited.add(cur.id);
+      cur = cur.parentId ? byId.get(cur.parentId) : null;
+    }
+  });
+
+  return { folders: result, deletedFolderIds: deletedMap };
+}
+
+function mergeFoldersSafely(notes, ...folderLists) {
+  return reconcileFolders({
+    localFolders: folderLists[folderLists.length - 1] || [],
+    remoteFolders: folderLists[folderLists.length - 2] || [],
+    legacyFolders: folderLists.length >= 3 ? folderLists[0] : [],
+    notes,
+    localWasSeedOnly: false
+  }).folders;
 }
 
 getRedirectResult(auth).then((res) => {
@@ -145,8 +279,10 @@ window.signOutGoogle = logoutGoogle;
 
 function buildMetaPayload(localDb) {
   return {
-    version: localDb.version || '4.5.0',
+    version: localDb.version || '4.7.4',
     folders: Array.isArray(localDb.folders) ? localDb.folders : [],
+    foldersUpdatedAt: Number(localDb.foldersUpdatedAt || localDb.updatedAt || 0),
+    deletedFolderIds: (localDb.deletedFolderIds && typeof localDb.deletedFolderIds === 'object') ? localDb.deletedFolderIds : {},
     activeNoteId: localDb.activeNoteId || null,
     settings: localDb.settings || {},
     noteIds: (localDb.notes || []).map(n => n.id),
@@ -296,30 +432,44 @@ onAuthStateChanged(auth, (user) => {
       }
     }
 
-    // 3. Klasör ve ayar güncellemelerini uygula (eski main belgesi ve note.folderTrail ile gerçek klasör adlarını koru)
+    // 3. Klasör ağacı, sıra, silme ve ayar güncellemelerini zaman damgasına göre birleştir
     const mergedDb = { ...local };
-    const shouldApplyMeta = metaDoc && (localWasSeedOnly || (metaDoc.updatedAt || 0) > (local.updatedAt || 0));
+    const remoteMetaTs = Number(metaDoc?.updatedAt || 0);
+    const localTs = Number(local?.updatedAt || 0);
+    const remoteFoldersTs = Number(metaDoc?.foldersUpdatedAt || metaDoc?.updatedAt || 0);
+    const localFoldersTs = Number(local?.foldersUpdatedAt || local?.updatedAt || 0);
+    const shouldApplyMeta = Boolean(metaDoc && (localWasSeedOnly || remoteMetaTs > localTs));
+    const shouldApplyFolders = Boolean(metaDoc && (localWasSeedOnly || remoteFoldersTs > localFoldersTs));
     const hasPlaceholderLocally = (local.folders || []).some(f => isPlaceholderFolderName(f?.name));
     const allCurrentNotes = [...localNotesMap.values()];
-    const mergedFolders = mergeFoldersSafely(
-      allCurrentNotes,
-      legacyMainDoc?.folders,
-      remoteMetaOrEmpty(metaDoc),
-      local.folders
-    );
+    const mergedDeletedMap = mergeDeletedFoldersMap(local.deletedFolderIds, metaDoc?.deletedFolderIds);
 
-    if (shouldApplyMeta || (hasPlaceholderLocally && mergedFolders.length > 0)) {
-      if (mergedFolders.length > 0) mergedDb.folders = mergedFolders;
+    const reconciled = reconcileFolders({
+      localFolders: local.folders,
+      remoteFolders: Array.isArray(metaDoc?.folders) ? metaDoc.folders : [],
+      legacyFolders: legacyMainDoc?.folders,
+      notes: allCurrentNotes,
+      localFoldersTs,
+      remoteFoldersTs,
+      deletedFolderIds: mergedDeletedMap,
+      localWasSeedOnly
+    });
+
+    if (shouldApplyMeta || shouldApplyFolders || (hasPlaceholderLocally && reconciled.folders.length > 0)) {
+      if (reconciled.folders.length > 0) mergedDb.folders = reconciled.folders;
+      mergedDb.deletedFolderIds = reconciled.deletedFolderIds;
+      if (shouldApplyFolders) {
+        mergedDb.foldersUpdatedAt = Math.max(remoteFoldersTs, localFoldersTs);
+      }
       if (shouldApplyMeta) {
         if (metaDoc.settings) mergedDb.settings = { ...local.settings, ...metaDoc.settings };
-        if (metaDoc.activeNoteId && localNotesMap.has(metaDoc.activeNoteId)) mergedDb.activeNoteId = metaDoc.activeNoteId;
-        mergedDb.updatedAt = metaDoc.updatedAt || Date.now();
+        // Başka cihazda farklı not açıldı diye yerel cihazdaki açık notu zorla değiştirme (yalnızca geçersiz veya başlangıç notuysa geç)
+        if (metaDoc.activeNoteId && localNotesMap.has(metaDoc.activeNoteId) && (localWasSeedOnly || !local.activeNoteId || !localNotesMap.has(local.activeNoteId))) {
+          mergedDb.activeNoteId = metaDoc.activeNoteId;
+        }
+        mergedDb.updatedAt = Math.max(remoteMetaTs, localTs, Date.now());
       }
       changed = true;
-    }
-
-    function remoteMetaOrEmpty(m) {
-      return Array.isArray(m?.folders) ? m.folders : [];
     }
 
     if (changed) {
@@ -351,6 +501,7 @@ async function flushCloudSync(localDb) {
   if (!currentUser || isApplyingRemote || !localDb || !hasInitialServerSnapshot) return;
   if (lastSyncedNoteHashes.size === 0 && isSeedOnlyDb(localDb)) return;
   try {
+    window.ensureFolderTrailsSynced?.();
     const dataCol = collection(dbCloud, 'users', currentUser.uid, 'data');
     const currentNoteIds = new Set();
 
@@ -358,10 +509,10 @@ async function flushCloudSync(localDb) {
     for (const note of (localDb.notes || [])) {
       if (!note || !note.id) continue;
       currentNoteIds.add(note.id);
-      const lastTrail = Array.isArray(note.folderTrail) && note.folderTrail.length
-        ? note.folderTrail[note.folderTrail.length - 1]
-        : null;
-      const stamp = `${note.updatedAt || 0}|${note.folderId || ''}|${note.pinned ? 1 : 0}|${note.order ?? ''}|${note.title || ''}|${note.progressBlockId || ''}|${note.folderTrail?.length || 0}|${lastTrail?.name || ''}|${lastTrail?.parentId || ''}`;
+      const trailSig = Array.isArray(note.folderTrail)
+        ? note.folderTrail.map(t => `${t.id}:${t.name}:${t.parentId || ''}:${t.order ?? ''}`).join('>')
+        : '';
+      const stamp = `${note.updatedAt || 0}|${note.folderId || ''}|${note.pinned ? 1 : 0}|${note.order ?? ''}|${note.title || ''}|${note.progressBlockId || ''}|${note.progressRatio || 0}|${trailSig}`;
       if (lastCheckedNoteStamps.get(note.id) === stamp && lastSyncedNoteHashes.has(note.id)) {
         continue;
       }
@@ -469,16 +620,23 @@ window.recoverCloudNotes = async () => {
       return 0;
     }
 
-    const restoredFolders = mergeFoldersSafely(
-      restoredNotes,
-      legacyMain?.folders,
-      remoteMeta?.folders,
-      local.folders
-    );
+    const mergedDeletedMap = mergeDeletedFoldersMap(local.deletedFolderIds, remoteMeta?.deletedFolderIds);
+    const reconciled = reconcileFolders({
+      localFolders: local.folders,
+      remoteFolders: Array.isArray(remoteMeta?.folders) ? remoteMeta.folders : [],
+      legacyFolders: legacyMain?.folders,
+      notes: restoredNotes,
+      localFoldersTs: Number(local?.foldersUpdatedAt || local?.updatedAt || 0),
+      remoteFoldersTs: Number(remoteMeta?.foldersUpdatedAt || remoteMeta?.updatedAt || 0),
+      deletedFolderIds: mergedDeletedMap,
+      localWasSeedOnly: isSeedOnlyDb(local)
+    });
 
     const nextDb = {
       ...local,
-      folders: restoredFolders,
+      folders: reconciled.folders,
+      deletedFolderIds: reconciled.deletedFolderIds,
+      foldersUpdatedAt: Date.now(),
       notes: restoredNotes,
       activeNoteId: restoredNotes[0].id,
       updatedAt: Date.now()
