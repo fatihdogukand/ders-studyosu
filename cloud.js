@@ -279,10 +279,11 @@ window.signOutGoogle = logoutGoogle;
 
 function buildMetaPayload(localDb) {
   return {
-    version: localDb.version || '4.7.5',
+    version: localDb.version || '4.8.0',
     folders: Array.isArray(localDb.folders) ? localDb.folders : [],
     foldersUpdatedAt: Number(localDb.foldersUpdatedAt || localDb.updatedAt || 0),
     deletedFolderIds: (localDb.deletedFolderIds && typeof localDb.deletedFolderIds === 'object') ? localDb.deletedFolderIds : {},
+    deletedNoteIds: (localDb.deletedNoteIds && typeof localDb.deletedNoteIds === 'object') ? localDb.deletedNoteIds : {},
     activeNoteId: localDb.activeNoteId || null,
     settings: localDb.settings || {},
     noteIds: (localDb.notes || []).map(n => n.id),
@@ -397,10 +398,11 @@ onAuthStateChanged(auth, (user) => {
     const local = window.getAppDb?.() || { folders: [], notes: [], settings: {} };
     const localWasSeedOnly = isSeedOnlyDb(local);
     const localNotesMap = new Map((local.notes || []).map(n => [n.id, n]));
+    const mergedDeletedNoteMap = mergeDeletedFoldersMap(local.deletedNoteIds, metaDoc?.deletedNoteIds);
     let changed = false;
 
     // Bulutta gerçek notlar varsa yeni cihazda oluşan geçici karşılama notunu temizle
-    const remoteHasRealNotes = [...remoteNotesMap.values()].some(n => !isSeedWelcomeNote(n));
+    const remoteHasRealNotes = [...remoteNotesMap.values()].some(n => !isSeedWelcomeNote(n) && !(mergedDeletedNoteMap[n.id] >= (n.updatedAt || 0)));
     if (remoteHasRealNotes) {
       for (const [lid, ln] of [...localNotesMap.entries()]) {
         if (isSeedWelcomeNote(ln) && !remoteNotesMap.has(lid)) {
@@ -410,8 +412,12 @@ onAuthStateChanged(auth, (user) => {
       }
     }
 
-    // 1. Uzaktan gelen yeni veya güncellenmiş notları birleştir
+    // 1. Uzaktan gelen yeni veya güncellenmiş notları birleştir (silinmiş notları ASLA diriltme!)
     for (const [noteId, rNote] of remoteNotesMap.entries()) {
+      const delTs = Number(mergedDeletedNoteMap[noteId] || 0);
+      if (delTs && delTs >= Number(rNote.updatedAt || 0)) {
+        continue;
+      }
       const lNote = localNotesMap.get(noteId);
       if (!lNote || (rNote.updatedAt || 0) > (lNote.updatedAt || 0)) {
         localNotesMap.set(noteId, rNote);
@@ -419,7 +425,14 @@ onAuthStateChanged(auth, (user) => {
       }
     }
 
-    // 2. Uzakta silinmiş notları yerelden de temizle (Firestore'da hala duran note_* belgelerini ve boş bulutu ASLA silme!)
+    // 2. Silinmiş notları yerelden de temizle
+    for (const [delId, delTs] of Object.entries(mergedDeletedNoteMap)) {
+      const lNote = localNotesMap.get(delId);
+      if (lNote && Number(delTs) >= Number(lNote.updatedAt || lNote.createdAt || 0)) {
+        localNotesMap.delete(delId);
+        changed = true;
+      }
+    }
     if (metaDoc && Array.isArray(metaDoc.noteIds) && remoteHasRealNotes && (metaDoc.updatedAt || 0) > (local.updatedAt || 0)) {
       const validIds = new Set(metaDoc.noteIds);
       for (const localId of [...localNotesMap.keys()]) {
@@ -433,7 +446,7 @@ onAuthStateChanged(auth, (user) => {
     }
 
     // 3. Klasör ağacı, sıra, silme ve ayar güncellemelerini zaman damgasına göre birleştir
-    const mergedDb = { ...local };
+    const mergedDb = { ...local, deletedNoteIds: mergedDeletedNoteMap };
     const remoteMetaTs = Number(metaDoc?.updatedAt || 0);
     const localTs = Number(local?.updatedAt || 0);
     const remoteFoldersTs = Number(metaDoc?.foldersUpdatedAt || metaDoc?.updatedAt || 0);
@@ -535,10 +548,11 @@ async function flushCloudSync(localDb) {
       lastCheckedNoteStamps.set(note.id, stamp);
     }
 
-    // Silinen notları buluttan kaldır
-    for (const prevId of [...lastSyncedNoteHashes.keys()]) {
+    // Silinen notları buluttan kaldır (hem önbellekteki hem deletedNoteIds listesindeki)
+    const delIdsToPurge = new Set([...lastSyncedNoteHashes.keys(), ...Object.keys(localDb.deletedNoteIds || {})]);
+    for (const prevId of delIdsToPurge) {
       if (!currentNoteIds.has(prevId)) {
-        await deleteDoc(doc(dataCol, 'note_' + prevId));
+        await deleteDoc(doc(dataCol, 'note_' + prevId)).catch(() => {});
         lastSyncedNoteHashes.delete(prevId);
         lastCheckedNoteStamps.delete(prevId);
       }
@@ -786,53 +800,51 @@ window.deleteCloudSnapshot = async (snapId) => {
   await batch.commit();
 };
 
-window.moveNoteToCloudTrash = async (note) => {
-  if (!isOwnerAccount() || !note || !note.id || isSeedWelcomeNote(note)) return false;
+window.deleteCloudNoteImmediately = async (note) => {
+  if (!currentUser || !note || !note.id) return false;
   try {
     const dataCol = collection(dbCloud, 'users', currentUser.uid, 'data');
-    const snap = await getDocs(dataCol);
-    let totalBytes = 0;
-    const trashList = [];
-    snap.forEach((d) => {
-      const data = d.data();
-      const b = new Blob([JSON.stringify(data)]).size;
-      totalBytes += b;
-      if (d.id.startsWith('trash_') && data) {
-        trashList.push({ docId: d.id, deletedAt: data.deletedAt || 0, bytes: b });
+    lastSyncedNoteHashes.delete(note.id);
+    lastCheckedNoteStamps.delete(note.id);
+    const batch = writeBatch(dbCloud);
+    batch.delete(doc(dataCol, 'note_' + note.id));
+
+    let movedToTrash = false;
+    if (isOwnerAccount() && !isSeedWelcomeNote(note)) {
+      const cleanNote = JSON.parse(JSON.stringify(note));
+      cleanNote.deletedAt = Date.now();
+      cleanNote.isTrashed = true;
+      let payloadStr = JSON.stringify(cleanNote);
+      if (payloadStr.length > 940000) {
+        cleanNote.blocks = (cleanNote.blocks || []).map(b => ({
+          ...b,
+          html: String(b.html || '').replace(/<img[^>]+src=["']data:image\/[^"']+["'][^>]*>/gi, '<p><em>[Çöp kutusu boyut koruması: gömülü görsel çıkarıldı]</em></p>')
+        }));
+        payloadStr = JSON.stringify(cleanNote);
       }
-    });
-
-    const cleanNote = JSON.parse(JSON.stringify(note));
-    cleanNote.deletedAt = Date.now();
-    cleanNote.isTrashed = true;
-    let payloadStr = JSON.stringify(cleanNote);
-    let noteBytes = new Blob([payloadStr]).size;
-
-    // Tekil belge 980 KB üstündeyse görsel gömmelerini çıkarıp metin/formülleri kurtar
-    if (noteBytes > 980 * 1024) {
-      cleanNote.blocks = (cleanNote.blocks || []).map(b => ({
-        ...b,
-        html: String(b.html || '').replace(/<img[^>]+src=["']data:image\/[^"']+["'][^>]*>/gi, '<p><em>[Çöp kutusu boyut koruması: gömülü görsel çıkarıldı]</em></p>')
-      }));
-      payloadStr = JSON.stringify(cleanNote);
-      noteBytes = new Blob([payloadStr]).size;
-    }
-    if (noteBytes > 980 * 1024) return false;
-
-    // 1 GB limite (%86) yaklaşılırsa en eski çöp kutusu öğelerini otomatik temizle
-    trashList.sort((a, b) => (a.deletedAt || 0) - (b.deletedAt || 0));
-    while (totalBytes + noteBytes > TRASH_SOFT_LIMIT_BYTES && trashList.length > 0) {
-      const oldest = trashList.shift();
-      await deleteDoc(doc(dataCol, oldest.docId));
-      totalBytes -= oldest.bytes;
+      if (payloadStr.length <= 960000) {
+        batch.set(doc(dataCol, 'trash_' + cleanNote.id), cleanNote);
+        movedToTrash = true;
+      }
     }
 
-    await setDoc(doc(dataCol, 'trash_' + cleanNote.id), cleanNote);
-    return true;
+    const localDb = window.getAppDb?.();
+    if (localDb) {
+      localDb.updatedAt = Date.now();
+      const metaPayload = buildMetaPayload(localDb);
+      batch.set(doc(dataCol, 'meta'), metaPayload);
+      lastSyncedMetaHash = fastHash(JSON.stringify(metaPayload));
+    }
+    await batch.commit();
+    return movedToTrash;
   } catch (err) {
-    console.warn('Çöp kutusu kaydı atlandı:', err);
+    console.warn('Anlık not silme bulut hatası:', err);
     return false;
   }
+};
+
+window.moveNoteToCloudTrash = async (note) => {
+  return window.deleteCloudNoteImmediately(note);
 };
 
 window.listCloudTrash = async () => {
@@ -869,9 +881,11 @@ window.restoreCloudTrashNote = async (noteId) => {
   target.updatedAt = Date.now();
 
   const local = window.getAppDb?.() || { folders: [], notes: [], settings: {} };
+  const nextDeletedNotes = { ...(local.deletedNoteIds || {}) };
+  delete nextDeletedNotes[target.id];
   const mergedFolders = mergeFoldersSafely([target], local.folders);
   const nextNotes = [target, ...(local.notes || []).filter(n => n.id !== target.id)];
-  const nextDb = { ...local, folders: mergedFolders, notes: nextNotes, activeNoteId: target.id, updatedAt: Date.now() };
+  const nextDb = { ...local, deletedNoteIds: nextDeletedNotes, folders: mergedFolders, notes: nextNotes, activeNoteId: target.id, updatedAt: Date.now() };
 
   isApplyingRemote = true;
   window.setAppDb?.(nextDb);

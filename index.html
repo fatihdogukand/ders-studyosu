@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143528" />
-  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.7.5</title>
+  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.8.0</title>
 
   <!-- 8 Eğitim & Okuma Yazı Tipi (Offline'da sistem fontlarına sorunsuz düşer) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -814,13 +814,44 @@
       color: var(--text-main); font-family: inherit; font-size: 12.5px; padding: 0 9px; margin-bottom: 7px;
     }
 
-    /* METİN SEÇİM ÇUBUĞU: KALIN, İTALİK, ALTI ÇİZİLİ + FOSFORLU VURGU */
+    /* METİN SEÇİM ÇUBUĞU: KALIN, İTALİK, ALTI ÇİZİLİ + FOSFORLU VURGU + NOKTASAL KART ARAÇLARI */
     .selection-popover {
-      position: fixed; display: none; align-items: center; gap: 5px;
-      background: #1e2430; color: #fff; padding: 6px 9px; border-radius: 11px;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.3); z-index: 95;
-      max-width: calc(100vw - 18px); flex-wrap: wrap;
+      position: fixed; display: none; flex-direction: column; align-items: stretch; gap: 5px;
+      background: #1e2430; color: #fff; padding: 7px 9px; border-radius: 12px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.34); z-index: 95;
+      max-width: calc(100vw - 16px);
     }
+    .sel-pop-row {
+      display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
+    }
+    .sel-pop-row.sub-tools {
+      padding-top: 5px; border-top: 1px solid rgba(255,255,255,0.14);
+    }
+    .inline-pin-callout {
+      margin: 8px 0; padding: 8px 12px; border-radius: 11px;
+      border-left: 4px solid var(--accent); background: var(--bg-subtle);
+    }
+    .inline-pin-callout.pin-red { border-left-color: #ef4444; background: rgba(239, 68, 68, 0.08); }
+    .inline-pin-callout.pin-yellow { border-left-color: #eab308; background: rgba(234, 179, 8, 0.11); }
+    .inline-pin-callout.pin-purple { border-left-color: #a855f7; background: rgba(168, 85, 247, 0.09); }
+    .inline-pin-head, .inline-premise-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 11px; font-weight: 700; margin-bottom: 4px; user-select: none;
+    }
+    .inline-pin-callout.pin-red .inline-pin-head { color: #dc2626; }
+    .inline-pin-callout.pin-yellow .inline-pin-head { color: #b45309; }
+    .inline-pin-callout.pin-purple .inline-pin-head { color: #7e22ce; }
+    .inline-pin-remove {
+      border: none; background: rgba(0,0,0,0.07); color: inherit;
+      border-radius: 5px; padding: 1px 6px; font-size: 10.5px; font-weight: 700; cursor: pointer;
+    }
+    .inline-pin-remove:hover { background: rgba(220, 38, 38, 0.18); color: #b91c1c; }
+    .inline-premise-callout {
+      margin: 10px 0; padding: 9px 12px; border-radius: 12px;
+      border: 1.5px dashed var(--accent); background: var(--accent-soft);
+    }
+    .inline-premise-head { color: var(--accent); border-bottom: 1px solid var(--border-soft); padding-bottom: 4px; margin-bottom: 6px; }
+    .inline-premise-body { min-height: 22px; outline: none; }
     .fmt-btn {
       border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.08);
       color: #fff; width: 30px; height: 28px; border-radius: 7px;
@@ -835,6 +866,53 @@
       touch-action: manipulation;
     }
     .fmt-pill-btn:hover { background: rgba(251, 191, 36, 0.34); color: #fff; }
+
+    /* İŞLEM NOKTASINDA AÇILAN YEREL UYARI / ONAY / ETİKET KUTUSU (TARAYICI ÜST UYARISI YERİNE) */
+    .contextual-popover {
+      position: fixed;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 260;
+      width: max-content;
+      max-width: min(330px, calc(100vw - 20px));
+      background: var(--bg-elevated);
+      color: var(--text-main);
+      border: 1.5px solid var(--accent);
+      border-radius: 13px;
+      padding: 10px 12px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+    .contextual-popover.open { display: flex; }
+    .contextual-popover.notice-only {
+      padding: 7px 11px;
+      border-radius: 10px;
+      font-weight: 600;
+      background: #18241e;
+      color: #fff;
+      border-color: rgba(217, 232, 156, 0.45);
+    }
+    .ctx-pop-input {
+      width: 100%;
+      min-width: 210px;
+      height: 32px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border-soft);
+      background: var(--bg-paper);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+    }
+    .ctx-pop-input:focus { border-color: var(--accent); }
+    .ctx-pop-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+    }
     .hl-swatch { width: 23px; height: 23px; border-radius: 99px; border: 2px solid rgba(255,255,255,0.45); cursor: pointer; }
 
     /* HIZLI ARAÇLAR DOCK */
@@ -1772,7 +1850,7 @@
           </div>
           <div>
             <div class="brand-title">Sohbet Okulu</div>
-            <div class="brand-sub">Ders stüdyosu · v4.7.5</div>
+            <div class="brand-sub">Ders stüdyosu · v4.8.0</div>
           </div>
         </div>
         <button class="sidebar-collapse-icon" onclick="toggleSidebar()" title="Sol Paneli Daralt">◧</button>
@@ -1874,11 +1952,13 @@
       <div class="bulk-move-bar" id="bulkMoveBar">
         <span id="bulkSelectedLabel"><strong>0 kart</strong> seçildi</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="tool-btn" onclick="moveSelectedBlocksGroup(-1)">⬆ Seçili Grubu Yukarı Taşı</button>
-          <button class="tool-btn" onclick="moveSelectedBlocksGroup(1)">⬇ Seçili Grubu Aşağı Taşı</button>
-          <button class="tool-btn" onclick="sendSelectedBlocksToQuickPool()">⚡ Seçilenleri Hızlı Nota At</button>
+          <button class="tool-btn" onclick="moveSelectedBlocksGroup(-1)">⬆ Yukarı Taşı</button>
+          <button class="tool-btn" onclick="moveSelectedBlocksGroup(1)">⬇ Aşağı Taşı</button>
+          <button class="tool-btn" onclick="copySelectedStudioCards()">📋 Kartları Kopyala</button>
+          <button class="tool-btn active" onclick="openSendBlocksToNoteModal([...selectedBlockIds])">📤 Başka Nota Gönder</button>
+          <button class="tool-btn" onclick="sendSelectedBlocksToQuickPool()">⚡ Hızlı Nota At</button>
           <button class="tool-btn btn-danger-soft" onclick="deleteSelectedBlocks()">🗑 Seçilenleri Sil</button>
-          <button class="tool-btn" onclick="clearBlockSelection()">✕ Seçimi Temizle</button>
+          <button class="tool-btn" onclick="clearBlockSelection()">✕ Temizle</button>
         </div>
       </div>
 
@@ -2063,20 +2143,33 @@
     </main>
   </div>
 
-  <!-- METİN SEÇİM ÇUBUĞU: KALIN, İTALİK, ALTI ÇİZİLİ + FOSFORLU VURGU (MOBİL DOKUNMA KORUMALI) -->
+  <!-- METİN SEÇİM ÇUBUĞU: KALIN, İTALİK, ALTI ÇİZİLİ + FOSFORLU VURGU + TEK KART NOKTASAL ARAÇLAR -->
   <div class="selection-popover" id="selectionPopover" onmousedown="event.preventDefault()" ontouchstart="event.stopPropagation()">
-    <button class="hl-swatch" style="background:#fde047;" onpointerdown="event.preventDefault();applyHighlight('hl-yellow')" title="Sarı Vurgu"></button>
-    <button class="hl-swatch" style="background:#86efac;" onpointerdown="event.preventDefault();applyHighlight('hl-green')" title="Yeşil Vurgu"></button>
-    <button class="hl-swatch" style="background:#f9a8d4;" onpointerdown="event.preventDefault();applyHighlight('hl-pink')" title="Pembe Vurgu"></button>
-    <button class="mini-icon-btn" style="color:#fff;font-size:13px;padding:4px 7px;" onpointerdown="event.preventDefault();removeHighlight()" title="Vurguyu Temizle">✕</button>
-    <span style="width:1px;height:18px;background:rgba(255,255,255,0.25);margin:0 2px;"></span>
-    <button class="fmt-btn" onpointerdown="event.preventDefault();applyTextStyle('bold')" title="Kalın (Ctrl+B)"><strong>B</strong></button>
-    <button class="fmt-btn" onpointerdown="event.preventDefault();applyTextStyle('italic')" title="İtalik (Ctrl+I)"><em>I</em></button>
-    <button class="fmt-btn" onpointerdown="event.preventDefault();applyTextStyle('underline')" title="Altı Çizili (Ctrl+U)"><u>U</u></button>
-    <button class="fmt-btn" onpointerdown="event.preventDefault();toggleMathFocusSelection()" title="Formül / Çözüm Olarak Büyüt (fx)"><strong>fx</strong></button>
-    <button class="fmt-btn" onpointerdown="event.preventDefault();placeProgressMarkerAtSelection()" title="Buraya Geldim İşaretçisi (Marker) Koy">🚩</button>
-    <button class="fmt-pill-btn" onpointerdown="event.preventDefault();splitCardAtSelection()" title="Kartı Buradan Kes (İkiye Böl)">✂️ Kes</button>
+    <div class="sel-pop-row">
+      <button class="hl-swatch" style="background:#fde047;" onpointerdown="event.preventDefault();applyHighlight('hl-yellow')" title="Sarı Vurgu"></button>
+      <button class="hl-swatch" style="background:#86efac;" onpointerdown="event.preventDefault();applyHighlight('hl-green')" title="Yeşil Vurgu"></button>
+      <button class="hl-swatch" style="background:#f9a8d4;" onpointerdown="event.preventDefault();applyHighlight('hl-pink')" title="Pembe Vurgu"></button>
+      <button class="mini-icon-btn" style="color:#fff;font-size:13px;padding:4px 7px;" onpointerdown="event.preventDefault();removeHighlight()" title="Vurguyu Temizle">✕</button>
+      <span style="width:1px;height:18px;background:rgba(255,255,255,0.25);margin:0 1px;"></span>
+      <button class="fmt-btn" onpointerdown="event.preventDefault();applyTextStyle('bold')" title="Kalın (Ctrl+B)"><strong>B</strong></button>
+      <button class="fmt-btn" onpointerdown="event.preventDefault();applyTextStyle('italic')" title="İtalik (Ctrl+I)"><em>I</em></button>
+      <button class="fmt-btn" onpointerdown="event.preventDefault();applyTextStyle('underline')" title="Altı Çizili (Ctrl+U)"><u>U</u></button>
+      <button class="fmt-btn" onpointerdown="event.preventDefault();toggleMathFocusSelection()" title="Formül / Çözüm Olarak Büyüt (fx)"><strong>fx</strong></button>
+      <button class="fmt-btn" onpointerdown="event.preventDefault();placeProgressMarkerAtSelection()" title="Buraya Geldim İşaretçisi (Marker) Koy">🚩</button>
+      <button class="fmt-pill-btn" onpointerdown="event.preventDefault();splitCardAtSelection()" title="Kartı Buradan Kes (İkiye Böl)">✂️ Kes</button>
+    </div>
+    <div class="sel-pop-row sub-tools" id="selPopCardSubTools">
+      <button class="fmt-pill-btn" style="border-color:rgba(248,113,113,0.5);background:rgba(239,68,68,0.22);color:#fecaca;" onpointerdown="event.preventDefault();applyInlinePinAtSelection('red')" title="Seçili noktayı Anlamadım olarak işaretle">🔴 Anlamadım</button>
+      <button class="fmt-pill-btn" style="border-color:rgba(250,204,21,0.5);background:rgba(234,179,8,0.22);color:#fef08a;" onpointerdown="event.preventDefault();applyInlinePinAtSelection('yellow')" title="Seçili noktayı Tekrar Bak olarak işaretle">🟡 Tekrar</button>
+      <button class="fmt-pill-btn" style="border-color:rgba(192,132,252,0.5);background:rgba(168,85,247,0.22);color:#e9d5ff;" onpointerdown="event.preventDefault();applyInlinePinAtSelection('purple')" title="Seçili noktayı Önemli olarak işaretle">🟣 Önemli</button>
+      <button class="fmt-pill-btn" style="border-color:rgba(148,163,184,0.45);background:rgba(255,255,255,0.12);color:#f1f5f9;" onpointerdown="event.preventDefault();insertInlinePremiseAtSelection()" title="Tam bu noktaya Öncül / Ara Not kutusu ekle">📌 Öncül</button>
+      <button class="fmt-pill-btn" style="border-color:rgba(148,163,184,0.45);background:rgba(255,255,255,0.12);color:#f1f5f9;" onpointerdown="event.preventDefault();triggerInlineImageAtSelection()" title="Tam bu noktaya Görsel / Fotoğraf ekle">📷 Görsel</button>
+    </div>
   </div>
+  <input type="file" id="inlineSelectionImageInput" accept="image/*" hidden onchange="handleInlineSelectionImageUpload(event)" />
+
+  <!-- TIKLANAN YERDE AÇILAN YEREL ONAY / BİLDİRİM / GİRDİ KUTUSU -->
+  <div class="contextual-popover" id="contextualPopover" onclick="event.stopPropagation()"></div>
 
   <!-- Yukarı Çık Butonu (Mobilde Aşağı Kaydırınca Görünür) -->
   <button class="scroll-top-fab" id="scrollTopFab" onclick="document.getElementById('editorScroll').scrollTo({top:0,behavior:'smooth'})">↑ Başa Dön</button>
@@ -2160,11 +2253,11 @@
     </div>
   </div>
 
-  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.7.5) -->
+  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.8.0) -->
   <div class="modal-backdrop" id="backupModal">
     <div class="modal-box" style="max-width:680px;">
       <div class="modal-head">
-        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.7.5)</strong>
+        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.8.0)</strong>
         <button class="card-mini-btn" onclick="closeModal('backupModal')">✕ Kapat</button>
       </div>
 
@@ -2209,7 +2302,12 @@
         <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📜 Sürüm Notları (Son 3 Güncelleme)</div>
 
         <div class="changelog-item">
-          <span class="changelog-ver">v4.7.5 — Yapıştırılan Ekran Görüntüsü Otomatik Sıkıştırma &amp; 1 MB Üstü Notları Küçültüp Eşitleme (Güncel)</span>
+          <span class="changelog-ver">v4.8.0 — Sıfır Takılma Performans Motoru, Atomik Silme, Yerinde Uyarılar, Orijinal Kart Gönder/Kopyala &amp; Noktasal Kart Araçları (Güncel)</span>
+          Kart bölmede <code>onblur</code> kaynaklı kopyalama hatası, silinen notun buluttan geri gelmesi (<code>deletedNoteIds</code> + atomik silme) ve klasörleri yukarı sürükleyememe (<code>dragleave</code> alt düğüm hatası) kökünden giderildi; <code>JSON.stringify</code> / DOM tabanlı gecikmeler sıfır-kopya <code>cloneNoteFast</code> ve <code>estimateDbBytesFast</code> ile kaldırılarak yağ gibi akıcı PC/iPad/Android hızı sağlandı; tarayıcı tepe uyarıları tıklanan yerde açılan <code>#contextualPopover</code> ile değiştirildi; kartlara <strong>📋 Orijinal Kart Kopyala / 📥 Yapıştır</strong>, <strong>📤 Başka Nota Gönder/Taşı</strong>, hızlı <strong>↑/↓</strong> ve tek kartlık uzun notlar için seçili noktaya <strong>🔴 Anlamadım / 🟡 Tekrar / 🟣 Önemli</strong>, <strong>📌 Öncül Kutusu</strong> ve <strong>📷 Görsel Ekle</strong> araçları eklendi.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.7.5 — Yapıştırılan Ekran Görüntüsü Otomatik Sıkıştırma &amp; 1 MB Üstü Notları Küçültüp Eşitleme</span>
           Doğrudan karta, öncüle, yan nota veya akıllı yapıştır kutusuna yapıştırılan ekran görüntüsü (<code>Ctrl+V</code> / pano görseli) ve HTML içi büyük resimler artık otomatik olarak hedef boyuta (JPEG + beyaz arka plan korumalı) sıkıştırılır; güncelleme sonrasında daha önce yüksek görsel boyutu yüzünden 1 MB bulut sınırına takılıp yalnızca yerelde kalan notlar otomatik taranarak adaptif bütçeyle sıkıştırılır ve buluta yedeklenir (ayrıca Yedekleme ekranına <strong>🗜️ Görselleri Sıkıştır &amp; Eşitle</strong> butonu eklendi).
         </div>
 
@@ -2218,14 +2316,13 @@
           Tek kartta birleşen uzun notları bölebilmek için metin seçim/marker çubuğuna (<code>#selectionPopover</code>) <strong>✂️ Kes</strong> ve uzun kart bölüm seçicisine (<code>openCardSectionMarkerPicker</code>) bölüm başından <strong>✂️ Kes</strong> düğmesi eklendi; KaTeX formülleri ve vurgular korunarak kart seçili noktadan iki bağımsız karta ayrılır ve <code>↩ Geri Al</code> ile birleştirilebilir.
         </div>
 
+        <details style="margin-top:8px;">
+          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.7.4 → v1.0.0)</summary>
+          <div style="margin-top:8px;">
         <div class="changelog-item">
           <span class="changelog-ver">v4.7.4 — Çoklu Cihaz Klasör Ağacı / Sıralama Eşitlemesi, Adlandırma Kararlılığı &amp; Sabit Çubuk Kaldırımı</span>
           Android telefon, iPad ve Windows PC arasında alt klasörlerin (<code>parentId</code>) ana klasör gibi açılması ve sıranın kaybolması sorunu <code>cloud.js</code> zaman damgalı birleştirme, <code>deletedFolderIds</code> silme koruması ve <code>sortMode</code> kalıcılığı ile giderildi; her klasörün <code>•••</code> menüsüne dokunmatik cihazlar için <strong>⬆ Yukarı / ⬇ Aşağı Taşı</strong> ve <strong>⇄ Üst Klasör Seç (Ana Düzey dahil)</strong> kontrolleri eklendi; satır içi yeniden adlandırmada <code>draggable</code>/bulut-yenileme/sanal-klavye odak kopması düzeltildi (iOS otomatik zoom engellendi + <code>✓/✕</code> butonları eklendi); notu kaydırırken üstünü örten yapışkan gezinti/ilerleme çubuğu sabitlemesi kaldırıldı.
         </div>
-
-        <details style="margin-top:8px;">
-          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.7.3.1 → v1.0.0)</summary>
-          <div style="margin-top:8px;">
         <div class="changelog-item">
           <span class="changelog-ver">v4.7.3.1 — Başlık + Paragraf Çoklu Vurgu (Marker) Düzeltmesi</span>
           Başlık (<code>H1–H4</code>) ve altındaki paragraf/liste birlikte seçilip fosforlu kalemle (marker) boyandığında <code>range.extractContents()</code> nedeniyle blokların bölünmesi ve üst/altta boş renk lekesi kalması sorunu giderildi; <code>applyHighlight()</code> yalnızca seçili metin düğümlerini boyar, <code>removeHighlight()</code> çoklu vurguları biçimi bozmadan temizler.
@@ -2457,7 +2554,7 @@
 
   <script>
     /* ==========================================================================
-       SOHBET OKULU v4.7.5 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
+       SOHBET OKULU v4.8.0 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
        ========================================================================== */
     const DB_KEY = 'ders_studyosu_db_v1';
     const IDB_NAME = 'SohbetOkuluMasterIDB';
@@ -2476,9 +2573,10 @@
     const ROMANS = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.'];
 
     let db = {
-      version: '4.7.5',
+      version: '4.8.0',
       folders: [],
       deletedFolderIds: {},
+      deletedNoteIds: {},
       foldersUpdatedAt: 0,
       updatedAt: 0,
       notes: [],
@@ -2518,6 +2616,130 @@
     let undoStack = [];
     let dynamicTimer = null;
     let activeFocusTarget = { type: 'card', blockId: null, sideNoteId: null, premiseBoxId: null };
+    let suppressBlurSaveDepth = 0;
+    let typingUndoArmedKey = '';
+    let lastPointerPos = { x: Math.round(window.innerWidth / 2), y: 120 };
+    let ctxPopoverTimer = null;
+
+    document.addEventListener('pointerdown', (e) => {
+      if (typeof e.clientX === 'number' && (e.clientX > 0 || e.clientY > 0)) {
+        lastPointerPos = { x: e.clientX, y: e.clientY };
+      }
+      const pop = document.getElementById('contextualPopover');
+      if (pop && pop.classList.contains('open') && !pop.contains(e.target)) {
+        closeContextualPopover();
+      }
+    }, { capture: true, passive: true });
+
+    document.addEventListener('beforeinput', (e) => {
+      const ed = (e.target?.nodeType === 1 ? e.target : e.target?.parentElement)?.closest('.card-content, .premise-text-area, .side-note-body');
+      if (!ed) return;
+      const rowId = ed.closest('.block-row')?.id || 'ed';
+      const key = `${db.activeNoteId || ''}:${rowId}`;
+      if (typingUndoArmedKey !== key) {
+        typingUndoArmedKey = key;
+        pushUndo('active');
+      }
+    }, { capture: true });
+
+    function closeContextualPopover() {
+      const pop = document.getElementById('contextualPopover');
+      if (pop) {
+        pop.classList.remove('open', 'notice-only');
+        pop.innerHTML = '';
+      }
+      if (ctxPopoverTimer) { clearTimeout(ctxPopoverTimer); ctxPopoverTimer = null; }
+    }
+
+    function positionContextualPopover(pop, anchorEl = null) {
+      let ax = lastPointerPos.x || Math.round(window.innerWidth / 2);
+      let ay = lastPointerPos.y || 120;
+      if (anchorEl && anchorEl.getBoundingClientRect) {
+        const r = anchorEl.getBoundingClientRect();
+        if (r.width > 0 || r.height > 0) {
+          ax = r.left + Math.min(r.width / 2, 110);
+          ay = r.bottom + 6;
+        }
+      }
+      pop.style.left = '10px';
+      pop.style.top = '10px';
+      pop.classList.add('open');
+      const pw = pop.offsetWidth || 260;
+      const ph = pop.offsetHeight || 64;
+      const left = Math.min(window.innerWidth - pw - 12, Math.max(10, Math.round(ax - pw / 2)));
+      let top = Math.round(ay + 10);
+      if (top + ph > window.innerHeight - 12) {
+        top = Math.max(10, Math.round(ay - ph - 12));
+      }
+      pop.style.left = left + 'px';
+      pop.style.top = top + 'px';
+    }
+
+    function showLocalNotice(msg, { anchorEl = null, durationMs = 2400 } = {}) {
+      const pop = document.getElementById('contextualPopover');
+      if (!pop) return showStudioToast(msg, null, null, durationMs);
+      if (ctxPopoverTimer) clearTimeout(ctxPopoverTimer);
+      pop.className = 'contextual-popover notice-only';
+      pop.textContent = msg;
+      positionContextualPopover(pop, anchorEl);
+      ctxPopoverTimer = setTimeout(closeContextualPopover, durationMs);
+    }
+
+    function openContextualConfirm(msg, { confirmText = 'Evet, Onayla', danger = true, anchorEl = null, onConfirm = null } = {}) {
+      const pop = document.getElementById('contextualPopover');
+      if (!pop) return;
+      if (ctxPopoverTimer) { clearTimeout(ctxPopoverTimer); ctxPopoverTimer = null; }
+      pop.className = 'contextual-popover';
+      pop.innerHTML = `
+        <div style="font-weight:600;">${escapeHtml(msg)}</div>
+        <div class="ctx-pop-actions">
+          <button type="button" class="card-mini-btn" style="border:1px solid var(--border-soft);padding:5px 10px;" id="ctxCancelBtn">Vazgeç</button>
+          <button type="button" class="card-mini-btn" style="padding:5px 11px;font-weight:700;background:${danger ? '#dc2626' : 'var(--accent)'};color:#fff;" id="ctxConfirmBtn">${escapeHtml(confirmText)}</button>
+        </div>
+      `;
+      positionContextualPopover(pop, anchorEl);
+      const okBtn = document.getElementById('ctxConfirmBtn');
+      const cancelBtn = document.getElementById('ctxCancelBtn');
+      cancelBtn.onclick = () => closeContextualPopover();
+      okBtn.onclick = () => {
+        closeContextualPopover();
+        if (typeof onConfirm === 'function') onConfirm();
+      };
+      okBtn.onkeydown = (ev) => {
+        if (ev.key === 'Escape') { ev.preventDefault(); closeContextualPopover(); }
+      };
+      requestAnimationFrame(() => okBtn.focus({ preventScroll: true }));
+    }
+
+    function openContextualPrompt(msg, defaultVal = '', { placeholder = '', confirmText = 'Kaydet', anchorEl = null, onSubmit = null } = {}) {
+      const pop = document.getElementById('contextualPopover');
+      if (!pop) return;
+      if (ctxPopoverTimer) { clearTimeout(ctxPopoverTimer); ctxPopoverTimer = null; }
+      pop.className = 'contextual-popover';
+      pop.innerHTML = `
+        <div style="font-weight:600;">${escapeHtml(msg)}</div>
+        <input type="text" class="ctx-pop-input" id="ctxPromptInput" value="${escapeAttr(defaultVal)}" placeholder="${escapeAttr(placeholder)}" />
+        <div class="ctx-pop-actions">
+          <button type="button" class="card-mini-btn" style="border:1px solid var(--border-soft);padding:5px 10px;" id="ctxPromptCancel">Vazgeç</button>
+          <button type="button" class="card-mini-btn" style="padding:5px 11px;font-weight:700;background:var(--accent);color:#fff;" id="ctxPromptOk">${escapeHtml(confirmText)}</button>
+        </div>
+      `;
+      positionContextualPopover(pop, anchorEl);
+      const inp = document.getElementById('ctxPromptInput');
+      const finish = (save) => {
+        const val = inp ? inp.value : '';
+        closeContextualPopover();
+        if (save && typeof onSubmit === 'function') onSubmit(val);
+      };
+      document.getElementById('ctxPromptCancel').onclick = () => finish(false);
+      document.getElementById('ctxPromptOk').onclick = () => finish(true);
+      inp.onkeydown = (ev) => {
+        ev.stopPropagation();
+        if (ev.key === 'Enter') { ev.preventDefault(); finish(true); }
+        else if (ev.key === 'Escape') { ev.preventDefault(); finish(false); }
+      };
+      requestAnimationFrame(() => { inp.focus({ preventScroll: true }); inp.select(); });
+    }
 
     function isMobileUI() {
       const mode = db.settings?.viewportMode || 'auto';
@@ -2841,9 +3063,10 @@
 
       if (parsed) {
         db = {
-          version: '4.7.5',
+          version: '4.8.0',
           folders: Array.isArray(parsed.folders) ? parsed.folders : [],
           deletedFolderIds: (parsed.deletedFolderIds && typeof parsed.deletedFolderIds === 'object') ? parsed.deletedFolderIds : {},
+          deletedNoteIds: (parsed.deletedNoteIds && typeof parsed.deletedNoteIds === 'object') ? parsed.deletedNoteIds : {},
           foldersUpdatedAt: Number(parsed.foldersUpdatedAt || parsed.updatedAt || 0),
           updatedAt: Number(parsed.updatedAt || 0),
           notes: Array.isArray(parsed.notes) ? parsed.notes : [],
@@ -2913,6 +3136,7 @@
             ...remoteDb,
             folders: validFolders,
             deletedFolderIds: remoteDb.deletedFolderIds || db.deletedFolderIds || {},
+            deletedNoteIds: remoteDb.deletedNoteIds || db.deletedNoteIds || {},
             foldersUpdatedAt: Number(remoteDb.foldersUpdatedAt || db.foldersUpdatedAt || 0),
             updatedAt: Number(remoteDb.updatedAt || db.updatedAt || Date.now()),
             settings: mergedSettings
@@ -3138,35 +3362,97 @@
       await refreshOwnerCloudTrashUI();
     }
 
+    function cloneBlockFast(b) {
+      return {
+        ...b,
+        premises: Array.isArray(b.premises) ? b.premises.map(p => ({ ...p })) : [],
+        sideNotes: Array.isArray(b.sideNotes) ? b.sideNotes.map(s => ({ ...s })) : []
+      };
+    }
+
+    function cloneNoteFast(n) {
+      return {
+        ...n,
+        folderTrail: Array.isArray(n.folderTrail) ? n.folderTrail.map(t => ({ ...t })) : undefined,
+        blocks: Array.isArray(n.blocks) ? n.blocks.map(cloneBlockFast) : []
+      };
+    }
+
+    function estimateNoteBytesFast(note) {
+      if (!note) return 0;
+      let chars = (note.title ? note.title.length : 0) + 180;
+      const blocks = note.blocks || [];
+      for (let i = 0; i < blocks.length; i++) {
+        const b = blocks[i];
+        if (!b) continue;
+        chars += (b.html ? b.html.length : 0) + (b.role ? b.role.length : 0) + 96;
+        const prs = b.premises || [];
+        for (let j = 0; j < prs.length; j++) {
+          const p = prs[j];
+          chars += (p?.html ? p.html.length : 0) + (p?.mediaHtml ? p.mediaHtml.length : 0) + 64;
+        }
+        const sns = b.sideNotes || [];
+        for (let k = 0; k < sns.length; k++) {
+          const s = sns[k];
+          chars += (s?.html ? s.html.length : (s?.text ? s.text.length : 0)) + 64;
+        }
+      }
+      return chars;
+    }
+
+    function estimateDbBytesFast(database) {
+      if (!database) return 0;
+      let total = ((database.folders || []).length * 140) + 512;
+      const notes = database.notes || [];
+      for (let i = 0; i < notes.length; i++) {
+        total += estimateNoteBytesFast(notes[i]);
+      }
+      return total;
+    }
+
     function pushUndo(scope = 'active') {
+      typingUndoArmedKey = '';
       const active = getActiveNote();
       let snap;
       if (scope === 'active' && active) {
-        snap = JSON.stringify({ type: 'note', noteId: active.id, data: active });
+        snap = { type: 'note', noteId: active.id, data: cloneNoteFast(active) };
       } else {
-        snap = JSON.stringify({ type: 'all', data: db.notes, folders: db.folders, deletedFolderIds: db.deletedFolderIds || {} });
+        snap = {
+          type: 'all',
+          data: (db.notes || []).map(cloneNoteFast),
+          folders: (db.folders || []).map(f => ({ ...f })),
+          deletedFolderIds: { ...(db.deletedFolderIds || {}) },
+          deletedNoteIds: { ...(db.deletedNoteIds || {}) }
+        };
       }
-      if (undoStack[undoStack.length - 1] === snap) return;
       undoStack.push(snap);
       if (undoStack.length > 30) undoStack.shift();
+      const undoBtns = document.querySelectorAll('[onclick="undoLastAction()"]');
+      undoBtns.forEach(btn => { if (btn.textContent.includes('Geri Al')) btn.textContent = `↩ Geri Al (${undoStack.length})`; });
     }
 
     function undoLastAction() {
-      if (!undoStack.length) return alert('Geri alınacak işlem yok.');
-      const entry = JSON.parse(undoStack.pop());
+      if (!undoStack.length) return showLocalNotice('Geri alınacak işlem yok.');
+      const rawEntry = undoStack.pop();
+      const entry = typeof rawEntry === 'string' ? JSON.parse(rawEntry) : rawEntry;
+      typingUndoArmedKey = '';
       if (entry && entry.type === 'note' && entry.noteId && entry.data) {
+        const restored = cloneNoteFast(entry.data);
+        restored.updatedAt = Date.now();
         const idx = db.notes.findIndex(n => n.id === entry.noteId);
-        if (idx >= 0) db.notes[idx] = entry.data;
-        else db.notes.unshift(entry.data);
+        if (idx >= 0) db.notes[idx] = restored;
+        else db.notes.unshift(restored);
+        if (db.deletedNoteIds) delete db.deletedNoteIds[restored.id];
       } else if (entry && entry.type === 'all' && Array.isArray(entry.data)) {
-        db.notes = entry.data;
+        db.notes = entry.data.map(cloneNoteFast);
         if (Array.isArray(entry.folders) && entry.folders.length) {
-          db.folders = entry.folders;
-          db.deletedFolderIds = entry.deletedFolderIds || {};
+          db.folders = entry.folders.map(f => ({ ...f }));
+          db.deletedFolderIds = { ...(entry.deletedFolderIds || {}) };
           foldersDirty = true;
         }
+        db.deletedNoteIds = { ...(entry.deletedNoteIds || {}) };
       } else if (Array.isArray(entry)) {
-        db.notes = entry;
+        db.notes = entry.map(cloneNoteFast);
       }
       selectedBlockIds.clear();
       if (!db.notes.some(n => n.id === db.activeNoteId)) {
@@ -3175,6 +3461,7 @@
       hideStudioToast();
       saveDatabase(true);
       renderAll();
+      showLocalNotice('↩ Son işlem geri alındı.');
     }
 
     let localPersistTimer = null;
@@ -3192,13 +3479,15 @@
         attachFolderTrailsToNotes();
         foldersDirty = false;
       }
-      const serialized = JSON.stringify(db);
-      lastDbByteEstimate = serialized.length > 450000 ? new Blob([serialized]).size : serialized.length;
+      lastDbByteEstimate = estimateDbBytesFast(db);
 
+      // Ana iş parçacığını (main thread) ASLA JSON.stringify(db) ile kilitleme; IndexedDB yapısal klonlamayı arka planda yapar
       writeMasterToIndexedDB(db, () => {
-        // Büyük veritabanlarında (>1.5M char / ~3 MB UTF-16) senkron localStorage donmasını önle
-        if (serialized.length < 1500000) {
-          try { localStorage.setItem(DB_KEY, serialized); } catch (_) {}
+        if (lastDbByteEstimate < 420000) {
+          const idleFn = window.requestIdleCallback || ((cb) => setTimeout(cb, 60));
+          idleFn(() => {
+            try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (_) {}
+          });
         } else {
           try { localStorage.removeItem(DB_KEY); } catch (_) {}
         }
@@ -3212,7 +3501,7 @@
     });
 
     function saveDatabase(triggerCloud = true, immediatePersist = false) {
-      db.version = '4.7.5';
+      db.version = '4.8.0';
       if (triggerCloud) {
         db.updatedAt = Date.now();
         if (foldersDirty) {
@@ -3251,7 +3540,7 @@
 
       const usedBytes = typeof precomputedBytes === 'number' && precomputedBytes > 0
         ? precomputedBytes
-        : (lastDbByteEstimate > 0 ? lastDbByteEstimate : new Blob([JSON.stringify(db)]).size);
+        : (lastDbByteEstimate > 0 ? lastDbByteEstimate : estimateDbBytesFast(db));
       lastDbByteEstimate = usedBytes;
       const maxBytes = currentUserState.isLoggedIn ? (1024 * 1024 * 1024) : (50 * 1024 * 1024);
       const maxLabel = currentUserState.isLoggedIn ? '1 GB' : '50 MB';
@@ -3867,7 +4156,10 @@
       else if (relY < 0.5) el.classList.add('drag-top');
       else el.classList.add('drag-bottom');
     }
-    function onDragLeave(e) { e.currentTarget.classList.remove('drag-top', 'drag-bottom', 'drag-inside'); }
+    function onDragLeave(e) {
+      if (e.relatedTarget && e.currentTarget.contains(e.relatedTarget)) return;
+      e.currentTarget.classList.remove('drag-top', 'drag-bottom', 'drag-inside');
+    }
     function onSidebarRootDragOver(e) {
       if (!dragPayload || dragPayload.type !== 'folder') return;
       if (e.target.closest('.folder-header, .note-item')) return;
@@ -3891,8 +4183,10 @@
       e.preventDefault();
       e.stopPropagation();
       const el = e.currentTarget;
-      const isInside = el.classList.contains('drag-inside');
-      const isTop = el.classList.contains('drag-top');
+      const rect = el.getBoundingClientRect();
+      const relY = rect.height > 0 ? (e.clientY - rect.top) / rect.height : 0.5;
+      const isInside = targetType === 'folder' && relY > 0.36 && relY < 0.64;
+      const isTop = !isInside && relY < 0.5;
       el.classList.remove('drag-top', 'drag-bottom', 'drag-inside');
       document.getElementById('sidebarTree')?.classList.remove('drag-root-over');
       if (!dragPayload || dragPayload.id === targetId) return;
@@ -3916,9 +4210,9 @@
           moved.updatedAt = now;
         } else {
           const newParentId = targetFolder.parentId || null;
-          if (Boolean(moved.pinned) !== Boolean(targetFolder.pinned)) {
-            showStudioToast('Sabitlenen klasörler (📌) üst bölümde gruplanır; kendi grubu içinde sıralandı.', null, null, 3200);
-          }
+          // Sabitlenmiş bir klasörün üstüne bırakılırsa sabitleme grubuna uyum sağla ki geri sekmesin
+          if (isTop && targetFolder.pinned && !moved.pinned) moved.pinned = true;
+          if (!isTop && !targetFolder.pinned && moved.pinned) moved.pinned = false;
           moved.parentId = newParentId;
           const siblings = getSortedSiblings(newParentId).filter(f => f.id !== moved.id);
           const targetPos = siblings.findIndex(f => f.id === targetFolder.id);
@@ -3972,22 +4266,21 @@
       if (!folder) return;
       const parentId = folder.parentId || null;
       const siblings = getSortedSiblings(parentId);
-      const samePinGroup = siblings.filter(f => Boolean(f.pinned) === Boolean(folder.pinned));
-      const curIdx = samePinGroup.indexOf(folder);
+      const curIdx = siblings.indexOf(folder);
       const nextIdx = curIdx + delta;
-      if (curIdx < 0 || nextIdx < 0 || nextIdx >= samePinGroup.length) {
-        if (siblings.length > samePinGroup.length) {
-          showStudioToast('Sabitlenen klasörler (📌) her zaman üstte gruplanır; kendi grubunun sınırındasınız.', null, null, 3000);
-        }
+      if (curIdx < 0 || nextIdx < 0 || nextIdx >= siblings.length) {
+        showLocalNotice(delta < 0 ? 'Klasör zaten en üst sırada.' : 'Klasör zaten en alt sırada.');
         return;
       }
       pushUndo('all');
-      samePinGroup.splice(curIdx, 1);
-      samePinGroup.splice(nextIdx, 0, folder);
-      const pinnedGroup = folder.pinned ? samePinGroup : siblings.filter(f => Boolean(f.pinned));
-      const normalGroup = folder.pinned ? siblings.filter(f => !f.pinned) : samePinGroup;
+      const targetSibling = siblings[nextIdx];
+      if (Boolean(targetSibling.pinned) !== Boolean(folder.pinned)) {
+        folder.pinned = Boolean(targetSibling.pinned);
+      }
+      siblings.splice(curIdx, 1);
+      siblings.splice(nextIdx, 0, folder);
       const now = Date.now();
-      [...pinnedGroup, ...normalGroup].forEach((f, idx) => {
+      siblings.forEach((f, idx) => {
         f.order = idx;
         f.updatedAt = now;
       });
@@ -4181,15 +4474,19 @@
     function renameFolderPromptFallback(id) {
       const f = db.folders.find(x => x.id === id);
       if (!f) return;
-      const next = prompt('Klasör adı:', f.name);
-      if (next && next.trim()) {
-        f.name = next.trim();
-        f.updatedAt = Date.now();
-        foldersDirty = true;
-        saveDatabase(true);
-        renderSidebar();
-        refreshActiveCrumb();
-      }
+      openContextualPrompt('Klasör adı:', f.name, {
+        placeholder: 'Klasör adı yazın...',
+        onSubmit: (next) => {
+          if (next && next.trim()) {
+            f.name = next.trim();
+            f.updatedAt = Date.now();
+            foldersDirty = true;
+            saveDatabase(true);
+            renderSidebar();
+            refreshActiveCrumb();
+          }
+        }
+      });
     }
 
     function createNewFolder(parentId = null) {
@@ -4240,32 +4537,42 @@
     function deleteFolder(id) {
       const target = db.folders.find(f => f.id === id);
       if (!target) return;
+      const rowEl = document.querySelector(`[data-inline-folder="${id}"]`);
       if (db.folders.filter(f => !f.parentId).length <= 1 && !target.parentId) {
-        return alert('En az bir ana klasör kalmalıdır.');
+        return showLocalNotice('En az bir ana klasör kalmalıdır.', { anchorEl: rowEl });
       }
-      if (!confirm(`"${target.name}" klasörü silinsin mi? İçindeki notlar üst/ilk klasöre taşınır.`)) return;
-      pushUndo('all');
-      const now = Date.now();
-      const fallback = target.parentId || db.folders.find(f => f.id !== id).id;
-      db.notes.forEach(n => {
-        if (n.folderId === id) {
-          n.folderId = fallback;
-          n.updatedAt = now;
+      openContextualConfirm(`"${target.name}" klasörü silinsin mi? (İçindeki notlar üst/ilk klasöre taşınır)`, {
+        confirmText: '🗑 Klasörü Sil',
+        danger: true,
+        anchorEl: rowEl,
+        onConfirm: () => {
+          pushUndo('all');
+          const now = Date.now();
+          const fallback = target.parentId || db.folders.find(f => f.id !== id).id;
+          db.notes.forEach(n => {
+            if (n.folderId === id) {
+              n.folderId = fallback;
+              n.updatedAt = now;
+            }
+          });
+          db.folders.forEach(f => {
+            if (f.parentId === id) {
+              f.parentId = target.parentId || null;
+              f.updatedAt = now;
+            }
+          });
+          db.deletedFolderIds = db.deletedFolderIds || {};
+          db.deletedFolderIds[id] = now;
+          db.folders = db.folders.filter(f => f.id !== id);
+          normalizeSiblingOrders(target.parentId || null, true);
+          if (activeFolderId === id) activeFolderId = fallback;
+          foldersDirty = true;
+          saveDatabase(true);
+          renderSidebar();
+          refreshActiveCrumb();
+          showLocalNotice(`"${target.name}" klasörü silindi.`);
         }
       });
-      db.folders.forEach(f => {
-        if (f.parentId === id) {
-          f.parentId = target.parentId || null;
-          f.updatedAt = now;
-        }
-      });
-      db.deletedFolderIds = db.deletedFolderIds || {};
-      db.deletedFolderIds[id] = now;
-      db.folders = db.folders.filter(f => f.id !== id);
-      normalizeSiblingOrders(target.parentId || null, true);
-      if (activeFolderId === id) activeFolderId = fallback;
-      foldersDirty = true;
-      saveDatabase(true); renderSidebar(); refreshActiveCrumb();
     }
 
     function createNewNoteInFolder(folderId) {
@@ -4377,22 +4684,39 @@
     function deleteNote(id) {
       const targetNote = db.notes.find(n => n.id === id);
       if (!targetNote) return;
+      const rowEl = document.querySelector(`[data-inline-note="${id}"]`);
       const isOwner = Boolean(window.isCloudOwnerAccount?.());
       const msg = isOwner
-        ? `"${targetNote.title || 'Adsız Not'}" silinip yalnızca size özel Çöp Kutusuna taşınsın mı?`
-        : 'Bu not silinsin mi?';
-      if (!confirm(msg)) return;
-      pushUndo('all');
-      db.notes = db.notes.filter(n => n.id !== id);
-      selectedQuickIds.delete(id);
-      if (db.activeNoteId === id) db.activeNoteId = db.notes[0]?.id || null;
-      saveDatabase();
-      renderAll();
-      if (isOwner && typeof window.moveNoteToCloudTrash === 'function') {
-        window.moveNoteToCloudTrash(targetNote).then(moved => {
-          if (moved) showStudioToast('Not silindi ve Çöp Kutusuna taşındı.', '🗑️ Çöp Kutusu', () => openBackupModal(), 4500);
-        });
-      }
+        ? `"${targetNote.title || 'Adsız Not'}" silinip Çöp Kutusuna taşınsın mı?`
+        : `"${targetNote.title || 'Adsız Not'}" notu silinsin mi?`;
+      openContextualConfirm(msg, {
+        confirmText: '🗑 Notu Sil',
+        danger: true,
+        anchorEl: rowEl,
+        onConfirm: () => {
+          pushUndo('all');
+          const now = Date.now();
+          db.deletedNoteIds = db.deletedNoteIds || {};
+          db.deletedNoteIds[id] = now;
+          db.notes = db.notes.filter(n => n.id !== id);
+          selectedQuickIds.delete(id);
+          const activeChanged = (db.activeNoteId === id);
+          if (activeChanged) db.activeNoteId = db.notes[0]?.id || null;
+          saveDatabase(true, true);
+          renderSidebar();
+          if (activeChanged) renderEditor();
+          else updateGlobalBatteryGauge();
+
+          if (typeof window.deleteCloudNoteImmediately === 'function') {
+            window.deleteCloudNoteImmediately(targetNote).then(trashed => {
+              if (trashed) showStudioToast('Not silindi ve Çöp Kutusuna taşındı.', '🗑️ Çöp Kutusu', () => openBackupModal(), 4200);
+              else showLocalNotice('Not silindi.');
+            });
+          } else {
+            showLocalNotice('Not silindi.');
+          }
+        }
+      });
     }
 
     function toggleQuickSelect(id) {
@@ -4437,11 +4761,16 @@
     /* ==========================================================================
        ÇOKLU FİLTRELEME MOTORU (GEZİNTİ PANELİNDE BİRDEN FAZLA SEÇİM)
        ========================================================================== */
+    function blockHasInlinePin(blk, color) {
+      if (!blk?.html) return false;
+      return new RegExp(`data-inline-pin=["']${color}["']`, 'i').test(blk.html);
+    }
+
     function blockMatchesMultiFilter(blk) {
       if (activeMultiFilters.size === 0) return true;
-      if (activeMultiFilters.has('red') && blk.pin === 'red') return true;
-      if (activeMultiFilters.has('yellow') && blk.pin === 'yellow') return true;
-      if (activeMultiFilters.has('purple') && blk.pin === 'purple') return true;
+      if (activeMultiFilters.has('red') && (blk.pin === 'red' || blockHasInlinePin(blk, 'red'))) return true;
+      if (activeMultiFilters.has('yellow') && (blk.pin === 'yellow' || blockHasInlinePin(blk, 'yellow'))) return true;
+      if (activeMultiFilters.has('purple') && (blk.pin === 'purple' || blockHasInlinePin(blk, 'purple'))) return true;
       if (activeMultiFilters.has('highlight') && /<mark\b/i.test(blk.html || '')) return true;
       return false;
     }
@@ -4478,13 +4807,53 @@
       renderEditor();
     }
 
+    function getJumpableTargetsForActiveFilters(note) {
+      if (!note) return [];
+      const targets = [];
+      note.blocks.forEach((b, idx) => {
+        if (!blockMatchesMultiFilter(b)) return;
+        const inlineMatches = [];
+        if (b.html && /data-inline-pin=/i.test(b.html)) {
+          const re = /id=["'](ipin_[^"']+)["'][^>]*data-inline-pin=["'](red|yellow|purple)["']|data-inline-pin=["'](red|yellow|purple)["'][^>]*id=["'](ipin_[^"']+)["']/gi;
+          let m;
+          while ((m = re.exec(b.html)) !== null) {
+            const pid = m[1] || m[4];
+            const col = m[2] || m[3];
+            if (activeMultiFilters.size === 0 || activeMultiFilters.has(col)) {
+              inlineMatches.push({ type: 'inline', id: pid, blockId: b.id, color: col, idx });
+            }
+          }
+        }
+        if (activeMultiFilters.size === 0 || (b.pin && activeMultiFilters.has(b.pin)) || (activeMultiFilters.has('highlight') && /<mark\b/i.test(b.html || '')) || !inlineMatches.length) {
+          targets.push({ type: 'block', id: b.id, blockId: b.id, color: b.pin || '', idx });
+        }
+        inlineMatches.forEach(im => targets.push(im));
+      });
+      return targets;
+    }
+
     function jumpFilteredCard(step) {
       const note = getActiveNote();
       if (!note) return;
-      const matching = note.blocks.filter(b => blockMatchesMultiFilter(b));
-      if (!matching.length) return alert('Seçili filtrede kart bulunamadı.');
-      currentJumpCursor = (currentJumpCursor + step + matching.length) % matching.length;
-      scrollToBlock(matching[currentJumpCursor].id);
+      const targets = getJumpableTargetsForActiveFilters(note);
+      if (!targets.length) return showLocalNotice('Seçili filtrede kart veya işaretli nokta bulunamadı.');
+      currentJumpCursor = (currentJumpCursor + step + targets.length) % targets.length;
+      const t = targets[currentJumpCursor];
+      if (t.type === 'inline') scrollToInlineElement(t.id, t.blockId);
+      else scrollToBlock(t.id);
+    }
+
+    function scrollToInlineElement(elId, fallbackBlockId = null) {
+      const el = document.getElementById(elId);
+      if (!el) {
+        if (fallbackBlockId) scrollToBlock(fallbackBlockId);
+        return;
+      }
+      if (window.innerWidth <= 1080) closeMobileDrawers();
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.style.transition = 'box-shadow 0.25s ease';
+      el.style.boxShadow = '0 0 0 3px var(--accent)';
+      setTimeout(() => { el.style.boxShadow = ''; }, 1300);
     }
 
     function scrollToBlock(blockId) {
@@ -4585,11 +4954,14 @@
       closeAllCardDropdowns();
       const blk = getActiveNote()?.blocks.find(b => b.id === blockId);
       if (!blk) return;
-      const next = prompt('Bu kart için isteğe bağlı kısa etiket (boş bırakırsanız etiket kalkar):', blk.role || '');
-      if (next !== null) {
-        blk.role = next.trim();
-        saveDatabase(); renderEditor();
-      }
+      openContextualPrompt('Kart etiketi (boş bırakırsanız kalkar):', blk.role || '', {
+        placeholder: 'Örn: Önemli Teorem, Soru 4, Çıkmış Soru...',
+        onSubmit: (next) => {
+          blk.role = (next || '').trim();
+          saveDatabase();
+          renderEditor();
+        }
+      });
     }
 
     function ensureIndependentPremises(blk) {
@@ -4627,12 +4999,23 @@
     }
 
     function toggleBlockBulkSelect(blockId) {
-      if (selectedBlockIds.has(blockId)) selectedBlockIds.delete(blockId);
-      else selectedBlockIds.add(blockId);
-      updateBulkMoveBar(); renderEditor();
+      const selected = !selectedBlockIds.has(blockId);
+      if (selected) selectedBlockIds.add(blockId);
+      else selectedBlockIds.delete(blockId);
+      updateBulkMoveBar();
+      const row = document.getElementById('row_' + blockId);
+      const card = row?.querySelector('.lesson-card');
+      const chk = row?.querySelector('.card-bulk-chk');
+      if (card) card.classList.toggle('bulk-selected', selected);
+      if (chk) chk.checked = selected;
     }
 
-    function clearBlockSelection() { selectedBlockIds.clear(); updateBulkMoveBar(); renderEditor(); }
+    function clearBlockSelection() {
+      selectedBlockIds.clear();
+      updateBulkMoveBar();
+      document.querySelectorAll('#editorContainer .lesson-card.bulk-selected').forEach(el => el.classList.remove('bulk-selected'));
+      document.querySelectorAll('#editorContainer .card-bulk-chk:checked').forEach(chk => { chk.checked = false; });
+    }
 
     function deleteSelectedBlocks() {
       const note = getActiveNote();
@@ -4642,24 +5025,28 @@
       if (!count) { clearBlockSelection(); return; }
       const willEmptyNote = count >= note.blocks.length;
       const confirmMsg = willEmptyNote
-        ? `Seçili ${count} kartın tümü silinecek (notta 1 boş başlangıç kartı bırakılacak). Devam edilsin mi?`
+        ? `Seçili ${count} kartın tümü silinecek (1 boş kart kalacak). Silinsin mi?`
         : `Seçili ${count} kart silinsin mi?`;
-      if (!confirm(confirmMsg)) return;
-
-      pushUndo();
-      note.blocks = note.blocks.filter(b => !validIds.has(b.id));
-      if (!note.blocks.length) {
-        note.blocks.push({
-          id: uid('blk'), role: '', pin: '', pageBreak: false,
-          premisesHidden: false, sideNotesHidden: false, premises: [],
-          html: '<p></p>', sideNotes: []
-        });
-      }
-      selectedBlockIds.clear();
-      note.updatedAt = Date.now();
-      saveDatabase();
-      renderEditor();
-      showStudioToast(`${count} kart silindi.`, '↩ Geri Al', () => undoLastAction(), 6500);
+      openContextualConfirm(confirmMsg, {
+        confirmText: `🗑 ${count} Kartı Sil`,
+        danger: true,
+        onConfirm: () => {
+          pushUndo();
+          note.blocks = note.blocks.filter(b => !validIds.has(b.id));
+          if (!note.blocks.length) {
+            note.blocks.push({
+              id: uid('blk'), role: '', pin: '', pageBreak: false,
+              premisesHidden: false, sideNotesHidden: false, premises: [],
+              html: '<p></p>', sideNotes: []
+            });
+          }
+          selectedBlockIds.clear();
+          note.updatedAt = Date.now();
+          saveDatabase();
+          renderEditor();
+          showStudioToast(`${count} kart silindi.`, '↩ Geri Al', () => undoLastAction(), 6000);
+        }
+      });
     }
 
     function moveSelectedBlocksGroup(direction) {
@@ -4689,26 +5076,26 @@
       const note = getActiveNote();
       const blk = note?.blocks.find(b => b.id === blockId);
       if (!blk) return;
-      const copy = JSON.parse(JSON.stringify(blk));
-      copy.id = 'blk_' + Date.now();
+      const copy = cloneBlockFast(blk);
+      copy.id = uid('blk');
       db.notes.unshift({
         id: 'note_' + Date.now() + '_q', folderId: db.folders[0]?.id || 'folder_general', isQuickPool: true,
         title: `⚡ ${blk.role || 'Kart'} · ${note.title}`, pinned: false, createdAt: Date.now(), updatedAt: Date.now(), blocks: [copy]
       });
       saveDatabase(); renderSidebar();
-      alert('Kart Hızlı Notlar havuzuna kopyalandı.');
+      showLocalNotice('⚡ Kart Hızlı Notlar havuzuna kopyalandı.');
     }
 
     function sendSelectedBlocksToQuickPool() {
       const note = getActiveNote();
       if (!note || !selectedBlockIds.size) return;
-      const chosen = note.blocks.filter(b => selectedBlockIds.has(b.id)).map((b, i) => ({ ...JSON.parse(JSON.stringify(b)), id: 'blk_' + Date.now() + '_' + i }));
+      const chosen = note.blocks.filter(b => selectedBlockIds.has(b.id)).map((b, i) => ({ ...cloneBlockFast(b), id: uid('blk') + '_' + i }));
       db.notes.unshift({
         id: 'note_' + Date.now() + '_q', folderId: db.folders[0]?.id || 'folder_general', isQuickPool: true,
         title: `⚡ ${chosen.length} Seçili Kart · ${note.title}`, pinned: false, createdAt: Date.now(), updatedAt: Date.now(), blocks: chosen
       });
       clearBlockSelection(); saveDatabase(); renderSidebar();
-      alert(`${chosen.length} kart sırası korunarak Hızlı Notlar havuzuna aktarıldı.`);
+      showLocalNotice(`⚡ ${chosen.length} kart Hızlı Notlar havuzuna aktarıldı.`);
     }
 
     function getFolderBreadcrumb(folderId) {
@@ -5170,11 +5557,12 @@
         ? `Kütüphanem > ⚡ Hızlı Notlar > ${note.title}`
         : `Kütüphanem > ${getFolderBreadcrumb(note.folderId)}`;
 
-      const redCount = note.blocks.filter(b => b.pin === 'red').length;
-      const yellowCount = note.blocks.filter(b => b.pin === 'yellow').length;
-      const purpleCount = note.blocks.filter(b => b.pin === 'purple').length;
+      const redCount = countNotePinTotal(note, 'red');
+      const yellowCount = countNotePinTotal(note, 'yellow');
+      const purpleCount = countNotePinTotal(note, 'purple');
       const hlCount = note.blocks.filter(b => /<mark\b/i.test(b.html || '')).length;
       const totalPins = redCount + yellowCount + purpleCount;
+      const copiedCardsCount = getCopiedStudioCards().length;
 
       if (topPinBadge) topPinBadge.textContent = totalPins;
       if (topPinBtn) {
@@ -5182,7 +5570,7 @@
         topPinBtn.classList.toggle('active', isAllPins);
       }
 
-      const noteBytes = new Blob([JSON.stringify(note)]).size;
+      const noteBytes = estimateNoteBytesFast(note);
       const noteKb = Math.max(1, Math.round(noteBytes / 1024));
       const noteSizeCls = noteKb >= 920 ? 'danger' : noteKb >= 750 ? 'warn' : '';
       const filteredList = note.blocks.map((b, i) => ({ b, i })).filter(({ b }) => blockMatchesMultiFilter(b));
@@ -5206,6 +5594,7 @@
           <div class="note-header-actions">
             <button class="tool-btn ${inNoteSearchOpen ? 'active' : ''}" onclick="toggleInNoteSearchBar()" title="Bu notun içinde kelime veya formül ara">🔍 Not İçi Ara</button>
             <button class="tool-btn" onclick="undoLastAction()" title="Son Değişikliği Geri Al (Ctrl+Z)">↩ Geri Al (${undoStack.length})</button>
+            ${copiedCardsCount > 0 ? `<button class="tool-btn active" onclick="pasteCopiedStudioCardsAt(${note.blocks.length - 1})" title="Kopyaladığınız orijinal kartı bu nota yapıştırın">📥 Kart Yapıştır (${copiedCardsCount})</button>` : ''}
             <button class="tool-btn" onclick="openTransferModal({ target: 'active', tab: 'paste' })" title="Kopyaladığın mesajı şablonu bozmadan aktif nota ekle">📥 Mesaj Ekle</button>
             <button class="tool-btn active" onclick="addCardAtEnd()">+ Kart ekle</button>
           </div>
@@ -5236,12 +5625,22 @@
             <button class="multi-chip ${db.settings.spotlightOn ? 'active' : ''}" id="stickySpotlightBtn" onclick="toggleSpotlight()" title="Sadece işaretli kartları parlak bırak, araları karart">⛶ ${db.settings.spotlightOn ? 'Odak: Açık' : 'Odak'}</button>
           </div>
           <div class="sticky-nav-jump">
-            <select class="nav-jump-select" onchange="if(this.value) scrollToBlock(this.value)" title="Kart seçerek hızlı atla">
-              <option value="">☰ Karta git (${filteredList.length})...</option>
+            <select class="nav-jump-select" onchange="if(this.value){handleNavJumpSelect(this.value);this.value='';}" title="Kart veya satır içi işaret seçerek hızlı atla">
+              <option value="">☰ Karta / İşarete git (${filteredList.length})...</option>
               ${filteredList.map(({ b, i }) => {
-                const prev = stripHtml(b.html).trim() || b.role || 'Boş kart';
+                const prev = stripHtml(b.html).slice(0, 80).trim() || b.role || 'Boş kart';
                 const pIcon = b.pin === 'red' ? '🔴 ' : b.pin === 'yellow' ? '🟡 ' : b.pin === 'purple' ? '🟣 ' : '';
-                return `<option value="${b.id}">#${String(i + 1).padStart(2, '0')} · ${pIcon}${escapeAttr(prev.slice(0, 42))}</option>`;
+                let opts = `<option value="${b.id}">#${String(i + 1).padStart(2, '0')} · ${pIcon}${escapeAttr(prev.slice(0, 42))}</option>`;
+                if (b.html && /data-inline-pin=/i.test(b.html)) {
+                  const tmpRe = /<div[^>]*class=["'][^"']*inline-pin-callout[^"']*["'][^>]*id=["'](ipin_[^"']+)["'][^>]*data-inline-pin=["'](red|yellow|purple)["'][^>]*>([\s\S]*?)<\/div>\s*<\/div>/gi;
+                  let im;
+                  while ((im = tmpRe.exec(b.html)) !== null) {
+                    const ic = im[2] === 'red' ? '🔴' : im[2] === 'yellow' ? '🟡' : '🟣';
+                    const txt = stripHtml(im[3]).replace(/^(🔴 Anlamadım|🟡 Tekrar|🟣 Önemli)\s*(✕\s*Kaldır)?\s*/i, '').slice(0, 38);
+                    opts += `<option value="inline:${im[1]}:${b.id}">  ↳ ${ic} ${escapeAttr(txt || 'İşaretli nokta')}</option>`;
+                  }
+                }
+                return opts;
               }).join('')}
             </select>
             <button class="card-mini-btn" style="border:1px solid var(--border-soft);background:var(--bg-subtle);" onclick="jumpFilteredCard(-1)" title="Önceki Kart">▲</button>
@@ -5293,6 +5692,12 @@
                   ${blk.pageBreak ? `<span class="card-optional-tag" title="PDF sayfa kesmesi aktif">📄 Sayfa Kesmesi</span>` : ''}
                 </div>
                 <div class="card-actions">
+                  ${note.blocks.length > 1 ? `
+                    <button class="card-mini-btn" onclick="moveSingleBlock(${idx}, -1)" title="Kartı Yukarı Taşı" ${idx === 0 ? 'disabled style="opacity:0.35;"' : ''}>↑</button>
+                    <button class="card-mini-btn" onclick="moveSingleBlock(${idx}, 1)" title="Kartı Aşağı Taşı" ${idx === note.blocks.length - 1 ? 'disabled style="opacity:0.35;"' : ''}>↓</button>
+                  ` : ''}
+                  <button class="card-mini-btn" onclick="copySingleStudioCard('${blk.id}')" title="Kartı Orijinal Yapısıyla Kopyala">📋</button>
+                  <button class="card-mini-btn" onclick="openSendBlocksToNoteModal(['${blk.id}'])" title="Bu Kartı Başka Nota Gönder / Taşı">📤</button>
                   <button class="card-mini-btn parkur-btn ${isCheckpoint ? 'active-checkpoint' : isPassed ? 'passed-checkpoint' : ''}" onclick="toggleNoteProgressCheckpoint('${blk.id}')" title="Çalışma parkurunda buraya kadar geldiğini işaretle">${isCheckpoint ? '📍 <span class="parkur-btn-text">Buradayım</span>' : isPassed ? '✓ <span class="parkur-btn-text">Geçildi</span>' : '🚩 <span class="parkur-btn-text">Buraya geldim</span>'}</button>
                   <button class="card-mini-btn ${blk.pin === 'red' ? 'pin-active' : ''}" onclick="toggleBlockPin('${blk.id}', 'red')" title="Anlamadım">🔴 <span class="pin-label-text">Anlamadım</span></button>
                   <button class="card-mini-btn ${blk.pin === 'yellow' ? 'pin-active' : ''}" onclick="toggleBlockPin('${blk.id}', 'yellow')" title="Tekrar">🟡 <span class="pin-label-text">Tekrar</span></button>
@@ -5302,6 +5707,17 @@
 
                   <!-- AÇILIR METİN AÇIKLAMALI KART SEÇENEKLERİ MENÜSÜ -->
                   <div class="card-dropdown-menu" id="cardMenu_${blk.id}" onclick="event.stopPropagation()">
+                    <button class="dropdown-menu-item" onclick="closeAllCardDropdowns(); copySingleStudioCard('${blk.id}')">
+                      <span>📋</span><span>Kartı Kopyala (Orijinal Kart)</span>
+                    </button>
+                    <button class="dropdown-menu-item" onclick="closeAllCardDropdowns(); openSendBlocksToNoteModal(['${blk.id}'])">
+                      <span>📤</span><span>Başka Nota Gönder / Taşı</span>
+                    </button>
+                    ${copiedCardsCount > 0 ? `
+                    <button class="dropdown-menu-item" onclick="closeAllCardDropdowns(); pasteCopiedStudioCardsAt(${idx})">
+                      <span>📥</span><span>Altına Kopyalanan Kartı Yapıştır (${copiedCardsCount})</span>
+                    </button>
+                    ` : ''}
                     <button class="dropdown-menu-item" onclick="closeAllCardDropdowns(); openTransferModal({ target: 'after-block', afterBlockId: '${blk.id}', tab: 'paste' })">
                       <span>📥</span><span>Altına Mesaj Yapıştır</span>
                     </button>
@@ -5355,9 +5771,9 @@
 
               <div class="card-content" contenteditable="${isMobileUI() && mobileReadOnly ? 'false' : 'true'}"
                    ondblclick="if(isMobileUI() && mobileReadOnly){toggleMobileReadLock();}"
-                   onfocus="pushUndo(); setFocusTarget('card', '${blk.id}')"
+                   onfocus="setFocusTarget('card', '${blk.id}')"
                    onpaste="handleSmartPaste(event, '${blk.id}')"
-                   onblur="saveBlockHtml('${blk.id}', extractCleanEditorHtml(this))">${blk.html}</div>
+                   onblur="saveBlockHtml('${blk.id}', extractCleanEditorHtml(this), this)">${blk.html}</div>
 
               <!-- BAĞIMSIZ ÖNCÜL KUTULARI + DOKUNMATİK KÖŞE BOYUTLANDIRMA -->
               ${premises.length > 0 ? `
@@ -5381,8 +5797,8 @@
                         <div class="premise-box-content">
                           <div class="premise-text-area" contenteditable="${isMobileUI() && mobileReadOnly ? 'false' : 'true'}"
                                ondblclick="if(isMobileUI() && mobileReadOnly){toggleMobileReadLock();}"
-                               onfocus="pushUndo(); setFocusTarget('premise', '${blk.id}', null, '${pr.id}')"
-                               onblur="updateIndependentPremiseHtml('${blk.id}', '${pr.id}', extractCleanEditorHtml(this))">${pr.html}</div>
+                               onfocus="setFocusTarget('premise', '${blk.id}', null, '${pr.id}')"
+                               onblur="updateIndependentPremiseHtml('${blk.id}', '${pr.id}', extractCleanEditorHtml(this), this)">${pr.html}</div>
                           ${pr.mediaHtml ? `<div class="premise-media-area">${pr.mediaHtml}</div>` : ''}
                         </div>
                         <span class="touch-resize-grip" onpointerdown="startTouchBoxResize(event, 'premise', '${blk.id}', '${pr.id}')" title="Sürükleyerek Boyutlandır">↘</span>
@@ -5432,8 +5848,9 @@
             ` : ''}
           </div>
           ${isVisible ? `
-            <div class="insert-strip">
+            <div class="insert-strip" style="gap:8px;">
               <button class="insert-pill" onclick="insertCardAfter(${idx})">+ Araya ekle</button>
+              ${copiedCardsCount > 0 ? `<button class="insert-pill" style="border-color:var(--accent);color:var(--accent);" onclick="pasteCopiedStudioCardsAt(${idx})">📥 Kopyalanan Kartı Buraya Yapıştır (${copiedCardsCount})</button>` : ''}
             </div>
           ` : ''}
         `;
@@ -5456,7 +5873,12 @@
         `;
       }
 
-      container.innerHTML = html;
+      suppressBlurSaveDepth++;
+      try {
+        container.innerHTML = html;
+      } finally {
+        suppressBlurSaveDepth--;
+      }
       container.querySelectorAll('.inline-photo-card img').forEach(im => {
         im.style.cursor = 'zoom-in';
         im.onclick = () => openPhotoLightbox(im.src);
@@ -5496,8 +5918,8 @@
           </div>
           <div class="side-note-body" contenteditable="${isMobileUI() && mobileReadOnly ? 'false' : 'true'}"
                ondblclick="if(isMobileUI() && mobileReadOnly){toggleMobileReadLock();}"
-               onfocus="pushUndo(); setFocusTarget('side', '${blockId}', '${sn.id}')"
-               onblur="updateSideNoteHtml('${blockId}', '${sn.id}', extractCleanEditorHtml(this))">${sn.html ?? escapeHtml(sn.text || '')}</div>
+               onfocus="setFocusTarget('side', '${blockId}', '${sn.id}')"
+               onblur="updateSideNoteHtml('${blockId}', '${sn.id}', extractCleanEditorHtml(this), this)">${sn.html ?? escapeHtml(sn.text || '')}</div>
           <span class="touch-resize-grip" onpointerdown="startTouchBoxResize(event, 'side', '${blockId}', '${sn.id}')" title="Sürükleyerek Boyutlandır">↘</span>
         </div>
       `;
@@ -5533,10 +5955,11 @@
       if (pr) { pr.align = align; pr.customW = ''; saveDatabase(); renderEditor(); }
     }
 
-    function updateIndependentPremiseHtml(blockId, prId, html) {
+    function updateIndependentPremiseHtml(blockId, prId, html, sourceEl = null) {
+      if (suppressBlurSaveDepth > 0 || (sourceEl && !sourceEl.isConnected)) return;
       const blk = getActiveNote()?.blocks.find(b => b.id === blockId);
       const pr = blk?.premises?.find(p => p.id === prId);
-      if (pr) { pr.html = html; saveDatabase(); }
+      if (pr && pr.html !== html) { pr.html = html; saveDatabase(); }
     }
 
     function deleteIndependentPremise(blockId, prId) {
@@ -6275,15 +6698,30 @@
       }
     }
 
+    function handleNavJumpSelect(val) {
+      if (!val) return;
+      if (val.startsWith('inline:')) {
+        const parts = val.split(':');
+        scrollToInlineElement(parts[1], parts[2] || null);
+      } else {
+        scrollToBlock(val);
+      }
+    }
+
     function moveSingleBlock(index, dir) {
       const note = getActiveNote();
       if (!note) return;
       const next = index + dir;
       if (next < 0 || next >= note.blocks.length) return;
       pushUndo();
+      const movedId = note.blocks[index].id;
       [note.blocks[index], note.blocks[next]] = [note.blocks[next], note.blocks[index]];
       note.updatedAt = Date.now();
-      saveDatabase(); renderEditor();
+      saveDatabase();
+      renderEditor();
+      requestAnimationFrame(() => {
+        document.getElementById('row_' + movedId)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
     }
 
     function duplicateBlock(blockId) {
@@ -6292,12 +6730,254 @@
       const idx = note.blocks.findIndex(b => b.id === blockId);
       if (idx === -1) return;
       pushUndo();
-      const copy = JSON.parse(JSON.stringify(note.blocks[idx]));
-      copy.id = 'blk_' + Date.now();
+      const copy = cloneBlockFast(note.blocks[idx]);
+      copy.id = uid('blk');
       note.blocks.splice(idx + 1, 0, copy);
       note.updatedAt = Date.now();
-      saveDatabase(); renderEditor();
+      saveDatabase();
+      renderEditor();
+      showLocalNotice('📑 Kart çoğaltıldı.');
     }
+
+    /* ==========================================================================
+       ORİJİNAL KART KOPYALA / YAPIŞTIR & BAŞKA NOTA GÖNDER / TAŞI MOTORU
+       ========================================================================== */
+    const COPIED_CARDS_KEY = 'sohbet_copied_cards_v1';
+    let copiedStudioCardsMem = null;
+    let pendingSendBlockIds = [];
+    let pendingSendMode = 'copy'; // 'copy' | 'move'
+    let pendingSendPosition = 'end'; // 'end' | 'start'
+
+    function getCopiedStudioCards() {
+      if (Array.isArray(copiedStudioCardsMem)) return copiedStudioCardsMem;
+      try {
+        const raw = sessionStorage.getItem(COPIED_CARDS_KEY);
+        copiedStudioCardsMem = raw ? JSON.parse(raw) : [];
+      } catch (_) {
+        copiedStudioCardsMem = [];
+      }
+      return Array.isArray(copiedStudioCardsMem) ? copiedStudioCardsMem : [];
+    }
+
+    function setCopiedStudioCards(cards) {
+      copiedStudioCardsMem = Array.isArray(cards) ? cards : [];
+      try {
+        if (copiedStudioCardsMem.length) sessionStorage.setItem(COPIED_CARDS_KEY, JSON.stringify(copiedStudioCardsMem));
+        else sessionStorage.removeItem(COPIED_CARDS_KEY);
+      } catch (_) {}
+    }
+
+    function copyStudioCardsByIds(blockIds) {
+      const note = getActiveNote();
+      if (!note || !Array.isArray(blockIds) || !blockIds.length) return;
+      const idSet = new Set(blockIds);
+      const cards = note.blocks.filter(b => idSet.has(b.id)).map(cloneBlockFast);
+      if (!cards.length) return;
+      setCopiedStudioCards(cards);
+
+      // Sistem panosuna da hem zengin HTML hem özel kart yükü koy (başka notta Ctrl+V yapınca da orijinal kart olarak yapışsın!)
+      try {
+        const encoded = encodeURIComponent(JSON.stringify(cards));
+        const richHtml = `<div data-sohbet-cards-payload="${encoded}">` + cards.map(c => c.html || '').join('<hr/>') + `</div>`;
+        const plainTxt = cards.map(c => stripHtml(c.html || '')).join('\n\n');
+        if (navigator.clipboard && window.ClipboardItem) {
+          navigator.clipboard.write([
+            new ClipboardItem({
+              'text/html': new Blob([richHtml], { type: 'text/html' }),
+              'text/plain': new Blob([plainTxt], { type: 'text/plain' })
+            })
+          ]).catch(() => {});
+        }
+      } catch (_) {}
+
+      renderEditor();
+      showLocalNotice(`📋 ${cards.length} kart orijinal yapısıyla kopyalandı! İstediğiniz nota gidip "📥 Kart Yapıştır" veya Ctrl+V yapabilirsiniz.`, { durationMs: 3200 });
+    }
+
+    function copySingleStudioCard(blockId) {
+      copyStudioCardsByIds([blockId]);
+    }
+
+    function copySelectedStudioCards() {
+      if (!selectedBlockIds.size) return;
+      copyStudioCardsByIds([...selectedBlockIds]);
+    }
+
+    function instantiateClonedCards(cards) {
+      return (cards || []).map((b, i) => ({
+        ...cloneBlockFast(b),
+        id: uid('blk') + '_' + i,
+        premises: Array.isArray(b.premises) ? b.premises.map((p, pi) => ({ ...p, id: uid('pr') + '_' + pi })) : [],
+        sideNotes: Array.isArray(b.sideNotes) ? b.sideNotes.map((s, si) => ({ ...s, id: uid('sn') + '_' + si })) : []
+      }));
+    }
+
+    function pasteCopiedStudioCardsAt(afterIndex = -1) {
+      const note = getActiveNote();
+      const cards = getCopiedStudioCards();
+      if (!note || !cards.length) return showLocalNotice('Panoda kopyalanmış kart bulunamadı.');
+      pushUndo('active');
+      const freshCards = instantiateClonedCards(cards);
+      const insertPos = (typeof afterIndex === 'number' && afterIndex >= 0 && afterIndex < note.blocks.length)
+        ? afterIndex + 1
+        : note.blocks.length;
+      note.blocks.splice(insertPos, 0, ...freshCards);
+      note.updatedAt = Date.now();
+      saveDatabase();
+      renderEditor();
+      showLocalNotice(`📥 ${freshCards.length} orijinal kart eklendi (↑/↓ ile yerini değiştirebilirsiniz).`);
+      requestAnimationFrame(() => {
+        document.getElementById('row_' + freshCards[0].id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    }
+
+    function openSendBlocksToNoteModal(blockIds) {
+      const note = getActiveNote();
+      if (!note || !Array.isArray(blockIds) || !blockIds.length) return;
+      pendingSendBlockIds = [...blockIds];
+      pendingSendMode = 'copy';
+      pendingSendPosition = 'end';
+
+      const body = document.getElementById('pickerModalBody');
+      document.getElementById('pickerModalTitle').textContent = `📤 ${blockIds.length} Kartı Başka Nota Gönder`;
+      body.innerHTML = `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <div style="display:flex;gap:4px;background:var(--bg-subtle);padding:3px;border-radius:9px;flex:1;min-width:190px;">
+            <button type="button" id="sendModeCopyBtn" class="card-mini-btn" style="flex:1;background:var(--accent);color:#fff;font-weight:700;" onclick="setSendBlocksOption('mode','copy')">📑 Kopyasını Gönder</button>
+            <button type="button" id="sendModeMoveBtn" class="card-mini-btn" style="flex:1;" onclick="setSendBlocksOption('mode','move')">✂️ Buradan Taşı</button>
+          </div>
+          <div style="display:flex;gap:4px;background:var(--bg-subtle);padding:3px;border-radius:9px;flex:1;min-width:170px;">
+            <button type="button" id="sendPosEndBtn" class="card-mini-btn" style="flex:1;background:var(--accent);color:#fff;font-weight:700;" onclick="setSendBlocksOption('pos','end')">⬇ En Alta</button>
+            <button type="button" id="sendPosStartBtn" class="card-mini-btn" style="flex:1;" onclick="setSendBlocksOption('pos','start')">⬆ En Üste</button>
+          </div>
+        </div>
+        <input type="text" id="sendNoteFilterInput" class="code-box" style="font-family:inherit;height:36px;margin-bottom:8px;" placeholder="🔍 Hedef ders notu ara..." oninput="filterSendNotePickerList(this.value)" />
+        <button type="button" class="picker-option-btn" style="border-color:var(--accent);background:var(--accent-soft);color:var(--accent);" onclick="executeSendBlocksToNewNote()">
+          <span>➕ Yeni Not Oluştur ve Oraya Gönder</span>
+          <span>→</span>
+        </button>
+        <div id="sendNoteTargetsContainer" style="max-height:46vh;overflow-y:auto;"></div>
+      `;
+      filterSendNotePickerList('');
+      document.getElementById('pickerModal').classList.add('open');
+      setTimeout(() => document.getElementById('sendNoteFilterInput')?.focus(), 40);
+    }
+
+    function setSendBlocksOption(kind, val) {
+      if (kind === 'mode') {
+        pendingSendMode = val;
+        const cBtn = document.getElementById('sendModeCopyBtn');
+        const mBtn = document.getElementById('sendModeMoveBtn');
+        if (cBtn) { cBtn.style.background = val === 'copy' ? 'var(--accent)' : 'transparent'; cBtn.style.color = val === 'copy' ? '#fff' : 'var(--text-main)'; cBtn.style.fontWeight = val === 'copy' ? '700' : '500'; }
+        if (mBtn) { mBtn.style.background = val === 'move' ? 'var(--accent)' : 'transparent'; mBtn.style.color = val === 'move' ? '#fff' : 'var(--text-main)'; mBtn.style.fontWeight = val === 'move' ? '700' : '500'; }
+      } else {
+        pendingSendPosition = val;
+        const eBtn = document.getElementById('sendPosEndBtn');
+        const sBtn = document.getElementById('sendPosStartBtn');
+        if (eBtn) { eBtn.style.background = val === 'end' ? 'var(--accent)' : 'transparent'; eBtn.style.color = val === 'end' ? '#fff' : 'var(--text-main)'; eBtn.style.fontWeight = val === 'end' ? '700' : '500'; }
+        if (sBtn) { sBtn.style.background = val === 'start' ? 'var(--accent)' : 'transparent'; sBtn.style.color = val === 'start' ? '#fff' : 'var(--text-main)'; sBtn.style.fontWeight = val === 'start' ? '700' : '500'; }
+      }
+    }
+
+    function filterSendNotePickerList(query = '') {
+      const box = document.getElementById('sendNoteTargetsContainer');
+      if (!box) return;
+      const curNote = getActiveNote();
+      const q = (query || '').trim().toLowerCase();
+      const candidates = db.notes.filter(n => n.id !== curNote?.id && (!q || (n.title || '').toLowerCase().includes(q) || getFolderBreadcrumb(n.folderId).toLowerCase().includes(q)));
+      if (!candidates.length) {
+        box.innerHTML = `<div style="padding:10px;color:var(--text-muted);font-size:12.5px;">Eşleşen başka not bulunamadı; yukarıdan yeni not oluşturabilirsiniz.</div>`;
+        return;
+      }
+      box.innerHTML = candidates.map(n => `
+        <button type="button" class="picker-option-btn" onclick="executeSendBlocksToNote('${n.id}')">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${n.isQuickPool ? '⚡ ' : '📄 '}${escapeHtml(n.title || 'Adsız Not')}</span>
+          <small style="color:var(--text-muted);flex-shrink:0;">${escapeHtml(n.isQuickPool ? 'Hızlı Notlar' : getFolderBreadcrumb(n.folderId))}</small>
+        </button>
+      `).join('');
+    }
+
+    function executeSendBlocksToNewNote() {
+      const srcNote = getActiveNote();
+      if (!srcNote || !pendingSendBlockIds.length) return;
+      const idSet = new Set(pendingSendBlockIds);
+      const chosen = srcNote.blocks.filter(b => idSet.has(b.id));
+      if (!chosen.length) return;
+      pushUndo('all');
+      const freshCards = instantiateClonedCards(chosen);
+      if (pendingSendMode === 'move') {
+        srcNote.blocks = srcNote.blocks.filter(b => !idSet.has(b.id));
+        if (!srcNote.blocks.length) {
+          srcNote.blocks.push({ id: uid('blk'), role: '', pin: '', pageBreak: false, premisesHidden: false, sideNotesHidden: false, premises: [], html: '<p></p>', sideNotes: [] });
+        }
+        srcNote.updatedAt = Date.now();
+      }
+      selectedBlockIds.clear();
+      closeModal('pickerModal');
+      const newN = createNewNote(false, `${srcNote.title} · Seçili Kartlar`, freshCards, srcNote.folderId);
+      showLocalNotice(`📤 ${freshCards.length} kart yeni nota aktarıldı.`);
+      return newN;
+    }
+
+    function executeSendBlocksToNote(targetNoteId) {
+      const srcNote = getActiveNote();
+      const targetNote = db.notes.find(n => n.id === targetNoteId);
+      if (!srcNote || !targetNote || !pendingSendBlockIds.length) return;
+      const idSet = new Set(pendingSendBlockIds);
+      const chosen = srcNote.blocks.filter(b => idSet.has(b.id));
+      if (!chosen.length) return;
+
+      pushUndo('all');
+      const freshCards = instantiateClonedCards(chosen);
+      if (pendingSendPosition === 'start') {
+        targetNote.blocks.unshift(...freshCards);
+      } else {
+        targetNote.blocks.push(...freshCards);
+      }
+      targetNote.updatedAt = Date.now();
+
+      if (pendingSendMode === 'move') {
+        srcNote.blocks = srcNote.blocks.filter(b => !idSet.has(b.id));
+        if (!srcNote.blocks.length) {
+          srcNote.blocks.push({ id: uid('blk'), role: '', pin: '', pageBreak: false, premisesHidden: false, sideNotesHidden: false, premises: [], html: '<p></p>', sideNotes: [] });
+        }
+        srcNote.updatedAt = Date.now();
+      }
+      selectedBlockIds.clear();
+      pendingSendBlockIds = [];
+      closeModal('pickerModal');
+      saveDatabase(true);
+      renderSidebar();
+      renderEditor();
+      showStudioToast(
+        `📤 ${freshCards.length} kart "${targetNote.title}" notuna ${pendingSendMode === 'move' ? 'taşındı' : 'gönderildi'}.`,
+        'Nota Git →',
+        () => {
+          selectNote(targetNote.id);
+          requestAnimationFrame(() => {
+            document.getElementById('row_' + freshCards[0].id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          });
+        },
+        6000
+      );
+    }
+
+    /* Normal fareyle seçip Ctrl+C yapıldığında KaTeX ve kart biçimini bozulmadan temiz kopyala */
+    document.addEventListener('copy', (e) => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+      const range = sel.getRangeAt(0);
+      const ed = (range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement)?.closest('#editorContainer');
+      if (!ed || !e.clipboardData) return;
+      const holder = document.createElement('div');
+      holder.appendChild(range.cloneContents());
+      if (!holder.querySelector('.katex, mark, .choice-line, .inline-photo-card, .inline-pin-callout, .inline-premise-callout, table')) return;
+      const cleanHtml = extractCleanEditorHtml(holder);
+      const plainTxt = stripHtml(cleanHtml);
+      e.clipboardData.setData('text/html', `<div data-sohbet-fragment="1">${cleanHtml}</div>`);
+      e.clipboardData.setData('text/plain', plainTxt);
+      e.preventDefault();
+    });
 
     function sanitizeImportedHtml(rawHtml) {
       const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
@@ -6335,12 +7015,24 @@
         if (/so-progress-marker/.test(cls)) keepClasses.push('so-progress-marker');
         if (/so-pm-flag/.test(cls)) keepClasses.push('so-pm-flag');
         if (/so-pm-clear/.test(cls)) keepClasses.push('so-pm-clear');
+        if (/inline-photo-card/.test(cls)) keepClasses.push('inline-photo-card');
+        if (/inline-photo-bar/.test(cls)) keepClasses.push('inline-photo-bar');
+        if (/inline-pin-callout/.test(cls)) keepClasses.push('inline-pin-callout');
+        if (/\bpin-(red|yellow|purple)\b/.test(cls)) keepClasses.push(cls.match(/\bpin-(red|yellow|purple)\b/)[0]);
+        if (/inline-pin-head/.test(cls)) keepClasses.push('inline-pin-head');
+        if (/inline-pin-body/.test(cls)) keepClasses.push('inline-pin-body');
+        if (/inline-pin-remove/.test(cls)) keepClasses.push('inline-pin-remove');
+        if (/inline-premise-callout/.test(cls)) keepClasses.push('inline-premise-callout');
+        if (/inline-premise-head/.test(cls)) keepClasses.push('inline-premise-head');
+        if (/inline-premise-body/.test(cls)) keepClasses.push('inline-premise-body');
         if (el.tagName === 'TABLE') {
           cls.split(/\s+/).filter(c => /^so-tbl-[a-z-]+$/.test(c)).forEach(c => keepClasses.push(c));
         }
         const safeColWidth = /^(?:COL|TH|TD)$/.test(el.tagName)
           ? (el.getAttribute('style') || '').match(/width\s*:\s*(\d+(?:\.\d+)?%)/i)
           : null;
+        const safeInlinePin = el.getAttribute('data-inline-pin');
+        const safeId = /^(ipin_|iprem_|img_)[a-zA-Z0-9_]+$/.test(el.getAttribute('id') || '') ? el.getAttribute('id') : null;
         [...el.attributes].forEach(attr => {
           const name = attr.name.toLowerCase();
           const val = attr.value.trim();
@@ -6351,6 +7043,8 @@
           }
         });
         if (safeColWidth) el.setAttribute('style', `width:${safeColWidth[1]}`);
+        if (safeInlinePin && ['red', 'yellow', 'purple'].includes(safeInlinePin)) el.setAttribute('data-inline-pin', safeInlinePin);
+        if (safeId) el.setAttribute('id', safeId);
         if (keepClasses.length) el.className = [...new Set(keepClasses)].join(' ');
         if (el.tagName === 'A' && el.getAttribute('href')) {
           el.setAttribute('target', '_blank');
@@ -6411,6 +7105,24 @@
       const imgFile = getClipboardImageFile(e.clipboardData);
       const htmlData = e.clipboardData?.getData('text/html');
       const plainData = e.clipboardData?.getData('text/plain');
+
+      // "📋 Kartı Kopyala" ile kopyalanmış tam kart verisi varsa doğrudan bağımsız orijinal kart olarak ekle
+      if (htmlData && htmlData.includes('data-sohbet-cards-payload=')) {
+        const m = htmlData.match(/data-sohbet-cards-payload=["']([^"']+)["']/);
+        if (m && m[1]) {
+          try {
+            const decodedCards = JSON.parse(decodeURIComponent(m[1]));
+            if (Array.isArray(decodedCards) && decodedCards.length) {
+              e.preventDefault();
+              setCopiedStudioCards(decodedCards);
+              const note = getActiveNote();
+              const curIdx = note ? note.blocks.findIndex(b => b.id === blockId) : -1;
+              pasteCopiedStudioCardsAt(curIdx);
+              return;
+            }
+          } catch (_) {}
+        }
+      }
       if (imgFile && (!htmlData || !/<(table|h[1-6]|ul|ol|p|div|strong|blockquote|pre)\b/i.test(htmlData))) {
         e.preventDefault();
         pasteCompressedImageIntoEditable(e.currentTarget, imgFile);
@@ -6471,7 +7183,8 @@
       saveDatabase(); renderSidebar(); refreshActiveCrumb();
     }
 
-    function saveBlockHtml(blockId, html) {
+    function saveBlockHtml(blockId, html, sourceEl = null) {
+      if (suppressBlurSaveDepth > 0 || (sourceEl && !sourceEl.isConnected)) return;
       const note = getActiveNote();
       const blk = note?.blocks.find(b => b.id === blockId);
       if (!blk || blk.html === html) return;
@@ -6483,8 +7196,56 @@
       const note = getActiveNote();
       const blk = note?.blocks.find(b => b.id === blockId);
       if (!blk) return;
-      blk.pin = blk.pin === pinColor ? '' : pinColor; note.updatedAt = Date.now();
-      saveDatabase(); renderEditor();
+      blk.pin = blk.pin === pinColor ? '' : pinColor;
+      note.updatedAt = Date.now();
+      saveDatabase();
+      // Filtre veya odak modu kart görünürlüğünü etkilemiyorsa tüm notu ve KaTeX'i baştan çizmeden 0.1 ms'de güncelle
+      if (activeMultiFilters.size === 0 && !db.settings.spotlightOn) {
+        const row = document.getElementById('row_' + blockId);
+        const card = row?.querySelector('.lesson-card');
+        if (row && card) {
+          row.classList.toggle('has-pin', Boolean(blk.pin));
+          card.setAttribute('data-pin', blk.pin || '');
+          ['red', 'yellow', 'purple'].forEach(c => {
+            const btn = card.querySelector(`[onclick="toggleBlockPin('${blockId}', '${c}')"]`);
+            if (btn) btn.classList.toggle('pin-active', blk.pin === c);
+          });
+          refreshHeaderPinBadges(note);
+          return;
+        }
+      }
+      renderEditor();
+    }
+
+    function refreshHeaderPinBadges(note) {
+      if (!note) return;
+      const rc = countNotePinTotal(note, 'red');
+      const yc = countNotePinTotal(note, 'yellow');
+      const pc = countNotePinTotal(note, 'purple');
+      const topBadge = document.getElementById('topbarPinBadge');
+      if (topBadge) topBadge.textContent = rc + yc + pc;
+      const nav = document.getElementById('stickyNoteNav');
+      if (nav) {
+        const rBtn = nav.querySelector('[onclick="toggleMultiFilterChip(\'red\')"]');
+        const yBtn = nav.querySelector('[onclick="toggleMultiFilterChip(\'yellow\')"]');
+        const pBtn = nav.querySelector('[onclick="toggleMultiFilterChip(\'purple\')"]');
+        if (rBtn) rBtn.textContent = `🔴 ${rc}`;
+        if (yBtn) yBtn.textContent = `🟡 ${yc}`;
+        if (pBtn) pBtn.textContent = `🟣 ${pc}`;
+      }
+    }
+
+    function countNotePinTotal(note, color) {
+      if (!note || !Array.isArray(note.blocks)) return 0;
+      const inlineRe = new RegExp(`data-inline-pin=["']${color}["']`, 'gi');
+      let sum = 0;
+      for (const b of note.blocks) {
+        if (!b) continue;
+        if (b.pin === color) sum++;
+        const m = (b.html || '').match(inlineRe);
+        if (m) sum += m.length;
+      }
+      return sum;
     }
 
     function togglePageBreak(blockId) {
@@ -6501,10 +7262,11 @@
       saveDatabase(); renderEditor();
     }
 
-    function updateSideNoteHtml(blockId, snId, html) {
+    function updateSideNoteHtml(blockId, snId, html, sourceEl = null) {
+      if (suppressBlurSaveDepth > 0 || (sourceEl && !sourceEl.isConnected)) return;
       const blk = getActiveNote()?.blocks.find(b => b.id === blockId);
       const sn = blk?.sideNotes?.find(s => s.id === snId);
-      if (sn) { sn.html = html; saveDatabase(); }
+      if (sn && sn.html !== html) { sn.html = html; saveDatabase(); }
     }
 
     function deleteSideNote(blockId, snId) {
@@ -6527,11 +7289,22 @@
 
     function deleteBlock(blockId) {
       const note = getActiveNote();
-      if (!note || note.blocks.length <= 1) return alert('Notta en az bir kart kalmalıdır.');
-      pushUndo();
-      note.blocks = note.blocks.filter(b => b.id !== blockId);
-      selectedBlockIds.delete(blockId);
-      saveDatabase(); renderEditor();
+      const rowEl = document.getElementById('row_' + blockId);
+      if (!note || note.blocks.length <= 1) return showLocalNotice('Notta en az bir kart kalmalıdır.', { anchorEl: rowEl });
+      openContextualConfirm('Bu kart silinsin mi?', {
+        confirmText: '🗑 Kartı Sil',
+        danger: true,
+        anchorEl: rowEl?.querySelector('.card-actions') || rowEl,
+        onConfirm: () => {
+          pushUndo();
+          note.blocks = note.blocks.filter(b => b.id !== blockId);
+          selectedBlockIds.delete(blockId);
+          note.updatedAt = Date.now();
+          saveDatabase();
+          renderEditor();
+          showStudioToast('Kart silindi.', '↩ Geri Al', () => undoLastAction(), 4500);
+        }
+      });
     }
 
     /* ==========================================================================
@@ -6816,37 +7589,58 @@
       return { notes: compressedNotes, images: compressedImages, savedBytes: totalSavedBytes };
     }
 
+    let lastSavedCardCaret = null; // { blockId, range }
+
+    function rememberCardCaretIfAny() {
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount) return;
+      const r = sel.getRangeAt(0);
+      const node = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement;
+      const cardContent = node?.closest?.('.card-content');
+      const row = cardContent?.closest?.('.block-row');
+      if (cardContent && row) {
+        lastSavedCardCaret = {
+          blockId: row.id.replace('row_', ''),
+          range: r.cloneRange()
+        };
+      }
+    }
+
     function attachImageToTarget(e, targetType, blockId, sideNoteId = null, premiseBoxId = null) {
       const file = e.target.files?.[0];
       if (!file) return;
+      e.target.value = '';
       const reader = new FileReader();
       reader.onload = (ev) => {
         const img = new Image();
         img.onload = () => {
-          const compressed = compressImageToTarget(img, 50);
-          const photoId = 'img_' + Date.now();
-          const photoHtml = `
-            <div class="inline-photo-card" id="${photoId}" contenteditable="false">
-              <div class="inline-photo-bar">
-                <button class="card-mini-btn" onclick="rotateInlineImage('${photoId}')">↻</button>
-                <button class="card-mini-btn" onclick="openCropModalForInline('${photoId}')">✂️</button>
-                <button class="card-mini-btn" onclick="removeInlineImage('${photoId}')">✕</button>
-              </div>
-              <img src="${compressed}" data-rot="0" alt="Ders görseli" style="cursor:zoom-in;" onclick="openPhotoLightbox(this.src)" title="Tam ekran büyütmek için dokun" />
-            </div>
-          `;
+          const compressed = compressImageToTarget(img, 55);
           const blk = getActiveNote()?.blocks.find(b => b.id === blockId);
           if (!blk) return;
+          pushUndo('active');
           if (targetType === 'side' && sideNoteId) {
+            const photoEl = buildInlinePhotoCardElement(compressed);
             const sn = blk.sideNotes?.find(s => s.id === sideNoteId);
-            if (sn) sn.html = (sn.html ?? escapeHtml(sn.text || '')) + photoHtml;
+            if (sn) sn.html = (sn.html ?? escapeHtml(sn.text || '')) + photoEl.outerHTML;
           } else if (targetType === 'premise' && premiseBoxId) {
+            const photoEl = buildInlinePhotoCardElement(compressed);
             const pr = blk.premises?.find(p => p.id === premiseBoxId);
-            if (pr) pr.mediaHtml = (pr.mediaHtml || '') + photoHtml;
+            if (pr) pr.mediaHtml = (pr.mediaHtml || '') + photoEl.outerHTML;
           } else {
-            blk.html = (blk.html || '') + photoHtml;
+            const cardContent = document.querySelector(`#row_${blockId} .card-content`);
+            const photoEl = buildInlinePhotoCardElement(compressed);
+            if (cardContent && lastSavedCardCaret && lastSavedCardCaret.blockId === blockId && cardContent.contains(lastSavedCardCaret.range.commonAncestorContainer)) {
+              const r = lastSavedCardCaret.range;
+              r.collapse(false);
+              r.insertNode(photoEl);
+              blk.html = extractCleanEditorHtml(cardContent);
+            } else {
+              blk.html = (blk.html || '') + photoEl.outerHTML;
+            }
           }
-          saveDatabase(); renderAll();
+          saveDatabase();
+          renderEditor();
+          showLocalNotice('📷 Görsel sıkıştırılarak eklendi.');
         };
         img.src = ev.target.result;
       };
@@ -6972,23 +7766,192 @@
     });
 
     function showSelectionBarIfNeeded() {
+      rememberCardCaretIfAny();
       const sel = window.getSelection();
       const pop = document.getElementById('selectionPopover');
       if (!sel || sel.isCollapsed || !sel.toString().trim()) {
         pop.style.display = 'none';
         return;
       }
+      const range = sel.getRangeAt(0);
+      const anchorNode = range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement;
+      const inMainCard = Boolean(anchorNode?.closest?.('.card-content'));
+      const subRow = document.getElementById('selPopCardSubTools');
+      if (subRow) subRow.style.display = inMainCard ? 'flex' : 'none';
+
       if (isMobileUI()) {
         pop.style.display = 'flex';
         return;
       }
-      const rect = sel.getRangeAt(0).getBoundingClientRect();
+      const rect = range.getBoundingClientRect();
       pop.style.display = 'flex';
-      const popW = pop.offsetWidth || 350;
+      const popW = pop.offsetWidth || 380;
+      const popH = pop.offsetHeight || 72;
       const left = Math.min(window.innerWidth - popW - 10, Math.max(10, rect.left + rect.width / 2 - popW / 2));
-      const top = Math.max(10, rect.top - (pop.offsetHeight || 40) - 8);
+      const top = rect.top - popH - 10 >= 8 ? (rect.top - popH - 10) : Math.min(window.innerHeight - popH - 10, rect.bottom + 10);
       pop.style.left = `${left}px`;
       pop.style.top = `${top}px`;
+    }
+
+    /* TEK KARTLIK UZUN NOTLAR İÇİN NOKTASAL PIN / ÖNCÜL / GÖRSEL ARAÇLARI */
+    function applyInlinePinAtSelection(color) {
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount) return;
+      const range = sel.getRangeAt(0);
+      const startEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+      const cardContent = startEl?.closest('.card-content');
+      const row = cardContent?.closest('.block-row');
+      const blockId = row?.id?.replace('row_', '');
+      const note = getActiveNote();
+      if (!note || !cardContent || !blockId) return;
+
+      pushUndo('active');
+      const labels = { red: '🔴 Anlamadım', yellow: '🟡 Tekrar Bak', purple: '🟣 Önemli Nokta' };
+      const existingCallout = startEl?.closest('.inline-pin-callout');
+
+      if (existingCallout && cardContent.contains(existingCallout)) {
+        const curColor = existingCallout.getAttribute('data-inline-pin');
+        if (curColor === color) {
+          // Aynı renge tekrar basıldıysa kutuyu kaldırıp iç metni bırak
+          const body = existingCallout.querySelector('.inline-pin-body');
+          if (body) {
+            while (body.firstChild) existingCallout.parentNode.insertBefore(body.firstChild, existingCallout);
+          }
+          existingCallout.remove();
+        } else {
+          existingCallout.className = `inline-pin-callout pin-${color}`;
+          existingCallout.setAttribute('data-inline-pin', color);
+          const headLbl = existingCallout.querySelector('.inline-pin-head span');
+          if (headLbl) headLbl.textContent = labels[color];
+        }
+      } else {
+        // Seçimin başladığı doğrudan blok elemanını (veya çoklu blok seçimini) temiz biçimde kutuya al
+        const callout = document.createElement('div');
+        callout.className = `inline-pin-callout pin-${color}`;
+        callout.id = uid('ipin');
+        callout.setAttribute('data-inline-pin', color);
+        const head = document.createElement('div');
+        head.className = 'inline-pin-head';
+        head.setAttribute('contenteditable', 'false');
+        head.innerHTML = `<span>${labels[color]}</span><button type="button" class="inline-pin-remove" onclick="removeInlinePinCallout(this)">✕ Kaldır</button>`;
+        const body = document.createElement('div');
+        body.className = 'inline-pin-body';
+
+        let topStart = startEl;
+        while (topStart && topStart.parentElement && topStart.parentElement !== cardContent) topStart = topStart.parentElement;
+        const endElRaw = range.endContainer.nodeType === 1 ? range.endContainer : range.endContainer.parentElement;
+        let topEnd = endElRaw;
+        while (topEnd && topEnd.parentElement && topEnd.parentElement !== cardContent) topEnd = topEnd.parentElement;
+
+        if (topStart && topStart.parentElement === cardContent && topEnd && topEnd.parentElement === cardContent) {
+          cardContent.insertBefore(callout, topStart);
+          let cur = topStart;
+          while (cur) {
+            const nxt = cur === topEnd ? null : cur.nextSibling;
+            body.appendChild(cur);
+            cur = nxt;
+          }
+        } else {
+          const frag = range.extractContents();
+          body.appendChild(frag);
+          range.insertNode(callout);
+        }
+        callout.appendChild(head);
+        callout.appendChild(body);
+      }
+
+      document.getElementById('selectionPopover').style.display = 'none';
+      sel.removeAllRanges();
+      saveBlockHtml(blockId, extractCleanEditorHtml(cardContent));
+      renderEditor();
+      showLocalNotice(`${labels[color]} işareti eklendi.`);
+    }
+
+    function removeInlinePinCallout(btn) {
+      const callout = btn?.closest('.inline-pin-callout');
+      const cardContent = callout?.closest('.card-content');
+      const row = cardContent?.closest('.block-row');
+      if (!callout || !cardContent || !row) return;
+      pushUndo('active');
+      const body = callout.querySelector('.inline-pin-body');
+      if (body) {
+        while (body.firstChild) callout.parentNode.insertBefore(body.firstChild, callout);
+      }
+      callout.remove();
+      saveBlockHtml(row.id.replace('row_', ''), extractCleanEditorHtml(cardContent));
+      renderEditor();
+    }
+
+    function insertInlinePremiseAtSelection() {
+      const sel = window.getSelection();
+      const range = (sel && sel.rangeCount) ? sel.getRangeAt(0) : lastSavedCardCaret?.range;
+      if (!range) return;
+      const startEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+      const cardContent = startEl?.closest('.card-content');
+      const row = cardContent?.closest('.block-row');
+      const blockId = row?.id?.replace('row_', '');
+      if (!cardContent || !blockId) return;
+
+      pushUndo('active');
+      const boxId = uid('iprem');
+      const box = document.createElement('div');
+      box.className = 'inline-premise-callout';
+      box.id = boxId;
+      box.innerHTML = `
+        <div class="inline-premise-head" contenteditable="false">
+          <span>📌 Öncül / Ara Not Kutusu</span>
+          <button type="button" class="inline-pin-remove" onclick="removeInlineBoxElement(this)">✕ Sil</button>
+        </div>
+        <div class="inline-premise-body"><p>Öncül veya ara notunuzu buraya yazın...</p></div>
+      `;
+
+      let anchor = range.endContainer.nodeType === 1 ? range.endContainer : range.endContainer.parentElement;
+      while (anchor && anchor.parentElement && anchor.parentElement !== cardContent) anchor = anchor.parentElement;
+      if (anchor && anchor.parentElement === cardContent) {
+        anchor.after(box);
+      } else {
+        cardContent.appendChild(box);
+      }
+
+      document.getElementById('selectionPopover').style.display = 'none';
+      if (sel) sel.removeAllRanges();
+      saveBlockHtml(blockId, extractCleanEditorHtml(cardContent));
+      renderEditor();
+      requestAnimationFrame(() => {
+        const created = document.getElementById(boxId)?.querySelector('.inline-premise-body');
+        if (created) {
+          created.focus();
+          const r = document.createRange();
+          r.selectNodeContents(created);
+          const s = window.getSelection();
+          s?.removeAllRanges();
+          s?.addRange(r);
+        }
+      });
+    }
+
+    function removeInlineBoxElement(btn) {
+      const box = btn?.closest('.inline-premise-callout');
+      const cardContent = box?.closest('.card-content');
+      const row = cardContent?.closest('.block-row');
+      if (!box || !cardContent || !row) return;
+      pushUndo('active');
+      box.remove();
+      saveBlockHtml(row.id.replace('row_', ''), extractCleanEditorHtml(cardContent));
+      renderEditor();
+    }
+
+    function triggerInlineImageAtSelection() {
+      rememberCardCaretIfAny();
+      document.getElementById('selectionPopover').style.display = 'none';
+      const inp = document.getElementById('inlineSelectionImageInput');
+      if (inp) inp.click();
+    }
+
+    function handleInlineSelectionImageUpload(e) {
+      const targetBlockId = lastSavedCardCaret?.blockId || activeFocusTarget.blockId || getActiveNote()?.blocks?.[0]?.id;
+      if (!targetBlockId) return;
+      attachImageToTarget(e, 'card', targetBlockId);
     }
 
     function triggerMobileHighlightAction() {
@@ -8474,7 +9437,7 @@
     }
 
     function buildStandaloneNoteHtml(note) {
-      const APP_VER = '4.7.5';
+      const APP_VER = '4.8.0';
       const safeTitle = escapeHtml(note.title || 'Ders Notu');
       const liveCss = document.querySelector('style')?.textContent || '';
       const standaloneExtraCss = `
@@ -8598,7 +9561,21 @@
     }
     function escapeHtml(str) { return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
     function escapeAttr(str) { return escapeHtml(str); }
-    function stripHtml(html) { const div = document.createElement('div'); div.innerHTML = html || ''; return div.textContent || ''; }
+    function stripHtml(html) {
+      if (!html) return '';
+      return String(html)
+        .replace(/<img\b[^>]*>/gi, ' ')
+        .replace(/<(style|script)\b[\s\S]*?<\/\1>/gi, ' ')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;/gi, "'")
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
 
     function isMobileUI() {
       const mode = settings.viewportMode || 'auto';
@@ -9137,7 +10114,9 @@
       document.title = noteData.title + ' · Sohbet Okulu (FDD)';
       syncEmbeddedDataTag();
     }
-    function saveBlockHtml(blockId, html) {
+    let suppressBlurSaveDepth = 0;
+    function saveBlockHtml(blockId, html, sourceEl) {
+      if (suppressBlurSaveDepth > 0 || (sourceEl && !sourceEl.isConnected)) return;
       const blk = noteData.blocks.find(b => b.id === blockId);
       if (!blk || blk.html === html) return;
       blk.html = html; noteData.updatedAt = Date.now();
@@ -9929,7 +10908,7 @@
           '<div class="dropdown-sep"></div>' +
           '<button class="dropdown-menu-item danger" onclick="closeAllCardDropdowns(); deleteBlock(\\'' + blk.id + '\\')"><span>🗑</span><span>Kartı Sil</span></button>' +
           '</div></div></div>' +
-          '<div class="card-content" contenteditable="' + ro + '" ondblclick="if(isMobileUI()&&mobileReadOnly)toggleMobileReadLock()" onfocus="pushUndo()" onblur="saveBlockHtml(\\'' + blk.id + '\\', extractCleanEditorHtml(this))">' + blk.html + '</div>' +
+          '<div class="card-content" contenteditable="' + ro + '" ondblclick="if(isMobileUI()&&mobileReadOnly)toggleMobileReadLock()" onblur="saveBlockHtml(\\'' + blk.id + '\\', extractCleanEditorHtml(this), this)">' + blk.html + '</div>' +
           (premises.length ? '<div class="premises-stack ' + (blk.premisesHidden ? 'hidden' : '') + '">' + premises.map((pr, pIdx) => {
             const cStyle = (pr.customW ? 'width:' + pr.customW + ';' : '') + (pr.customH ? 'height:' + pr.customH + ';' : '');
             return '<div class="independent-premise-box align-' + (pr.align || 'full') + '" style="' + cStyle + '">' +
@@ -9955,7 +10934,12 @@
           (isVisible ? '<div class="insert-strip"><button class="insert-pill" onclick="insertCardAfter(' + idx + ')">+ Araya ekle</button></div>' : '');
       });
 
-      container.innerHTML = html;
+      suppressBlurSaveDepth++;
+      try {
+        container.innerHTML = html;
+      } finally {
+        suppressBlurSaveDepth--;
+      }
       container.querySelectorAll('.inline-photo-card img').forEach(im => { im.style.cursor = 'zoom-in'; im.onclick = () => openPhotoLightbox(im.src); });
       renderMathInContainer(container);
       autoFitWideBlocksInContainer(container);
@@ -10155,18 +11139,23 @@ ${standaloneExtraCss}</style>
   </div>
 
   <div class="selection-popover" id="selectionPopover" onmousedown="event.preventDefault()" ontouchstart="event.stopPropagation()">
-    <button class="hl-swatch" style="background:#fde047;" onpointerdown="event.preventDefault();applyHighlight('hl-yellow')" title="Sarı Vurgu"></button>
-    <button class="hl-swatch" style="background:#86efac;" onpointerdown="event.preventDefault();applyHighlight('hl-green')" title="Yeşil Vurgu"></button>
-    <button class="hl-swatch" style="background:#f9a8d4;" onpointerdown="event.preventDefault();applyHighlight('hl-pink')" title="Pembe Vurgu"></button>
-    <button class="mini-icon-btn" style="color:#fff;font-size:13px;padding:4px 7px;" onpointerdown="event.preventDefault();removeHighlight()" title="Vurguyu Temizle">✕</button>
-    <span style="width:1px;height:18px;background:rgba(255,255,255,0.25);margin:0 2px;"></span>
-    <button class="fmt-btn" onpointerdown="event.preventDefault();applyTextStyle('bold')" title="Kalın"><strong>B</strong></button>
-    <button class="fmt-btn" onpointerdown="event.preventDefault();applyTextStyle('italic')" title="İtalik"><em>I</em></button>
-    <button class="fmt-btn" onpointerdown="event.preventDefault();applyTextStyle('underline')" title="Altı Çizili"><u>U</u></button>
-    <button class="fmt-btn" onpointerdown="event.preventDefault();toggleMathFocusSelection()" title="Formül / Çözüm Büyüt (fx)"><strong>fx</strong></button>
-    <button class="fmt-btn" onpointerdown="event.preventDefault();placeProgressMarkerAtSelection()" title="Buraya Geldim İşaretçisi (Marker) Koy">🚩</button>
-    <button class="fmt-pill-btn" onpointerdown="event.preventDefault();splitCardAtSelection()" title="Kartı Buradan Kes (İkiye Böl)">✂️ Kes</button>
+    <div class="sel-pop-row">
+      <button class="hl-swatch" style="background:#fde047;" onpointerdown="event.preventDefault();applyHighlight('hl-yellow')" title="Sarı Vurgu"></button>
+      <button class="hl-swatch" style="background:#86efac;" onpointerdown="event.preventDefault();applyHighlight('hl-green')" title="Yeşil Vurgu"></button>
+      <button class="hl-swatch" style="background:#f9a8d4;" onpointerdown="event.preventDefault();applyHighlight('hl-pink')" title="Pembe Vurgu"></button>
+      <button class="mini-icon-btn" style="color:#fff;font-size:13px;padding:4px 7px;" onpointerdown="event.preventDefault();removeHighlight()" title="Vurguyu Temizle">✕</button>
+      <span style="width:1px;height:18px;background:rgba(255,255,255,0.25);margin:0 2px;"></span>
+      <button class="fmt-btn" onpointerdown="event.preventDefault();applyTextStyle('bold')" title="Kalın"><strong>B</strong></button>
+      <button class="fmt-btn" onpointerdown="event.preventDefault();applyTextStyle('italic')" title="İtalik"><em>I</em></button>
+      <button class="fmt-btn" onpointerdown="event.preventDefault();applyTextStyle('underline')" title="Altı Çizili"><u>U</u></button>
+      <button class="fmt-btn" onpointerdown="event.preventDefault();toggleMathFocusSelection()" title="Formül / Çözüm Büyüt (fx)"><strong>fx</strong></button>
+      <button class="fmt-btn" onpointerdown="event.preventDefault();placeProgressMarkerAtSelection()" title="Buraya Geldim İşaretçisi (Marker) Koy">🚩</button>
+      <button class="fmt-pill-btn" onpointerdown="event.preventDefault();splitCardAtSelection()" title="Kartı Buradan Kes (İkiye Böl)">✂️ Kes</button>
+    </div>
   </div>
+
+  <!-- TIKLANAN YERDE AÇILAN YEREL ONAY / BİLDİRİM / GİRDİ KUTUSU -->
+  <div class="contextual-popover" id="contextualPopover" onclick="event.stopPropagation()"></div>
 
   <button class="scroll-top-fab" id="scrollTopFab" onclick="document.getElementById('editorScroll').scrollTo({top:0,behavior:'smooth'})">↑ Başa Dön</button>
 
@@ -10436,7 +11425,21 @@ ${standaloneExtraCss}</style>
 
     function escapeHtml(str) { return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
     function escapeAttr(str) { return escapeHtml(str); }
-    function stripHtml(html) { const div = document.createElement('div'); div.innerHTML = html || ''; return div.textContent || ''; }
+    function stripHtml(html) {
+      if (!html) return '';
+      return String(html)
+        .replace(/<img\b[^>]*>/gi, ' ')
+        .replace(/<(style|script)\b[\s\S]*?<\/\1>/gi, ' ')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;/gi, "'")
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
 
     function renderAll() { renderSidebar(); renderEditor(); }
 
