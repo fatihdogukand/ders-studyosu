@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143528" />
-  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.7.4.1</title>
+  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.7.5</title>
 
   <!-- 8 Eğitim & Okuma Yazı Tipi (Offline'da sistem fontlarına sorunsuz düşer) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1772,7 +1772,7 @@
           </div>
           <div>
             <div class="brand-title">Sohbet Okulu</div>
-            <div class="brand-sub">Ders stüdyosu · v4.7.4.1</div>
+            <div class="brand-sub">Ders stüdyosu · v4.7.5</div>
           </div>
         </div>
         <button class="sidebar-collapse-icon" onclick="toggleSidebar()" title="Sol Paneli Daralt">◧</button>
@@ -2160,11 +2160,11 @@
     </div>
   </div>
 
-  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.7.4.1) -->
+  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.7.5) -->
   <div class="modal-backdrop" id="backupModal">
     <div class="modal-box" style="max-width:680px;">
       <div class="modal-head">
-        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.7.4.1)</strong>
+        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.7.5)</strong>
         <button class="card-mini-btn" onclick="closeModal('backupModal')">✕ Kapat</button>
       </div>
 
@@ -2177,6 +2177,7 @@
           <button class="tool-btn" onclick="exportZipBackup()">📦 Tarihli ZIP Yedek İndir</button>
           <button class="tool-btn" onclick="exportJsonBackup()">🗂️ JSON Yedek İndir</button>
           <label class="tool-btn" style="cursor:pointer;">📂 Yedek Yükle (.zip/.json)<input type="file" accept=".zip,.json" hidden onchange="importBackupFile(event)" /></label>
+          <button class="tool-btn" onclick="compressBloatedNotesAndSync({ force: true, silent: false })" title="Doğrudan yapıştırılmış büyük SS/görselleri sıkıştırıp buluta eşitler">🗜️ Görselleri Sıkıştır &amp; Eşitle</button>
           <button class="tool-btn active" onclick="triggerCloudRecovery()">🛟 Buluttan Kayıp Notları Kurtar</button>
         </div>
       </div>
@@ -2208,7 +2209,12 @@
         <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📜 Sürüm Notları (Son 3 Güncelleme)</div>
 
         <div class="changelog-item">
-          <span class="changelog-ver">v4.7.4.1 — Uzun Kartları Marker Menüsünden İkiye Kesme ("✂️ Kes") (Güncel)</span>
+          <span class="changelog-ver">v4.7.5 — Yapıştırılan Ekran Görüntüsü Otomatik Sıkıştırma &amp; 1 MB Üstü Notları Küçültüp Eşitleme (Güncel)</span>
+          Doğrudan karta, öncüle, yan nota veya akıllı yapıştır kutusuna yapıştırılan ekran görüntüsü (<code>Ctrl+V</code> / pano görseli) ve HTML içi büyük resimler artık otomatik olarak hedef boyuta (JPEG + beyaz arka plan korumalı) sıkıştırılır; güncelleme sonrasında daha önce yüksek görsel boyutu yüzünden 1 MB bulut sınırına takılıp yalnızca yerelde kalan notlar otomatik taranarak adaptif bütçeyle sıkıştırılır ve buluta yedeklenir (ayrıca Yedekleme ekranına <strong>🗜️ Görselleri Sıkıştır &amp; Eşitle</strong> butonu eklendi).
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.7.4.1 — Uzun Kartları Marker Menüsünden İkiye Kesme ("✂️ Kes")</span>
           Tek kartta birleşen uzun notları bölebilmek için metin seçim/marker çubuğuna (<code>#selectionPopover</code>) <strong>✂️ Kes</strong> ve uzun kart bölüm seçicisine (<code>openCardSectionMarkerPicker</code>) bölüm başından <strong>✂️ Kes</strong> düğmesi eklendi; KaTeX formülleri ve vurgular korunarak kart seçili noktadan iki bağımsız karta ayrılır ve <code>↩ Geri Al</code> ile birleştirilebilir.
         </div>
 
@@ -2217,14 +2223,13 @@
           Android telefon, iPad ve Windows PC arasında alt klasörlerin (<code>parentId</code>) ana klasör gibi açılması ve sıranın kaybolması sorunu <code>cloud.js</code> zaman damgalı birleştirme, <code>deletedFolderIds</code> silme koruması ve <code>sortMode</code> kalıcılığı ile giderildi; her klasörün <code>•••</code> menüsüne dokunmatik cihazlar için <strong>⬆ Yukarı / ⬇ Aşağı Taşı</strong> ve <strong>⇄ Üst Klasör Seç (Ana Düzey dahil)</strong> kontrolleri eklendi; satır içi yeniden adlandırmada <code>draggable</code>/bulut-yenileme/sanal-klavye odak kopması düzeltildi (iOS otomatik zoom engellendi + <code>✓/✕</code> butonları eklendi); notu kaydırırken üstünü örten yapışkan gezinti/ilerleme çubuğu sabitlemesi kaldırıldı.
         </div>
 
+        <details style="margin-top:8px;">
+          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.7.3.1 → v1.0.0)</summary>
+          <div style="margin-top:8px;">
         <div class="changelog-item">
           <span class="changelog-ver">v4.7.3.1 — Başlık + Paragraf Çoklu Vurgu (Marker) Düzeltmesi</span>
           Başlık (<code>H1–H4</code>) ve altındaki paragraf/liste birlikte seçilip fosforlu kalemle (marker) boyandığında <code>range.extractContents()</code> nedeniyle blokların bölünmesi ve üst/altta boş renk lekesi kalması sorunu giderildi; <code>applyHighlight()</code> yalnızca seçili metin düğümlerini boyar, <code>removeHighlight()</code> çoklu vurguları biçimi bozmadan temizler.
         </div>
-
-        <details style="margin-top:8px;">
-          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.7.3 → v1.0.0)</summary>
-          <div style="margin-top:8px;">
         <div class="changelog-item">
           <span class="changelog-ver">v4.7.3 — Bölüm Bazlı Konum İşaretçisi (Marker) &amp; Klasör Aç/Kapa Düzeltmesi</span>
           Tek karttan oluşan uzun notlarda da çalışabilmesi için <strong>🚩 Buraya geldim</strong> butonu akıllı bölüm seçicisiyle (<code>openCardSectionMarkerPicker</code>) birleştirildi ve metin seçim çubuğuna doğrudan kart içi <code>📍 Buraya Kadar Geldim</code> işaretçisi (<code>.so-progress-marker</code>, <code>placeProgressMarkerAtSelection</code>) eklendi (çok kartlı notlarda eski kartlar <code>✓ Geçildi</code> kalırken işaretli kart içi yüzdeyle birlikte hesaplanır); <code>ensureNotesHaveValidFolders()</code> ve <code>cloud.js</code> içinde <code>Kurtarılan Klasör</code> daraltma (<code>collapsed</code>) durumunun sıfırlanmasına yol açan hata giderildi.
@@ -2452,7 +2457,7 @@
 
   <script>
     /* ==========================================================================
-       SOHBET OKULU v4.7.4.1 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
+       SOHBET OKULU v4.7.5 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
        ========================================================================== */
     const DB_KEY = 'ders_studyosu_db_v1';
     const IDB_NAME = 'SohbetOkuluMasterIDB';
@@ -2471,7 +2476,7 @@
     const ROMANS = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.'];
 
     let db = {
-      version: '4.7.4.1',
+      version: '4.7.5',
       folders: [],
       deletedFolderIds: {},
       foldersUpdatedAt: 0,
@@ -2836,7 +2841,7 @@
 
       if (parsed) {
         db = {
-          version: '4.7.4.1',
+          version: '4.7.5',
           folders: Array.isArray(parsed.folders) ? parsed.folders : [],
           deletedFolderIds: (parsed.deletedFolderIds && typeof parsed.deletedFolderIds === 'object') ? parsed.deletedFolderIds : {},
           foldersUpdatedAt: Number(parsed.foldersUpdatedAt || parsed.updatedAt || 0),
@@ -2936,7 +2941,12 @@
         }
       };
       window.onCloudSyncStatus = (info) => {
-        if (info?.message) showStudioToast(info.message, null, null, 6000);
+        if (!info?.message) return;
+        if (info.code === 'note_too_large') {
+          showStudioToast(info.message, '🗜️ Şimdi Sıkıştır', () => compressBloatedNotesAndSync({ force: true, silent: false }), 9000);
+        } else {
+          showStudioToast(info.message, null, null, 6000);
+        }
       };
 
       ensureNotesHaveValidFolders();
@@ -3202,7 +3212,7 @@
     });
 
     function saveDatabase(triggerCloud = true, immediatePersist = false) {
-      db.version = '4.7.4.1';
+      db.version = '4.7.5';
       if (triggerCloud) {
         db.updatedAt = Date.now();
         if (foldersDirty) {
@@ -6398,12 +6408,18 @@
     }
 
     function handleSmartPaste(e, blockId) {
+      const imgFile = getClipboardImageFile(e.clipboardData);
       const htmlData = e.clipboardData?.getData('text/html');
       const plainData = e.clipboardData?.getData('text/plain');
+      if (imgFile && (!htmlData || !/<(table|h[1-6]|ul|ol|p|div|strong|blockquote|pre)\b/i.test(htmlData))) {
+        e.preventDefault();
+        pasteCompressedImageIntoEditable(e.currentTarget, imgFile);
+        return;
+      }
       if (!htmlData && !plainData) return;
       e.preventDefault();
       let cleanHtml = '';
-      if (htmlData && /<(table|h[1-6]|ul|ol|blockquote|pre|strong|em|mark)\b/i.test(htmlData)) {
+      if (htmlData && /<(table|h[1-6]|ul|ol|blockquote|pre|strong|em|mark|img)\b/i.test(htmlData)) {
         cleanHtml = sanitizeImportedHtml(htmlData);
       } else if (plainData && looksLikeMarkdown(plainData)) {
         cleanHtml = markdownToStudyHtml(plainData);
@@ -6417,13 +6433,17 @@
       }
       document.execCommand('insertHTML', false, cleanHtml);
       const targetEl = e.currentTarget;
-      setTimeout(() => {
+      setTimeout(async () => {
         if (!targetEl) return;
+        const compressedCount = await compressEmbeddedImagesInContainer(targetEl, 55, { wrapBareImages: true });
         saveBlockHtml(blockId, extractCleanEditorHtml(targetEl));
         const row = document.getElementById('row_' + blockId);
         if (row) {
           renderMathInContainer(row);
           autoFitWideBlocksInContainer(row);
+        }
+        if (compressedCount > 0) {
+          showStudioToast(`🗜️ Yapıştırılan ${compressedCount} görsel sıkıştırılarak nota eklendi.`, null, null, 2800);
         }
       }, 0);
     }
@@ -6524,23 +6544,276 @@
     /* ==========================================================================
        FOTOĞRAF EKLEME / KIRPMA
        ========================================================================== */
-    function compressImageToTarget(imgOrCanvas, targetKb = 50) {
+    function compressImageToTarget(imgOrCanvas, targetKb = 55) {
       const canvas = document.createElement('canvas');
-      const maxDim = 1100;
-      let w = imgOrCanvas.width, h = imgOrCanvas.height;
-      if (w > maxDim || h > maxDim) {
-        const ratio = Math.min(maxDim / w, maxDim / h);
-        w = Math.round(w * ratio); h = Math.round(h * ratio);
+      const ctx = canvas.getContext('2d');
+      const rawW = imgOrCanvas.naturalWidth || imgOrCanvas.width || 800;
+      const rawH = imgOrCanvas.naturalHeight || imgOrCanvas.height || 600;
+      const maxChars = Math.max(12000, Math.round(targetKb * 1420));
+
+      const renderAtScale = (maxDim, qStart, qMin) => {
+        let w = rawW, h = rawH;
+        if (w > maxDim || h > maxDim) {
+          const ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.max(1, Math.round(w * ratio));
+          h = Math.max(1, Math.round(h * ratio));
+        }
+        canvas.width = w;
+        canvas.height = h;
+        // Şeffaf PNG ekran görüntülerinde JPEG dönüşümünün siyah arka plan üretmesini önle
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(imgOrCanvas, 0, 0, w, h);
+        let quality = qStart;
+        let out = canvas.toDataURL('image/jpeg', quality);
+        while (out.length > maxChars && quality > qMin) {
+          quality = Math.max(qMin, +(quality - 0.1).toFixed(2));
+          out = canvas.toDataURL('image/jpeg', quality);
+        }
+        return out;
+      };
+
+      let dataUrl = renderAtScale(1100, 0.80, 0.30);
+      if (dataUrl.length > maxChars * 1.15) {
+        dataUrl = renderAtScale(860, 0.68, 0.28);
       }
-      canvas.width = w; canvas.height = h;
-      canvas.getContext('2d').drawImage(imgOrCanvas, 0, 0, w, h);
-      let quality = 0.78;
-      let dataUrl = canvas.toDataURL('image/jpeg', quality);
-      while (dataUrl.length / 1024 > targetKb * 1.35 && quality > 0.28) {
-        quality -= 0.1;
-        dataUrl = canvas.toDataURL('image/jpeg', quality);
+      if (dataUrl.length > maxChars * 1.2) {
+        dataUrl = renderAtScale(640, 0.58, 0.24);
       }
       return dataUrl;
+    }
+
+    function getClipboardImageFile(clipboardData) {
+      if (!clipboardData) return null;
+      const items = [...(clipboardData.items || [])];
+      for (const item of items) {
+        if (item.kind === 'file' && item.type && item.type.startsWith('image/')) {
+          const f = item.getAsFile();
+          if (f) return f;
+        }
+      }
+      const files = [...(clipboardData.files || [])];
+      return files.find(f => f && f.type && f.type.startsWith('image/')) || null;
+    }
+
+    function buildInlinePhotoCardElement(src) {
+      const photoId = uid('img');
+      const wrap = document.createElement('div');
+      wrap.className = 'inline-photo-card';
+      wrap.id = photoId;
+      wrap.setAttribute('contenteditable', 'false');
+      wrap.innerHTML = `
+        <div class="inline-photo-bar">
+          <button class="card-mini-btn" onclick="rotateInlineImage('${photoId}')">↻</button>
+          <button class="card-mini-btn" onclick="openCropModalForInline('${photoId}')">✂️</button>
+          <button class="card-mini-btn" onclick="removeInlineImage('${photoId}')">✕</button>
+        </div>
+        <img src="${src}" data-rot="0" alt="Ders görseli" style="cursor:zoom-in;" onclick="openPhotoLightbox(this.src)" title="Tam ekran büyütmek için dokun" />
+      `;
+      return wrap;
+    }
+
+    function compressImageSourceToTarget(srcOrBlob, targetKb = 55) {
+      return new Promise((resolve) => {
+        const finishFromUrl = (url) => {
+          if (!url || /^data:image\/svg\+xml/i.test(url)) return resolve(typeof srcOrBlob === 'string' ? srcOrBlob : null);
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const out = compressImageToTarget(img, targetKb);
+              if (typeof srcOrBlob === 'string' && out.length >= srcOrBlob.length) resolve(srcOrBlob);
+              else resolve(out);
+            } catch (_) {
+              resolve(typeof srcOrBlob === 'string' ? srcOrBlob : url);
+            }
+          };
+          img.onerror = () => resolve(typeof srcOrBlob === 'string' ? srcOrBlob : null);
+          img.src = url;
+        };
+        if (typeof srcOrBlob === 'string') {
+          finishFromUrl(srcOrBlob);
+        } else if (srcOrBlob instanceof Blob) {
+          const reader = new FileReader();
+          reader.onload = (ev) => finishFromUrl(ev.target?.result || null);
+          reader.onerror = () => resolve(null);
+          reader.readAsDataURL(srcOrBlob);
+        } else {
+          resolve(null);
+        }
+      });
+    }
+
+    async function compressEmbeddedImagesInContainer(rootEl, targetKb = 55, { wrapBareImages = false, forceAllNonJpeg = false } = {}) {
+      if (!rootEl) return 0;
+      const imgs = [...rootEl.querySelectorAll('img[src^="data:image/"]')];
+      let changedCount = 0;
+      const sizeLimitChars = Math.round(targetKb * 1550);
+      for (const img of imgs) {
+        const src = img.getAttribute('src') || '';
+        if (!src || /^data:image\/svg\+xml/i.test(src)) continue;
+        const needsCompress = src.length > sizeLimitChars || (forceAllNonJpeg && !/^data:image\/jpeg/i.test(src)) || /^data:image\/(png|bmp|tiff|webp)/i.test(src) && src.length > 70000;
+        if (needsCompress) {
+          const compressed = await compressImageSourceToTarget(src, targetKb);
+          if (compressed && compressed.length < src.length) {
+            img.setAttribute('src', compressed);
+            changedCount++;
+          }
+        }
+        if (wrapBareImages && !img.closest('.inline-photo-card') && !rootEl.matches('#smartPasteRichZone')) {
+          const finalSrc = img.getAttribute('src') || src;
+          const cardEl = buildInlinePhotoCardElement(finalSrc);
+          img.replaceWith(cardEl);
+        }
+      }
+      return changedCount;
+    }
+
+    async function pasteCompressedImageIntoEditable(editableEl, imgFile) {
+      if (!editableEl || !imgFile) return;
+      let savedRange = null;
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0) {
+        const r = sel.getRangeAt(0);
+        if (editableEl.contains(r.commonAncestorContainer)) savedRange = r.cloneRange();
+      }
+      const compressed = await compressImageSourceToTarget(imgFile, 55);
+      if (!compressed) return;
+      pushUndo();
+      if (editableEl.id === 'smartPasteRichZone') {
+        const img = document.createElement('img');
+        img.src = compressed;
+        img.alt = 'Yapıştırılan görsel';
+        img.style.maxWidth = '100%';
+        if (savedRange) {
+          savedRange.deleteContents();
+          savedRange.insertNode(img);
+        } else {
+          editableEl.appendChild(img);
+        }
+        showStudioToast(`🗜️ Görsel sıkıştırıldı (${Math.max(1, Math.round(compressed.length * 0.75 / 1024))} KB).`, null, null, 2400);
+        return;
+      }
+      const cardEl = buildInlinePhotoCardElement(compressed);
+      if (savedRange) {
+        savedRange.deleteContents();
+        savedRange.insertNode(cardEl);
+        savedRange.setStartAfter(cardEl);
+        savedRange.collapse(true);
+        const curSel = window.getSelection();
+        if (curSel) { curSel.removeAllRanges(); curSel.addRange(savedRange); }
+      } else {
+        editableEl.appendChild(cardEl);
+      }
+      syncEditableContainer(editableEl);
+      showStudioToast(`🗜️ Ekran görüntüsü sıkıştırıldı (${Math.max(1, Math.round(compressed.length * 0.75 / 1024))} KB).`, null, null, 2600);
+    }
+
+    document.addEventListener('paste', (e) => {
+      const targetEl = (e.target?.nodeType === 1 ? e.target : e.target?.parentElement)?.closest('.premise-text-area, .side-note-body, #smartPasteRichZone');
+      if (!targetEl) return;
+      const imgFile = getClipboardImageFile(e.clipboardData);
+      const htmlData = e.clipboardData?.getData('text/html');
+      if (imgFile && (!htmlData || !/<(table|h[1-6]|ul|ol|p|div|strong|blockquote|pre)\b/i.test(htmlData))) {
+        e.preventDefault();
+        pasteCompressedImageIntoEditable(targetEl, imgFile);
+        return;
+      }
+      if (htmlData && /data:image\//i.test(htmlData)) {
+        setTimeout(async () => {
+          const count = await compressEmbeddedImagesInContainer(targetEl, 55, { wrapBareImages: targetEl.id !== 'smartPasteRichZone' });
+          if (count > 0 && targetEl.id !== 'smartPasteRichZone') {
+            syncEditableContainer(targetEl);
+            showStudioToast(`🗜️ Yapıştırılan ${count} görsel sıkıştırıldı.`, null, null, 2600);
+          }
+        }, 40);
+      }
+    });
+
+    let isCompressingBloatedNotes = false;
+    async function compressBloatedNotesAndSync({ force = false, silent = false } = {}) {
+      if (isCompressingBloatedNotes || !Array.isArray(db?.notes)) return { notes: 0, images: 0, savedBytes: 0 };
+      isCompressingBloatedNotes = true;
+      let compressedNotes = 0;
+      let compressedImages = 0;
+      let totalSavedBytes = 0;
+      const activeId = db.activeNoteId;
+      let activeNoteTouched = false;
+
+      try {
+        for (const note of db.notes) {
+          if (!note || !Array.isArray(note.blocks)) continue;
+          const beforeStr = JSON.stringify(note);
+          const beforeLen = beforeStr.length;
+          const rawImgMatches = beforeStr.match(/data:image\/[^"'\s>]+/gi) || [];
+          if (!rawImgMatches.length) continue;
+
+          const hasOversizedImg = rawImgMatches.some(u => !/^data:image\/svg\+xml/i.test(u) && (u.length > 95000 || (/^data:image\/png/i.test(u) && u.length > 55000)));
+          if (!force && beforeLen < 720000 && !hasOversizedImg) continue;
+          if (force && beforeLen < 350000 && !hasOversizedImg) continue;
+
+          const sumImgChars = rawImgMatches.reduce((acc, u) => acc + u.length, 0);
+          const nonImgChars = Math.max(0, beforeLen - sumImgChars);
+          const largeImgCount = rawImgMatches.filter(u => !/^data:image\/svg\+xml/i.test(u) && u.length > 45000).length || rawImgMatches.length;
+          const availableChars = Math.max(95000, 780000 - nonImgChars);
+          const minKb = largeImgCount > 25 ? 8 : 16;
+          const targetKb = Math.max(minKb, Math.min(58, Math.floor((availableChars / Math.max(1, largeImgCount)) / 1420)));
+
+          let noteImgChanged = 0;
+          const processHtmlField = async (html) => {
+            if (!html || typeof html !== 'string' || html.indexOf('data:image/') === -1) return html;
+            const holder = document.createElement('div');
+            holder.innerHTML = html;
+            const c = await compressEmbeddedImagesInContainer(holder, targetKb, {
+              wrapBareImages: false,
+              forceAllNonJpeg: beforeLen > 700000
+            });
+            noteImgChanged += c;
+            return c > 0 ? holder.innerHTML : html;
+          };
+
+          for (const blk of note.blocks) {
+            if (!blk) continue;
+            blk.html = await processHtmlField(blk.html);
+            if (Array.isArray(blk.premises)) {
+              for (const pr of blk.premises) {
+                if (!pr) continue;
+                pr.html = await processHtmlField(pr.html);
+                pr.mediaHtml = await processHtmlField(pr.mediaHtml);
+              }
+            }
+            if (Array.isArray(blk.sideNotes)) {
+              for (const sn of blk.sideNotes) {
+                if (!sn) continue;
+                sn.html = await processHtmlField(sn.html);
+              }
+            }
+          }
+
+          if (noteImgChanged > 0) {
+            const afterLen = JSON.stringify(note).length;
+            if (afterLen < beforeLen) {
+              note.updatedAt = Date.now();
+              compressedNotes++;
+              compressedImages += noteImgChanged;
+              totalSavedBytes += Math.max(0, Math.round((beforeLen - afterLen) * 0.85));
+              if (note.id === activeId) activeNoteTouched = true;
+            }
+          }
+        }
+
+        if (compressedNotes > 0) {
+          saveDatabase(true, true);
+          if (activeNoteTouched) renderEditor();
+          else updateGlobalBatteryGauge();
+          window.syncToCloud?.(db, { immediate: true });
+          showStudioToast(`🗜️ ${compressedNotes} nottaki ${compressedImages} görsel sıkıştırıldı (${formatBytesHuman(totalSavedBytes)} tasarruf) ve buluta eşitlendi.`, null, null, 6000);
+        } else if (!silent) {
+          showStudioToast('✅ Sıkıştırılacak aşırı büyük görsel bulunamadı; notlarınız bulut sınırına uygun.', null, null, 3500);
+        }
+      } finally {
+        isCompressingBloatedNotes = false;
+      }
+      return { notes: compressedNotes, images: compressedImages, savedBytes: totalSavedBytes };
     }
 
     function attachImageToTarget(e, targetType, blockId, sideNoteId = null, premiseBoxId = null) {
@@ -7744,12 +8017,13 @@
       };
     }
 
-    function processRichPasteZone(mode = 'new') {
+    async function processRichPasteZone(mode = 'new') {
       const zone = document.getElementById('smartPasteRichZone');
       if (!zone) return;
-      const rawHtml = zone.innerHTML.trim();
       const rawText = zone.innerText.trim();
-      if (!rawText && !/<img/i.test(rawHtml)) return alert('Önce yapıştırılacak metni kutuya yapıştırın.');
+      if (!rawText && !/<img/i.test(zone.innerHTML)) return alert('Önce yapıştırılacak metni kutuya yapıştırın.');
+      await compressEmbeddedImagesInContainer(zone, 55, { wrapBareImages: false });
+      const rawHtml = zone.innerHTML.trim();
       const normalizedMode = mode === true ? 'quick' : (mode === false ? 'new' : mode);
       const hasSemanticHtml = /<(table|h[1-6]|ul|ol|blockquote|pre|img)\b/i.test(rawHtml) || /class=["'][^"']*(card|katex)/i.test(rawHtml);
       const blocks = (!hasSemanticHtml && looksLikeMarkdown(rawText))
@@ -8200,7 +8474,7 @@
     }
 
     function buildStandaloneNoteHtml(note) {
-      const APP_VER = '4.7.4.1';
+      const APP_VER = '4.7.5';
       const safeTitle = escapeHtml(note.title || 'Ders Notu');
       const liveCss = document.querySelector('style')?.textContent || '';
       const standaloneExtraCss = `
@@ -8984,24 +9258,61 @@
       sideDragInfo = null;
     }
 
-    function compressImageToTarget(imgOrCanvas, targetKb = 50) {
+    function compressImageToTarget(imgOrCanvas, targetKb = 55) {
       const canvas = document.createElement('canvas');
-      const maxDim = 1100;
-      let w = imgOrCanvas.width, h = imgOrCanvas.height;
-      if (w > maxDim || h > maxDim) {
-        const ratio = Math.min(maxDim / w, maxDim / h);
-        w = Math.round(w * ratio); h = Math.round(h * ratio);
-      }
-      canvas.width = w; canvas.height = h;
-      canvas.getContext('2d').drawImage(imgOrCanvas, 0, 0, w, h);
-      let quality = 0.78;
-      let dataUrl = canvas.toDataURL('image/jpeg', quality);
-      while (dataUrl.length / 1024 > targetKb * 1.35 && quality > 0.28) {
-        quality -= 0.1;
-        dataUrl = canvas.toDataURL('image/jpeg', quality);
-      }
+      const ctx = canvas.getContext('2d');
+      const rawW = imgOrCanvas.naturalWidth || imgOrCanvas.width || 800;
+      const rawH = imgOrCanvas.naturalHeight || imgOrCanvas.height || 600;
+      const maxChars = Math.max(12000, Math.round(targetKb * 1420));
+      const renderAt = (maxDim, qStart, qMin) => {
+        let w = rawW, h = rawH;
+        if (w > maxDim || h > maxDim) {
+          const ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.max(1, Math.round(w * ratio)); h = Math.max(1, Math.round(h * ratio));
+        }
+        canvas.width = w; canvas.height = h;
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(imgOrCanvas, 0, 0, w, h);
+        let q = qStart, out = canvas.toDataURL('image/jpeg', q);
+        while (out.length > maxChars && q > qMin) { q = Math.max(qMin, +(q - 0.1).toFixed(2)); out = canvas.toDataURL('image/jpeg', q); }
+        return out;
+      };
+      let dataUrl = renderAt(1100, 0.80, 0.30);
+      if (dataUrl.length > maxChars * 1.15) dataUrl = renderAt(860, 0.68, 0.28);
+      if (dataUrl.length > maxChars * 1.2) dataUrl = renderAt(640, 0.58, 0.24);
       return dataUrl;
     }
+    document.addEventListener('paste', (e) => {
+      const editableEl = (e.target?.nodeType === 1 ? e.target : e.target?.parentElement)?.closest('.card-content, .premise-text-area, .side-note-body');
+      if (!editableEl) return;
+      const items = [...(e.clipboardData?.items || [])];
+      let imgFile = null;
+      for (const it of items) { if (it.kind === 'file' && it.type && it.type.startsWith('image/')) { imgFile = it.getAsFile(); break; } }
+      if (!imgFile) imgFile = [...(e.clipboardData?.files || [])].find(f => f && f.type && f.type.startsWith('image/')) || null;
+      const htmlData = e.clipboardData?.getData('text/html');
+      if (imgFile && (!htmlData || !/<(table|h[1-6]|ul|ol|p|div|strong)\b/i.test(htmlData))) {
+        e.preventDefault();
+        let savedRange = null;
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0 && editableEl.contains(sel.getRangeAt(0).commonAncestorContainer)) savedRange = sel.getRangeAt(0).cloneRange();
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const compressed = compressImageToTarget(img, 55);
+            const photoId = uid('img');
+            const card = document.createElement('div');
+            card.className = 'inline-photo-card'; card.id = photoId; card.setAttribute('contenteditable', 'false');
+            card.innerHTML = '<div class="inline-photo-bar"><button class="card-mini-btn" onclick="rotateInlineImage(\\'' + photoId + '\\')">↻</button><button class="card-mini-btn" onclick="removeInlineImage(\\'' + photoId + '\\')">✕</button></div><img src="' + compressed + '" alt="Ders görseli" style="cursor:zoom-in;" onclick="openPhotoLightbox(this.src)" />';
+            if (savedRange) { savedRange.deleteContents(); savedRange.insertNode(card); }
+            else editableEl.appendChild(card);
+            syncEditableContainer(editableEl);
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(imgFile);
+      }
+    });
     function attachImageToTarget(e, targetType, blockId, sideNoteId = null, premiseBoxId = null) {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -10160,6 +10471,7 @@ ${standaloneExtraCss}</style>
       initIncomingBridge();
       checkInterruptedAudioRecovery();
       renderAll();
+      setTimeout(() => { compressBloatedNotesAndSync({ force: false, silent: true }); }, 750);
     });
 
     window.addEventListener('load', () => {

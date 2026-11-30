@@ -279,7 +279,7 @@ window.signOutGoogle = logoutGoogle;
 
 function buildMetaPayload(localDb) {
   return {
-    version: localDb.version || '4.7.4.1',
+    version: localDb.version || '4.7.5',
     folders: Array.isArray(localDb.folders) ? localDb.folders : [],
     foldersUpdatedAt: Number(localDb.foldersUpdatedAt || localDb.updatedAt || 0),
     deletedFolderIds: (localDb.deletedFolderIds && typeof localDb.deletedFolderIds === 'object') ? localDb.deletedFolderIds : {},
@@ -523,7 +523,7 @@ async function flushCloudSync(localDb) {
       if (noteBytes > 980 * 1024) {
         const warnMsg = `"${note.title || 'Adsız Not'}" notu 1 MB Firestore belge sınırına ulaştı (${Math.round(noteBytes / 1024)} KB) ve buluta gönderilemedi.`;
         console.warn(warnMsg);
-        window.onCloudSyncStatus?.({ type: 'warn', message: warnMsg });
+        window.onCloudSyncStatus?.({ type: 'warn', code: 'note_too_large', noteId: note.id, message: warnMsg });
         continue;
       }
 
