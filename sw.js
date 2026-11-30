@@ -1,9 +1,18 @@
-const CACHE = 'sohbet-okulu-v4.8.1';
+const CACHE = 'sohbet-okulu-v4.9.2';
 const CORE_ASSETS = [
   './',
   './index.html',
+  './styles.css',
   './manifest.json',
-  './cloud.js'
+  './cloud.js',
+  './js/core.js',
+  './js/sidebar.js',
+  './js/editor.js',
+  './js/card-transfer.js',
+  './js/layout-print.js',
+  './js/media-tools.js',
+  './js/standalone-export.js',
+  './js/import-export.js'
 ];
 const CDN_ASSETS = [
   'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css',

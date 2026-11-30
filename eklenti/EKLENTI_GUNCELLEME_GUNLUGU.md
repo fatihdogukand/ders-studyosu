@@ -1,0 +1,33 @@
+# Sohbet Okulu — Chrome Eklentisi Geliştirme ve Güncelleme Günlüğü
+
+## Eklenti Kapsamı ve Bağlantı Kuralları
+* **Hedef Platformlar:** Gemini (`gemini.google.com`), NotebookLM (`notebook.google.com` / `notebooklm.google.com`) (ek olarak ChatGPT ve Claude sohbet sayfaları)
+* **Ana Uygulama Köprüsü:** Sohbet Okulu (`https://fatihdogukand.github.io/ders-studyosu/?incoming=1&tid=...`) ile `STUDIO_READY` ve `IMPORT_NOTE` mesajlaşması; yerel veri anahtarı `ders_studyosu_db_v1` ve `cloud.js` senkronizasyonuyla uyumlu çıktı üretimi
+* **İçerik ve Boyut Kuralları:** KaTeX formülleri (`+ mhchem`), tablolar, listeler ve `A–E` şıkları bozulmamalı; dev Base64 gömme yapılmamalı; sohbet başlığı ve tarihle (`Konu_Basligi_YYYY-AA-GG.html`) dosya adı üretilmeli
+
+---
+
+## Güncelleme Kayıtları
+
+### [Kayıt 0 — İlk Eklenti Logu Oluşturuldu] — 2026-11-25
+* **Durum:** Eklenti dosyaları proje içindeki `eklenti/` klasörüne alındı ve yeni `index.html` sürümüyle uyumlu hale getirme süreci başlatıldı.
+* **Çözülecek Öncelikli Sorunlar:**
+  * Uzun sohbetlerde yalnızca son ~10 mesajın çekilmesi
+  * "Stüdyoya Gönder" / aktarım butonunun alakasız sohbet göndermesi
+  * Seçili/istenen mesajların şablonu bozmadan nota aktarılması veya indirilmesi
+  * Eklenti arayüzünün ve işlevselliğinin Sohbet Okulu tasarımı ve altyapısıyla eşitlenmesi
+
+### [Kayıt 1 — Sohbet Okulu v4.6.0 Tam Uyumluluk, Uzun Sohbet Yakalama & Seçili Mesaj Aktarımı] — 2026-11-25
+* **Tarih / Sürüm:** 2026-11-25 · Eklenti `v4.6.0`
+* **manifest.json / background.js Değişiklikleri:**
+  * `eklenti/manifest.json`: Eklenti adı `"Sohbet Okulu — Sohbet Yakalayıcı"`, sürüm `"4.6.0"` olarak güncellendi; `eklenti/icons/` altına hafif PNG ikonlar (`icon16.png`, `icon48.png`, `icon128.png` — toplam ~3.2 KB, dev Base64 yok) eklendi.
+  * `eklenti/background.js`: Eksik olan `notebooklm.google.com` alanı (ve ek olarak `chatgpt.com`, `chat.openai.com`, `claude.ai`) izin listesine eklendi; desteklenmeyen sayfalarda sessiz kalmak yerine kısa süreli `!` rozet uyarısı eklendi.
+* **Mesaj Yakalama, Seçim ve Aktarım Düzeltmeleri (`eklenti/export.js`):**
+  * **10 Mesaj Sınırı Çözümü:** Sayfayı yalnızca enjeksiyon anında statik okumak yerine canlı `getTurnElements()` + `findScrollContainer()` tabanlı `📜 Tümünü Yükle` motoru kuruldu. Önce yukarı kaydırılarak lazy-loaded eski mesajlar yüklenir, ardından yukarıdan aşağıya taranıp `cachedCards` / `cachedKeySet` içinde sırayla biriktirilerek DOM sanallaştırması olan uzun sohbetlerde dahi mesaj kaybı önlenir (ve kullanıcının önceki kaydırma konumu geri yüklenir).
+  * **Alakasız Sohbet Gönderme Sorununun Çözümü:** Tek sayfa uygulama (SPA) geçişlerinde eski çubuğun önceki sohbeti tutmasını önlemek için `boundUrl` takibi (`ensureFreshRoute()`) eklendi; URL değiştiğinde eski önbellek/seçimler sıfırlanıp güncel sohbet yeniden taranır. `postMessage` aktarımında her tıklamaya özel `tid` (`?incoming=1&tid=...`), `e.source === studioWin` ve `e.origin === 'https://fatihdogukand.github.io'` doğrulaması ile tek kullanımlık dinleyici temizliği uygulandı. `studioHtml` artık `<div class="card user|ai"><div class="content">...</div></div>` yapısında gönderildiği için `index.html` tüm soru-cevap turlarını tek karta ezmeden ayrı ders kartlarına böler.
+  * **Seçili Mesaj Aktarımı ve İndirme:** Yüzen panele `☑️ Mesaj Seç` modu ve `🎯 Son Mesaj` kısayolu eklendi. Sayfa DOM'unun içine ekstra buton enjekte etmeden (yalnızca dış çerçeve `outline` vurgusuyla) seçilen mesajlar `📩 Nota Ekle (K)` (`target: 'active'`) ile doğrudan aktif nota eklenebilir veya `📥 Seçileni İndir (K)` (`_Secili.html`) olarak indirilebilir.
+* **Arayüz, Logo ve Bağımsız `.html` Uyumluluğu:**
+  * Yüzen panel Sohbet Okulu Orman Stüdyo (`#143528` / `#1e563f` / `#d9e89c`) renklerine, hafif satır içi SVG defter logosuna ve küçültülebilir (`▾`/`▴`) cam efektli tasarıma geçirildi.
+  * Bağımsız indirilen `Konu_Basligi_YYYY-AA-GG.html` dosyalarına `mhchem.min.js`, `\(...\)` / `\[...\]` KaTeX sınırları, `Orman Stüdyo` varsayılan teması ve masaüstü `width`/stil taşmalarını engelleyen özellik temizliği eklendi; `.card` / `.content` ayrımı sayesinde indirilen dosya `index.html` içine tekrar aktarıldığında araç çubuğu ve kart üstü butonları not gövdesine sızmaz.
+* **Kalan Notlar ve Doğrulama:**
+  * Statik sözdizimi/JSON doğrulamaları yapıldı; canlı tarayıcı testi için `chrome://extensions` üzerinden eklenti yenilenip Gemini ve NotebookLM sekmelerinde uçtan uca test edilmelidir.

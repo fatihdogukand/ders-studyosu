@@ -243,6 +243,11 @@ function fastHash(str) {
   return (h >>> 0).toString(36) + '_' + str.length;
 }
 
+function notifyCloudUI(msg) {
+  if (typeof window.showLocalNotice === 'function') window.showLocalNotice(msg, { durationMs: 3800 });
+  else if (typeof window.onCloudSyncStatus === 'function') window.onCloudSyncStatus({ type: 'info', message: msg });
+}
+
 async function loginWithGoogle() {
   try {
     const res = await signInWithPopup(auth, provider);
@@ -258,18 +263,32 @@ async function loginWithGoogle() {
         await signInWithRedirect(auth, provider);
         return;
       } catch (re) {
-        alert('Yönlendirme giriş hatası: ' + re.message);
+        notifyCloudUI('Yönlendirme giriş hatası: ' + re.message);
         return;
       }
     }
-    alert('Giriş hatası: ' + e.message);
+    if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
+      notifyCloudUI('Giriş hatası: ' + e.message);
+    }
   }
 }
 
-async function logoutGoogle() {
-  if (!confirm('Çıkış yapılsın mı?')) return;
-  await signOut(auth);
-  sessionStorage.removeItem('drive_token');
+function logoutGoogle() {
+  const doSignOut = async () => {
+    await signOut(auth);
+    sessionStorage.removeItem('drive_token');
+    window.setAuthUserUI?.(null);
+  };
+  if (typeof window.openContextualConfirm === 'function') {
+    window.openContextualConfirm('Google hesabınızdan çıkış yapılsın mı?', {
+      confirmText: 'Çıkış Yap',
+      danger: false,
+      anchorEl: document.getElementById('googleAuthBtn'),
+      onConfirm: doSignOut
+    });
+  } else {
+    doSignOut();
+  }
 }
 
 window.loginWithGoogle = loginWithGoogle;
@@ -279,7 +298,7 @@ window.signOutGoogle = logoutGoogle;
 
 function buildMetaPayload(localDb) {
   return {
-    version: localDb.version || '4.8.1',
+    version: localDb.version || '4.9.2',
     folders: Array.isArray(localDb.folders) ? localDb.folders : [],
     foldersUpdatedAt: Number(localDb.foldersUpdatedAt || localDb.updatedAt || 0),
     deletedFolderIds: (localDb.deletedFolderIds && typeof localDb.deletedFolderIds === 'object') ? localDb.deletedFolderIds : {},
@@ -583,7 +602,7 @@ window.syncToCloud = (localDb, opts = {}) => {
 
 window.recoverCloudNotes = async () => {
   if (!currentUser) {
-    alert('Önce Google hesabınızla giriş yapın.');
+    notifyCloudUI('Önce Google hesabınızla giriş yapın.');
     return 0;
   }
   try {
@@ -630,7 +649,7 @@ window.recoverCloudNotes = async () => {
 
     const restoredNotes = [...mergedMap.values()];
     if (!restoredNotes.length) {
-      alert('Bu Google hesabının Firestore veritabanında (note_* veya eski main belgesinde) kurtarılacak eski not bulunamadı.');
+      notifyCloudUI('Bu Google hesabının bulut veritabanında kurtarılacak eski not bulunamadı.');
       return 0;
     }
 
@@ -662,10 +681,10 @@ window.recoverCloudNotes = async () => {
     hasInitialServerSnapshot = true;
     await flushCloudSync(window.getAppDb?.() || nextDb);
 
-    alert(`Buluttan ${foundMap.size} not bulundu; toplam ${restoredNotes.length} not ve klasörleri geri yüklendi!`);
+    notifyCloudUI(`Buluttan ${foundMap.size} not bulundu; toplam ${restoredNotes.length} not ve klasörleri geri yüklendi!`);
     return restoredNotes.length;
   } catch (err) {
-    alert('Bulut kurtarma hatası: ' + (err?.message || err));
+    notifyCloudUI('Bulut kurtarma hatası: ' + (err?.message || err));
     return 0;
   }
 };
@@ -678,7 +697,7 @@ const TRASH_SOFT_LIMIT_BYTES = Math.round(880 * 1024 * 1024);
 
 window.createManualCloudSnapshot = async (customLabel = '') => {
   if (!currentUser) {
-    alert('Önce Google hesabınızla giriş yapın.');
+    notifyCloudUI('Önce Google hesabınızla giriş yapın.');
     return null;
   }
   const localDb = window.getAppDb?.();
@@ -760,7 +779,7 @@ window.restoreCloudSnapshot = async (snapId) => {
     else if (data.snapshotId === snapId) chunks.push(data);
   });
   if (!header || !chunks.length) {
-    alert('Seçilen bulut yedeğinin verisi bulunamadı.');
+    notifyCloudUI('Seçilen bulut yedeğinin verisi bulunamadı.');
     return false;
   }
   chunks.sort((a, b) => (a.chunkIndex || 0) - (b.chunkIndex || 0));

@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Sohbet Okulu — Sohbet Yakalayıcı",
+  "short_name": "Sohbet Okulu",
+  "version": "4.6.0",
+  "description": "Gemini ve NotebookLM sohbetlerini KaTeX formülleri, tablolar ve kart yapısıyla Sohbet Okulu'na aktarır veya bağımsız HTML olarak indirir.",
+  "permissions": ["scripting", "activeTab"],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Sohbet Okulu'na Aktar veya HTML İndir",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}
