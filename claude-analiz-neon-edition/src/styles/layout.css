@@ -1,0 +1,158 @@
+@layer layout {
+  .app-shell {
+    height: 100vh;
+    height: 100dvh;
+    display: grid;
+    grid-template-columns: var(--sidebar-w) minmax(0, 1fr) var(--rightbar-w);
+    grid-template-rows: var(--topbar-h) minmax(0, 1fr);
+    grid-template-areas:
+      "sidebar topbar rightbar"
+      "sidebar main   rightbar";
+    transition: grid-template-columns var(--dur) var(--ease);
+    overflow: hidden;
+  }
+
+  body.sidebar-collapsed .app-shell,
+  body.a4-mode .app-shell {
+    grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--rightbar-w);
+  }
+
+  body.focus-mode .app-shell {
+    grid-template-columns: 0px minmax(0, 1fr) 0px;
+  }
+
+  body.focus-mode .sidebar,
+  body.focus-mode .rightbar {
+    opacity: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .sidebar {
+    grid-area: sidebar;
+    background: var(--sidebar-bg);
+    color: var(--sidebar-ink);
+    border-right: 1px solid var(--sidebar-line);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    transition: opacity var(--dur) var(--ease);
+  }
+
+  .topbar {
+    grid-area: topbar;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 0 16px;
+    min-width: 0;
+  }
+
+  .main-scroll {
+    grid-area: main;
+    overflow-y: auto;
+    padding: 28px 28px 96px;
+    scroll-behavior: smooth;
+  }
+
+  .rightbar {
+    grid-area: rightbar;
+    background: var(--surface);
+    border-left: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
+  }
+
+  .mobile-nav { display: none; }
+  .sheet-backdrop { display: none; }
+  .show-tablet { display: none; }
+
+  @media (max-width: 1360px) {
+    .crumb-path, .sync-pill { display: none !important; }
+  }
+
+  @media (max-width: 1080px) {
+    .show-tablet { display: inline-flex; }
+    .app-shell {
+      grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+      grid-template-areas:
+        "sidebar topbar"
+        "sidebar main";
+    }
+    body.sidebar-collapsed .app-shell,
+    body.a4-mode .app-shell {
+      grid-template-columns: var(--rail-w) minmax(0, 1fr);
+    }
+    .rightbar {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: min(320px, 88vw);
+      z-index: 40;
+      box-shadow: var(--shadow-3);
+      transform: translateX(105%);
+    }
+    body.right-open .rightbar { transform: translateX(0); }
+    body.right-open .sheet-backdrop { display: block; }
+  }
+
+  @media (max-width: 720px) {
+    .app-shell {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "topbar" "main";
+      padding-bottom: 58px;
+    }
+    body.sidebar-collapsed .app-shell,
+    body.a4-mode .app-shell {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .topbar { padding: 0 10px; gap: 6px; }
+    .main-scroll { padding: 14px 12px 104px; }
+    body.a4-mode .note-column { padding: 20px 16px; }
+
+    .sidebar, .rightbar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 58px;
+      top: auto;
+      width: 100%;
+      max-height: 76vh;
+      z-index: 45;
+      border-radius: 16px 16px 0 0;
+      box-shadow: var(--shadow-3);
+      transform: translateY(108%);
+      border: none;
+    }
+
+    body.mobile-sheet-sidebar .sidebar { transform: translateY(0); }
+    body.mobile-sheet-right .rightbar { transform: translateY(0); }
+    body.mobile-sheet-sidebar .sheet-backdrop,
+    body.mobile-sheet-right .sheet-backdrop { display: block; }
+
+    .mobile-nav {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 58px;
+      z-index: 50;
+      background: var(--surface);
+      border-top: 1px solid var(--line);
+      padding: 4px 6px;
+    }
+
+    .hide-sm { display: none !important; }
+    input, textarea, select { font-size: 16px !important; }
+  }
+}
