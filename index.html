@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143528" />
-  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.10.0</title>
+  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.11.0</title>
 
   <!-- 8 Eğitim & Okuma Yazı Tipi (Offline'da sistem fontlarına sorunsuz düşer) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -40,7 +40,7 @@
           </div>
           <div>
             <div class="brand-title">Sohbet Okulu</div>
-            <div class="brand-sub">Ders stüdyosu · v4.10.0</div>
+            <div class="brand-sub">Ders stüdyosu · v4.11.0</div>
           </div>
         </div>
         <button class="sidebar-collapse-icon" onclick="toggleSidebar()" title="Sol Paneli Daralt">◧</button>
@@ -449,11 +449,11 @@
     </div>
   </div>
 
-  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.10.0) -->
+  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.11.0) -->
   <div class="modal-backdrop" id="backupModal">
     <div class="modal-box" style="max-width:680px;">
       <div class="modal-head">
-        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.10.0)</strong>
+        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.11.0)</strong>
         <button class="card-mini-btn" onclick="closeModal('backupModal')">✕ Kapat</button>
       </div>
 
@@ -498,7 +498,12 @@
         <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📜 Sürüm Notları (Son 3 Güncelleme)</div>
 
         <div class="changelog-item">
-          <span class="changelog-ver">v4.10.0 — Humanize Word &amp; Bilimsel Denklem (OMML) Dışa Aktarma Modülü (Güncel)</span>
+          <span class="changelog-ver">v4.11.0 — Word Stüdyosu (Zero-Trace OMML): Paste &amp; Convert, Pre-Flight Audit, .docx Denetle &amp; Onar (Güncel)</span>
+          Paylaşımlı <code>word-export/</code> çekirdeği 3 sekmeli <strong>Word Stüdyosu</strong>na yükseltildi: <em>Not/Kart Aktar</em>, anlık iz yakalamalı <em>Serbest Metin &amp; Çeviri</em> ve gerçek <code>DEFLATE</code> destekli <em>.docx Denetle &amp; Cerrahi Otomatik Onar</em> (mevcut <code>&lt;w:rPr&gt;</code> stilleri, tablolar, üstbilgi, medya ve <code>&lt;m:oMath&gt;</code> denklemleri bozulmadan korunur). Bağımsız <code>audit-gate.js</code> ön denetim kapısı, çift sürüm (Klasik + Neon Edition <code>NE 1.2.0</code>) token tabanlı uyarlanabilir arayüz ve Chrome eklentisi <code>Zero-Trace Word</code> kopyalama eklendi.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.10.0 — Humanize Word &amp; Bilimsel Denklem (OMML) Dışa Aktarma Modülü</span>
           İzole <code>word-export/</code> Vanilla ES modülleriyle %100 istemci taraflı, sunucusuz Word çıktısı eklendi: AI izleri (<code>—</code> uzun tire, PDF/kaynak rozetleri, görünmez karakterler) temizlenir; sayı+birim ifadeleri düz gövde metnine, bilimsel gösterimler (<code>10⁻²</code>, <code>R²</code>) gerçek Word üst simgesine, formüller ise düzenlenebilir Office Math (<code>&lt;m:oMath&gt;</code> / <code>&lt;m:oMathPara&gt;</code>) ve saf MathML panosuna çevrilerek <code>.docx</code> veya <code>Ctrl+V</code> olarak aktarılır.
         </div>
 
@@ -507,14 +512,13 @@
           Orijinal kart kopyala/yapıştır, başka nota gönder/taşı ve akıllı HTML temizleyici <code>js/card-transfer.js</code> modülüne ayrıldı; <code>sw.js</code> önbelleği ve <code>kontrol_et.ps1</code> şablon kaçış denetimi güçlendirildi; her güncellemede otomatik tazelenen temiz <code>UPLOAD_EDILECEK/</code> yayın klasörü kuruldu.
         </div>
 
+        <details style="margin-top:8px;">
+          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.9.1 → v1.0.0)</summary>
+          <div style="margin-top:8px;">
         <div class="changelog-item">
           <span class="changelog-ver">v4.9.1 — Bütünlük Denetimi, Simetrik Sürükle-Bırak, Tazelik Koruması &amp; Paylaşım Noktasal Araçları</span>
           Hızlı yenilemelerde <code>IndexedDB</code> / <code>localStorage</code> zaman damgası karşılaştırması eklendi; klasör ve notların sabitli/sabitsiz sınırlar arasında çift yönlü sürüklenmesi ve çoklu cihaz sıra damgası düzeltildi; not içi arama vurgularının (<code>mark.search-hit</code>) kayda sızması önlendi; kopyalanan satır içi kutuların buton onarımı, <strong>⛶ Odak</strong> modunun satır içi pin desteği ve bağımsız HTML çıktısının noktasal pin/öncül araçları tamamlandı.
         </div>
-
-        <details style="margin-top:8px;">
-          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.9.0 → v1.0.0)</summary>
-          <div style="margin-top:8px;">
         <div class="changelog-item">
           <span class="changelog-ver">v4.9.0 — Modüler Dosya Mimarisi &amp; Hızlı Önbellek Yapısı</span>
           11.491 satırlık tekil yapı hiçbir özellik kaybedilmeden <code>styles.css</code> ve <code>js/</code> altındaki odaklı modüllere ayrıldı; bağımsız HTML çıktısı için canlı CSS köprüsü (<code>getLiveAppCssText</code>) ve PWA modül önbelleği güncellendi.

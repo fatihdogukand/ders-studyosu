@@ -11,6 +11,7 @@ import { classifyMath, MATH_LEVEL } from './math-classifier.js';
 import { convertLatexToOmml } from './omml-converter.js';
 import { buildDocxFromAst } from './docx-builder.js';
 import { buildClipboardPayload, copyDocumentForWord } from './clipboard-exporter.js';
+import { runPreFlightAudit, highlightAuditIssuesInHtml } from './audit-gate.js';
 
 /**
  * Parse inline Markdown + $...$ math + <sup>/<sub> into typed inline tokens.
@@ -52,7 +53,8 @@ function parseInline(text, cfg, stats, warnings) {
       const cls = classifyMath(rawLatex, {
         isDisplay: false,
         plainUnits: cfg.plainUnits,
-        plainSciNotation: cfg.plainSciNotation
+        plainSciNotation: cfg.plainSciNotation,
+        timesMode: cfg.timesMode
       });
 
       if (cls.level === MATH_LEVEL.PLAIN_UNIT) {
@@ -318,10 +320,14 @@ export function processTextForWord(rawText, rawConfig = {}) {
   const cfg = normalizeConfig(rawConfig);
   const warnings = [];
 
-  // Step 1: Sanitize (invisible chars, delimiters, KaTeX twins, bare LaTeX, AI source badges)
-  const sanitized = sanitizeText(rawText, { cleanSources: cfg.cleanSources });
+  // Step 1: Sanitize (invisible chars, special spaces, Unicode scripts/carets, delimiters, KaTeX twins, bare LaTeX, AI source badges)
+  const sanitized = sanitizeText(rawText, {
+    cleanSources: cfg.cleanSources,
+    convertUnicodeScripts: cfg.convertUnicodeScripts,
+    convertPlainCarets: cfg.convertPlainCarets
+  });
 
-  // Step 2: Humanize prose (em-dashes, punctuation, list bold, optional EN parens)
+  // Step 2: Humanize prose (em-dashes, punctuation, times sign, list bold, optional EN parens)
   const humanized = humanizeText(sanitized.text, cfg);
 
   // Step 3: Parse AST & classify/convert math
@@ -342,6 +348,16 @@ export function processTextForWord(rawText, rawConfig = {}) {
     warnings.push(`Sayısal bütünlük uyarısı: Eksik sayılar tespit edildi (${numericCheck.missing.join(', ')})`);
   }
 
+  // Step 6: Independent Pre-Flight Audit Gate over final HTML output
+  const audit = runPreFlightAudit({
+    html: preview.html,
+    numericCheck,
+    config: cfg
+  });
+  const highlightedPreviewHtml = audit.passed
+    ? preview.fragmentHtml
+    : highlightAuditIssuesInHtml(preview.fragmentHtml, cfg);
+
   const stats = {
     ...sanitized.stats,
     ...humanized.stats,
@@ -355,24 +371,33 @@ export function processTextForWord(rawText, rawConfig = {}) {
     sanitizedText: sanitized.text,
     humanizedText: humanized.text,
     blocks,
-    previewHtml: preview.fragmentHtml,
+    previewHtml: highlightedPreviewHtml,
+    cleanPreviewHtml: preview.fragmentHtml,
     clipboardHtml: preview.html,
     plainText: preview.plainText,
     stats,
     numericCheck,
+    audit,
     warnings
   };
 }
 
 /**
- * Process raw text and generate a complete .docx archive.
+ * Process raw text and generate a complete .docx archive + independent XML Pre-Flight Audit.
  */
 export async function exportTextToDocx(rawText, rawConfig = {}) {
   const processed = processTextForWord(rawText, rawConfig);
   const docx = await buildDocxFromAst(processed.blocks, processed.config);
+  const xmlAudit = runPreFlightAudit({
+    documentXml: docx.documentXml,
+    html: processed.clipboardHtml,
+    numericCheck: processed.numericCheck,
+    config: processed.config
+  });
   return {
     ...processed,
-    ...docx
+    ...docx,
+    audit: xmlAudit
   };
 }
 

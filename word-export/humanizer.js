@@ -59,7 +59,7 @@ export function countRemainingLongDashes(text) {
  * Clean all AI long dashes (—, ―, ‒, ⸺, ⸻, spaced en-dash " – ", spaced "--", prose " − ")
  * according to selected mode so zero teacher-detectable AI dashes remain.
  */
-function cleanEmDashes(text, mode) {
+export function cleanEmDashes(text, mode) {
   if (mode === 'off') return { text, count: 0 };
   let count = 0;
   let out = text;
@@ -126,6 +126,11 @@ function cleanEmDashes(text, mode) {
       count += 1;
       return ', ';
     });
+  } else if (mode === 'colon') {
+    out = out.replace(/[ \t]*—[ \t]*/g, () => {
+      count += 1;
+      return ': ';
+    });
   } else if (mode === 'hyphen') {
     out = out.replace(/[ \t]*—[ \t]*/g, () => {
       count += 1;
@@ -146,7 +151,7 @@ function cleanEmDashes(text, mode) {
 /**
  * Standardize en-dash ranges, curly quotes, and ellipsis.
  */
-function normalizePunctuation(text) {
+export function normalizePunctuation(text) {
   let count = 0;
   let out = text;
 
@@ -157,6 +162,11 @@ function normalizePunctuation(text) {
   });
   // Remaining en-dashes -> hyphen
   out = out.replace(/–/g, () => {
+    count++;
+    return '-';
+  });
+  // Unicode mathematical minus U+2212 -> ASCII hyphen-minus
+  out = out.replace(/\u2212/g, () => {
     count++;
     return '-';
   });
@@ -175,6 +185,43 @@ function normalizePunctuation(text) {
     count++;
     return '...';
   });
+
+  return { text: out, count };
+}
+
+/**
+ * Normalize Unicode multiplication sign × (U+00D7) according to timesMode:
+ * - 'plain_x': converts × -> plain ASCII 'x'
+ * - 'omml': wraps scientific/numeric multiplication into inline LaTeX ($... \times ...$) for native Word OMML
+ * - 'symbol': preserves ×
+ */
+export function normalizeTimesSign(text, timesMode = 'symbol') {
+  if (timesMode === 'symbol') return { text, count: 0 };
+  let count = 0;
+  let out = text;
+
+  if (timesMode === 'plain_x') {
+    out = out.replace(/\u00D7/g, () => {
+      count++;
+      return 'x';
+    });
+  } else if (timesMode === 'omml') {
+    // Convert "2.485 × 10<sup>-2</sup>" -> "$2.485 \times 10^{-2}$"
+    out = out.replace(/(\d+(?:[.,]\d+)?)\s*\u00D7\s*10<sup>([+-]?\d+)<\/sup>/g, (_, m, exp) => {
+      count++;
+      return `$${m} \\times 10^{${exp}}$`;
+    });
+    // Convert "a × b" -> "$a \times b$"
+    out = out.replace(/([A-Za-z0-9.]+)\s*\u00D7\s*([A-Za-z0-9.]+)/g, (_, a, b) => {
+      count++;
+      return `$${a} \\times ${b}$`;
+    });
+    // Any remaining standalone × -> $\times$
+    out = out.replace(/\u00D7/g, () => {
+      count++;
+      return '$\\times$';
+    });
+  }
 
   return { text: out, count };
 }
@@ -269,6 +316,7 @@ export function verifyNumericIntegrity(beforeText, afterText) {
 export function humanizeText(inputText, config = {}) {
   const {
     emDashMode = 'smart',
+    timesMode = 'symbol',
     normalizePunctuation: doNormPunct = true,
     simplifyListBold = false,
     stripBasicEnParens = false
@@ -277,6 +325,7 @@ export function humanizeText(inputText, config = {}) {
   const stats = {
     emDashesCleaned: 0,
     punctuationNormalized: 0,
+    timesNormalized: 0,
     listBoldSimplified: 0,
     enParensRemoved: 0
   };
@@ -293,6 +342,10 @@ export function humanizeText(inputText, config = {}) {
       work = pRes.text;
       stats.punctuationNormalized += pRes.count;
     }
+
+    const tRes = normalizeTimesSign(work, timesMode);
+    work = tRes.text;
+    stats.timesNormalized += tRes.count;
 
     if (simplifyListBold) {
       const lbRes = simplifyListItemBolding(work);

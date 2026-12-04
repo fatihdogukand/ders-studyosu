@@ -1,6 +1,10 @@
 /**
- * Humanize Word & Scientific Equation (OMML) Modal UI
- * Theme-aware (uses Sohbet Okulu CSS variables), self-contained, zero-touch on core styles.
+ * Word Stüdyosu (Zero-Trace OMML) — 3-Tab Dual-Edition Modal UI
+ * Shared core for both Klasik Sürüm and Neon Edition.
+ * Tabs:
+ *   1) note  — Not / Kart Aktar (Active note / selected cards + Deep Sanitizer + Pre-Flight Audit)
+ *   2) paste — Serbest Metin & Çeviri (Paste & Convert + instant artifact banner + Live Preview)
+ *   3) audit — Son Kontrol / Word Denetle (.docx Audit & Surgical Auto-Fix)
  */
 
 import {
@@ -9,16 +13,23 @@ import {
   saveConfig,
   applyProfile
 } from './config.js';
-import { extractNoteMarkdown } from './sanitizer.js';
+import {
+  extractNoteMarkdown,
+  scanRawTextArtifacts
+} from './sanitizer.js';
 import {
   processTextForWord,
   exportTextToDocx,
   copyDocumentForWord
 } from './pipeline.js';
+import {
+  auditDocxBuffer,
+  fixDocxBuffer
+} from './docx-auditor.js';
 
 const DEMO_SAMPLE_TEXT = `# Deney 4: Sıvı Geçirgenliği Ölçümü
 
-Bu çalışmada silindirik çekirdek örneğinin çapı $3.84\\text{ cm}$ ve uzunluğu $7.50\\text{ cm}$ olarak ölçülmüştür. Deney sırasında ortam sıcaklığı $25\\ ^\\circ\\text{C}$ ve su viskozitesi $0.891\\text{ cP}$ olarak kaydedilmiştir. EXP4 Lab Manual MS.pdf + 4
+These values\u200B\u200Bare 7.4, 8.5\u00A0and 9.6 mL. Çekirdek örneğinin çapı $3.84\\text{ cm}$, uzunluğu $7.50\\text{ cm}$, ortam sıcaklığı 25 °C ve viskozite $0.891\\text{ cP}$ olarak kaydedilmiştir. EXP4 Lab Manual MS.pdf + 4
 
 Darcy yasasına göre mutlak geçirgenlik $k_{abs}$ değeri, akış hızı $Q/A$ ile basınç gradyanı $\\Delta P / L$ arasındaki doğrusal ilişkiden hesaplanır:
 
@@ -30,321 +41,59 @@ $$k = \\frac{Q \\cdot \\mu \\cdot L}{A \\cdot \\Delta P}$$
 | 2 | 3.31 | 8.5 |
 | 3 | 3.80 | 9.6 |
 
-Regresyon analizinde $R^2 = 0.9939$ elde edilmiş, ortalama geçirgenlik $24.85\\text{ mD}$ (teorik değer $24.89\\text{ mD}$, bağıl hata $0.16\\%$) ve eşdeğer katsayı $2.485 \\times 10^{-2}$ olarak bulunmuştur [1, 2].
+Regresyon analizinde R² = 0.9939 elde edilmiş, ortalama geçirgenlik 24.85 mD (2.485 × 10⁻² Darcy, H₂O) ve 10^-2 faktörü bulunmuştur [1, 2].
 
 Küçük hatalar — çevresel etkiler (minor errors) — nedeniyle gözlemlenmiştir.
 
 - **Önemli Sonuç:** Deney 2020–2025 standartlarına uygun olarak tamamlanmıştır…`;
 
 let currentConfig = loadConfig();
-let activeSourceTab = 'note'; // 'note' | 'paste'
+let activeTab = 'note'; // 'note' | 'paste' | 'audit'
 let useSelectedCardsOnly = false;
 let passedSelectedBlockIds = new Set();
 let passedNote = null;
 let passedNotifyFn = null;
+let passedEdition = null;
 let pasteRawText = '';
+let lastPasteBannerText = '';
 let lastProcessed = null;
 let debounceTimer = null;
 
-function injectModalStyles() {
-  if (document.getElementById('wordExportModalStyles')) return;
-  const style = document.createElement('style');
-  style.id = 'wordExportModalStyles';
-  style.textContent = `
-    #wordExportModal {
-      --we-paper: var(--bg-paper, var(--surface, #ffffff));
-      --we-subtle: var(--bg-subtle, var(--surface-2, #eef1ea));
-      --we-text: var(--text-main, var(--ink, #18241e));
-      --we-muted: var(--text-muted, var(--ink-soft, #5a6b62));
-      --we-border: var(--border-soft, var(--line, rgba(24, 36, 30, 0.12)));
-      --we-accent: var(--accent, #1e563f);
-      --we-accent-soft: var(--accent-soft, rgba(30, 86, 63, 0.11));
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 14px;
-      background: rgba(15, 18, 24, 0.58);
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
-      box-sizing: border-box;
-      font-family: var(--font-body, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
-      color: var(--we-text);
+// Tab 3 (.docx Audit & Auto-Fix) state
+let loadedDocxBuffer = null;
+let loadedDocxName = '';
+let lastDocxAudit = null;
+let lastDocxFixNote = '';
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function detectEdition() {
+  if (passedEdition === 'neon' || passedEdition === 'classic') return passedEdition;
+  try {
+    if (typeof location !== 'undefined' && /neon-edition/i.test(location.pathname)) return 'neon';
+    if (typeof document !== 'undefined') {
+      if (/Neon Edition/i.test(document.title)) return 'neon';
+      const brandMark = document.querySelector('.brand-mark');
+      if (brandMark && brandMark.textContent.trim() === 'NE') return 'neon';
     }
-    #wordExportModal.open {
-      display: flex;
-    }
-    #wordExportModal .we-modal-box {
-      max-width: 920px;
-      width: 96vw;
-      max-height: 90vh;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      padding: 18px 20px;
-      overflow: hidden;
-      background: var(--we-paper);
-      color: var(--we-text);
-      border: 1px solid var(--we-border);
-      border-radius: 16px;
-      box-shadow: 0 18px 48px rgba(15, 23, 42, 0.24);
-      box-sizing: border-box;
-    }
-    #wordExportModal .we-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    #wordExportModal .we-mini-btn {
-      padding: 5px 10px;
-      border-radius: 8px;
-      border: 1px solid var(--we-border);
-      background: var(--we-subtle);
-      color: var(--we-text);
-      font-family: inherit;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    #wordExportModal .we-mini-btn:hover {
-      border-color: var(--we-accent);
-    }
-    #wordExportModal .we-action-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      height: 36px;
-      padding: 0 14px;
-      border-radius: 10px;
-      border: 1px solid var(--we-border);
-      background: var(--we-subtle);
-      color: var(--we-text);
-      font-family: inherit;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    #wordExportModal .we-action-btn:hover {
-      border-color: var(--we-accent);
-    }
-    .we-scroll-body {
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      padding-right: 4px;
-    }
-    .we-tabs {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-      border-bottom: 1px solid var(--we-border);
-      padding-bottom: 8px;
-    }
-    .we-tab-btn {
-      padding: 7px 13px;
-      border-radius: 9px;
-      border: 1px solid var(--we-border);
-      background: var(--we-subtle);
-      color: var(--we-text);
-      font-family: inherit;
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 150ms ease;
-    }
-    .we-tab-btn.active {
-      background: var(--we-accent);
-      color: #fff;
-      border-color: var(--we-accent);
-    }
-    .we-profile-bar {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      background: var(--we-subtle);
-      padding: 9px 12px;
-      border-radius: 11px;
-    }
-    .we-profile-pills {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-      align-items: center;
-    }
-    .we-pill {
-      padding: 5px 11px;
-      border-radius: 99px;
-      border: 1px solid var(--we-border);
-      background: var(--we-paper);
-      color: var(--we-text);
-      font-family: inherit;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .we-pill.active {
-      background: var(--we-accent);
-      color: #fff;
-      border-color: var(--we-accent);
-    }
-    .we-settings-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-      gap: 8px 12px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: var(--we-subtle);
-      font-size: 12px;
-    }
-    .we-settings-grid label {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      cursor: pointer;
-      color: var(--we-text);
-    }
-    .we-settings-grid select,
-    .we-settings-grid input[type="number"] {
-      background: var(--we-paper);
-      color: var(--we-text);
-      border: 1px solid var(--we-border);
-      border-radius: 7px;
-      padding: 4px 7px;
-      font-size: 12px;
-      font-family: inherit;
-    }
-    .we-field-col {
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-    .we-field-col span {
-      font-weight: 600;
-      color: var(--we-muted);
-      font-size: 11px;
-    }
-    .we-source-box {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .we-note-meta {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding: 9px 12px;
-      border-radius: 10px;
-      background: var(--we-subtle);
-      font-size: 12.5px;
-    }
-    .we-textarea {
-      width: 100%;
-      min-height: 135px;
-      max-height: 240px;
-      resize: vertical;
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid var(--we-border);
-      background: var(--we-paper);
-      color: var(--we-text);
-      font-family: var(--font-mono, monospace);
-      font-size: 12.5px;
-      line-height: 1.5;
-      box-sizing: border-box;
-    }
-    .we-stats-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 7px;
-    }
-    .we-stat-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 4px 10px;
-      border-radius: 99px;
-      font-size: 11.5px;
-      font-weight: 600;
-      background: var(--we-accent-soft);
-      color: var(--we-accent);
-      border: 1px solid var(--we-border);
-    }
-    .we-stat-badge.ok {
-      background: rgba(22, 163, 74, 0.13);
-      color: #15803d;
-    }
-    .we-stat-badge.warn {
-      background: rgba(217, 119, 6, 0.16);
-      color: #b45309;
-    }
-    .we-warnings-box {
-      padding: 8px 11px;
-      border-radius: 9px;
-      background: rgba(217, 119, 6, 0.12);
-      border: 1px solid rgba(217, 119, 6, 0.3);
-      color: #92400e;
-      font-size: 12px;
-      line-height: 1.45;
-    }
-    .we-preview-wrap {
-      border: 1px solid var(--we-border);
-      border-radius: 11px;
-      background: #ffffff;
-      color: #111827;
-      padding: 16px 20px;
-      min-height: 150px;
-      max-height: 280px;
-      overflow-y: auto;
-      box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.04);
-    }
-    .we-preview-wrap math {
-      font-family: 'Cambria Math', 'STIX Two Math', 'Times New Roman', serif;
-      font-size: 1.04em;
-    }
-    .we-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding-top: 8px;
-      border-top: 1px solid var(--we-border);
-    }
-    .we-actions {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .we-btn-primary {
-      background: var(--we-accent) !important;
-      color: #fff !important;
-      border-color: var(--we-accent) !important;
-      font-weight: 700;
-    }
-    @media (max-width: 640px) {
-      #wordExportModal .we-modal-box {
-        padding: 12px 13px;
-        max-height: 94vh;
-      }
-      .we-footer {
-        flex-direction: column;
-        align-items: stretch;
-      }
-      .we-actions button {
-        flex: 1;
-        justify-content: center;
-      }
-    }
-  `;
-  document.head.appendChild(style);
+  } catch (_) {}
+  return 'classic';
+}
+
+function ensureStudioStylesheet() {
+  if (typeof document === 'undefined') return;
+  if (document.getElementById('wordStudioStylesheet')) return;
+  const link = document.createElement('link');
+  link.id = 'wordStudioStylesheet';
+  link.rel = 'stylesheet';
+  link.href = new URL('./word-studio.css', import.meta.url).href;
+  document.head.appendChild(link);
 }
 
 function getActiveNoteContext() {
@@ -372,7 +121,7 @@ function getActiveNoteContext() {
 }
 
 function getCurrentSourceText() {
-  if (activeSourceTab === 'paste') {
+  if (activeTab === 'paste') {
     return pasteRawText;
   }
   const { note, selectedIds } = getActiveNoteContext();
@@ -385,151 +134,280 @@ function getCurrentSourceText() {
 }
 
 function notifyUser(msg) {
+  const status = document.getElementById('weStatusMsg');
+  if (status) {
+    status.textContent = msg;
+    setTimeout(() => { if (status.textContent === msg) status.textContent = ''; }, 4200);
+  }
   if (typeof passedNotifyFn === 'function') {
     passedNotifyFn(msg);
     return;
   }
   if (typeof window.showStudioToast === 'function') {
     window.showStudioToast(msg, null, null, 3800);
-  } else {
-    const status = document.getElementById('weStatusMsg');
-    if (status) {
-      status.textContent = msg;
-      setTimeout(() => { if (status.textContent === msg) status.textContent = ''; }, 3800);
-    }
   }
 }
 
+function triggerBlobDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
 function ensureModalDom() {
-  injectModalStyles();
+  ensureStudioStylesheet();
   let backdrop = document.getElementById('wordExportModal');
   if (backdrop) return backdrop;
+
+  const quickProfiles = Object.values(PROFILES).filter(p => p.quickBar);
 
   backdrop = document.createElement('div');
   backdrop.className = 'modal-backdrop';
   backdrop.id = 'wordExportModal';
+  backdrop.setAttribute('data-ws-edition', detectEdition());
   backdrop.innerHTML = `
-    <div class="modal-box we-modal-box" role="dialog" aria-modal="true" aria-label="Word ve Bilimsel Denklem Dışa Aktarma">
-      <div class="modal-head we-head" style="margin-bottom:0;">
-        <strong style="font-size:15px;">📘 Humanize Word &amp; Bilimsel Denklem (OMML)</strong>
-        <button type="button" class="card-mini-btn we-mini-btn" id="weCloseBtn">✕ Kapat</button>
-      </div>
-
-      <div class="we-tabs">
-        <button type="button" class="we-tab-btn active" data-tab="note" id="weTabNote">📄 Mevcut Not / Seçili Kartlar</button>
-        <button type="button" class="we-tab-btn" data-tab="paste" id="weTabPaste">📋 Serbest Bozuk Metin Yapıştır</button>
-      </div>
-
-      <div class="we-scroll-body">
-        <!-- Profil & Ayarlar -->
-        <div class="we-profile-bar">
-          <div class="we-profile-pills" id="weProfilePills">
-            <span style="font-size:11.5px;font-weight:700;color:var(--text-muted);margin-right:2px;">Profil:</span>
-            ${Object.values(PROFILES).map(p =>
-              `<button type="button" class="we-pill" data-profile="${p.id}" title="${p.description}">${p.label}</button>`
-            ).join('')}
-          </div>
-          <button type="button" class="card-mini-btn we-mini-btn" id="weToggleSettingsBtn">⚙ İnce Ayarlar ▾</button>
+    <div class="modal-box ws-modal-box" role="dialog" aria-modal="true" aria-label="Word Stüdyosu (Zero-Trace OMML)">
+      <div class="ws-head">
+        <div class="ws-title-group">
+          <strong class="ws-title-main">📘 Word Stüdyosu (Zero-Trace OMML)</strong>
+          <span class="ws-edition-chip" id="wsEditionChip">Klasik Sürüm</span>
         </div>
-
-        <div class="we-settings-grid" id="weSettingsPanel" style="display:none;">
-          <div class="we-field-col">
-            <span>Yazı Tipi</span>
-            <select id="weOptFont">
-              <option value="Times New Roman">Times New Roman</option>
-              <option value="Calibri">Calibri</option>
-            </select>
-          </div>
-          <div class="we-field-col">
-            <span>Punto / Satır Aralığı</span>
-            <div style="display:flex;gap:5px;">
-              <input type="number" id="weOptSize" min="9" max="16" step="1" style="width:62px;" />
-              <select id="weOptSpacing" style="flex:1;">
-                <option value="1.0">1.0</option>
-                <option value="1.15">1.15</option>
-                <option value="1.5">1.5</option>
-                <option value="2.0">2.0</option>
-              </select>
-            </div>
-          </div>
-          <div class="we-field-col">
-            <span>Uzun Tire (—) Temizliği</span>
-            <select id="weOptEmDash">
-              <option value="smart">Akıllı (, / :)</option>
-              <option value="comma">Virgül (, )</option>
-              <option value="hyphen">Kısa Tire (-)</option>
-              <option value="off">Dokunma</option>
-            </select>
-          </div>
-          <div class="we-field-col">
-            <span>Hizalama</span>
-            <select id="weOptAlign">
-              <option value="both">İki Yana Yaslı</option>
-              <option value="left">Sola Hizalı</option>
-            </select>
-          </div>
-          <label><input type="checkbox" id="weOptPlainUnits" /> Birimleri düz metne indir ($3.84 cm$)</label>
-          <label><input type="checkbox" id="weOptPlainSci" /> Bilimsel üst simge ($10^{-2}$, $R^2$)</label>
-          <label><input type="checkbox" id="weOptEqNums" /> Blok denklem numarası (1), (2)</label>
-          <label><input type="checkbox" id="weOptSources" /> AI kaynak rozetlerini temizle</label>
-          <label><input type="checkbox" id="weOptListBold" /> Madde başı aşırı kalınlığı sadeleştir</label>
-          <label><input type="checkbox" id="weOptEnParens" /> Parantez içi basit İngilizceyi sil</label>
-        </div>
-
-        <!-- Kaynak Sekme 1: Mevcut Not -->
-        <div class="we-source-box" id="weSourceNoteBox">
-          <div class="we-note-meta">
-            <div>
-              <strong id="weActiveNoteTitle">Aktif Not</strong>
-              <span id="weActiveNoteMeta" style="color:var(--text-muted);margin-left:6px;font-size:11.5px;"></span>
-            </div>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12px;">
-              <label id="weSelectedOnlyWrap" style="display:none;align-items:center;gap:5px;cursor:pointer;font-weight:600;color:var(--accent);">
-                <input type="checkbox" id="weChkSelectedOnly" /> <span id="weSelectedOnlyLbl">Yalnız seçili kartlar</span>
-              </label>
-              <label style="display:flex;align-items:center;gap:4px;cursor:pointer;">
-                <input type="checkbox" id="weChkPremises" /> Öncüller
-              </label>
-              <label style="display:flex;align-items:center;gap:4px;cursor:pointer;">
-                <input type="checkbox" id="weChkSideNotes" /> Yan notlar
-              </label>
-            </div>
-          </div>
-        </div>
-
-        <!-- Kaynak Sekme 2: Serbest Metin -->
-        <div class="we-source-box" id="weSourcePasteBox" style="display:none;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span style="font-size:12px;color:var(--text-muted);">ChatGPT / Claude / Gemini veya PDF'ten kopyalanmış bozuk metni doğrudan yapıştırın:</span>
-            <div style="display:flex;gap:6px;">
-              <button type="button" class="card-mini-btn we-mini-btn" id="weLoadDemoBtn">🧪 Örnek Lab Metni Yükle</button>
-              <button type="button" class="card-mini-btn we-mini-btn" id="weClearPasteBtn">🧹 Temizle</button>
-            </div>
-          </div>
-          <textarea class="we-textarea" id="wePasteInput" placeholder="Örn: Çapı $3.84\text{ cm}$, sıcaklık $25\ ^\circ\text{C}$... $$k = \frac{Q \cdot \mu \cdot L}{A \cdot \Delta P}$$"></textarea>
-        </div>
-
-        <!-- Canlı İstatistik Rozetleri -->
-        <div class="we-stats-bar" id="weStatsBar"></div>
-
-        <!-- Uyarı Kutusu -->
-        <div class="we-warnings-box" id="weWarningsBox" style="display:none;"></div>
-
-        <!-- Önizleme -->
-        <div style="display:flex;flex-direction:column;gap:5px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong style="font-size:12px;color:var(--text-muted);">Word Önizleme (Saf MathML &amp; Akademik Düzen)</strong>
-            <span id="weStatusMsg" style="font-size:12px;font-weight:600;color:var(--accent);"></span>
-          </div>
-          <div class="we-preview-wrap" id="wePreviewArea"></div>
+        <div class="ws-head-actions">
+          <button type="button" class="ws-mini-btn" id="weToggleSettingsBtn">⚙ İnce Ayarlar ▾</button>
+          <button type="button" class="ws-mini-btn" id="weCloseBtn">✕ Kapat</button>
         </div>
       </div>
 
-      <div class="we-footer">
-        <span style="font-size:11.5px;color:var(--we-muted);">%100 istemci taraflı · Sunucusuz · Gerçek düzenlenebilir OMML denklemler</span>
-        <div class="we-actions">
-          <button type="button" class="tool-btn we-action-btn" id="weCopyWordBtn">📋 Word İçin Kopyala (Ctrl+V)</button>
-          <button type="button" class="tool-btn we-action-btn we-btn-primary" id="weDownloadDocxBtn">📥 .docx Olarak İndir</button>
+      <div class="ws-tabs" role="tablist">
+        <button type="button" class="ws-tab-btn active" role="tab" data-tab="note" id="weTabNote">📄 Not / Kart Aktar</button>
+        <button type="button" class="ws-tab-btn" role="tab" data-tab="paste" id="weTabPaste">📋 Serbest Metin &amp; Çeviri</button>
+        <button type="button" class="ws-tab-btn" role="tab" data-tab="audit" id="weTabAudit">🔍 Son Kontrol / Word Denetle (.docx)</button>
+      </div>
+
+      <!-- Ortak Profil & Hızlı Dil Çubuğu (Sekme 1 & 2) -->
+      <div class="ws-profile-bar" id="wsProfileBar">
+        <div class="ws-profile-pills" id="weProfilePills">
+          <span class="ws-bar-label">Profil:</span>
+          ${quickProfiles.map(p =>
+            `<button type="button" class="ws-pill" data-profile="${p.id}" title="${escapeHtml(p.description)}">${escapeHtml(p.label)}</button>`
+          ).join('')}
+        </div>
+        <div class="ws-bar-right">
+          <span class="ws-bar-label">Dil:</span>
+          <div class="ws-lang-switch" role="group" aria-label="Belge Dili">
+            <button type="button" class="ws-lang-btn" data-lang="tr-TR" id="wsLangTr">TR</button>
+            <button type="button" class="ws-lang-btn" data-lang="en-US" id="wsLangEn">EN</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- İnce Ayarlar Paneli -->
+      <div class="ws-settings-grid" id="weSettingsPanel" style="display:none;">
+        <div class="ws-field-col">
+          <span>Yazı Tipi</span>
+          <select id="weOptFont">
+            <option value="Times New Roman">Times New Roman</option>
+            <option value="Calibri">Calibri</option>
+            <option value="Cambria">Cambria</option>
+            <option value="Arial">Arial</option>
+          </select>
+        </div>
+        <div class="ws-field-col">
+          <span>Punto / Satır Aralığı</span>
+          <div style="display:flex;gap:5px;">
+            <input type="number" id="weOptSize" min="9" max="16" step="1" style="width:62px;" />
+            <select id="weOptSpacing" style="flex:1;">
+              <option value="1.0">1.0</option>
+              <option value="1.15">1.15</option>
+              <option value="1.5">1.5</option>
+              <option value="2.0">2.0</option>
+            </select>
+          </div>
+        </div>
+        <div class="ws-field-col">
+          <span>Uzun Tire (—) Modu</span>
+          <select id="weOptEmDash">
+            <option value="smart">Akıllı (, / :)</option>
+            <option value="comma">Virgül (, )</option>
+            <option value="colon">İki Nokta (: )</option>
+            <option value="hyphen">Kısa Tire (-)</option>
+            <option value="off">Dokunma</option>
+          </select>
+        </div>
+        <div class="ws-field-col">
+          <span>Çarpı (×) İşareti</span>
+          <select id="weOptTimesMode">
+            <option value="plain_x">Düz x (Zero-Trace)</option>
+            <option value="omml">Word Denklem (OMML)</option>
+            <option value="symbol">Sembol (×)</option>
+          </select>
+        </div>
+        <div class="ws-field-col">
+          <span>Hizalama</span>
+          <select id="weOptAlign">
+            <option value="both">İki Yana Yaslı</option>
+            <option value="left">Sola Hizalı</option>
+          </select>
+        </div>
+        <label><input type="checkbox" id="weOptPlainUnits" /> Birimleri düz metne indir ($3.84 cm$)</label>
+        <label><input type="checkbox" id="weOptPlainSci" /> Bilimsel üst simge ($10^{-2}$, $R^2$)</label>
+        <label><input type="checkbox" id="weOptUnicodeScripts" /> Ham Unicode üs/alt dönüştür (R², H₂O)</label>
+        <label><input type="checkbox" id="weOptPlainCarets" /> Düz üs notasyonu (10^-2, cm^2)</label>
+        <label><input type="checkbox" id="weOptEqNums" /> Blok denklem numarası (1), (2)</label>
+        <label><input type="checkbox" id="weOptSources" /> AI kaynak rozetlerini temizle</label>
+        <label><input type="checkbox" id="weOptListBold" /> Madde başı aşırı kalınlığı sadeleştir</label>
+        <label><input type="checkbox" id="weOptEnParens" /> Parantez içi basit İngilizceyi sil</label>
+      </div>
+
+      <!-- ANA GÖVDE -->
+      <div class="ws-body">
+        <!-- SEKME 1 & 2: 2 Sütunlu Aktar & Dönüştür Görünümü -->
+        <div class="ws-grid-2col" id="wsConvertWorkspace">
+          <!-- Sol Sütun: Kaynak -->
+          <div class="ws-col">
+            <!-- Sekme 1: Not / Kart Aktar -->
+            <div class="ws-panel-card" id="weSourceNoteBox">
+              <div class="ws-panel-head">
+                <span class="ws-panel-title">Aktif Sohbet Okulu Notu</span>
+              </div>
+              <div class="ws-note-meta">
+                <div>
+                  <strong id="weActiveNoteTitle">Aktif Not</strong>
+                  <span id="weActiveNoteMeta" style="color:var(--ws-muted);margin-left:6px;font-size:11.5px;"></span>
+                </div>
+                <div class="ws-note-checks">
+                  <label id="weSelectedOnlyWrap" style="display:none;font-weight:700;color:var(--ws-accent);">
+                    <input type="checkbox" id="weChkSelectedOnly" /> <span id="weSelectedOnlyLbl">Yalnız seçili kartlar</span>
+                  </label>
+                  <label><input type="checkbox" id="weChkPremises" /> Öncüller</label>
+                  <label><input type="checkbox" id="weChkSideNotes" /> Yan notlar</label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sekme 2: Serbest Metin & Çeviri -->
+            <div class="ws-panel-card" id="weSourcePasteBox" style="display:none;">
+              <div class="ws-panel-head">
+                <span class="ws-panel-title">DeepL / Çeviri / PDF / AI Ham Metin Girişi</span>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" class="ws-mini-btn" id="weLoadDemoBtn">🧪 Örnek Metin</button>
+                  <button type="button" class="ws-mini-btn" id="weClearPasteBtn">🧹 Temizle</button>
+                </div>
+              </div>
+              <div class="ws-paste-banner" id="wsPasteBanner" style="display:none;"></div>
+              <textarea class="ws-textarea" id="wePasteInput" placeholder="DeepL, Google Translate, ChatGPT, Claude veya PDF'ten kopyalanmış metni buraya yapıştırın... Yapıştırıldığı anda gizli karakterler, Unicode üs/alt simgeler ve uzun tireler otomatik yakalanıp temizlenir."></textarea>
+            </div>
+
+            <!-- Canlı İstatistik Rozetleri -->
+            <div class="ws-stats-bar" id="weStatsBar"></div>
+
+            <!-- Uyarı Kutusu -->
+            <div class="ws-warnings-box" id="weWarningsBox" style="display:none;"></div>
+          </div>
+
+          <!-- Sağ Sütun: Pre-Flight Audit + Canlı Word Önizleme -->
+          <div class="ws-col">
+            <div class="ws-audit-banner" id="wsAuditGateBanner">
+              <span id="wsAuditGateText">Pre-Flight Denetim: İçerik bekleniyor...</span>
+              <button type="button" class="ws-mini-btn danger-btn" id="wsForceCleanBtn" style="display:none;">⚡ Zorla Temizle</button>
+            </div>
+            <div class="ws-panel-card" style="padding:10px 12px;">
+              <div class="ws-panel-head">
+                <span class="ws-panel-title">Canlı Word Önizleme (Yerel Üs/Alt &amp; Saf MathML)</span>
+                <span class="ws-status-msg" id="weStatusMsg"></span>
+              </div>
+              <div class="ws-preview-wrap" id="wePreviewArea"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SEKME 3: Son Kontrol / Word Denetle (.docx Audit & Auto-Fix) -->
+        <div class="ws-grid-2col" id="wsAuditWorkspace" style="display:none;">
+          <!-- Sol Sütun: Dosya Yükleme & Onarım Ayarları -->
+          <div class="ws-col">
+            <div class="ws-panel-card">
+              <div class="ws-panel-head">
+                <span class="ws-panel-title">Word (.docx) Belgesi Yükle (%100 Çevrimdışı / Yerel)</span>
+                <span class="ws-edition-chip" id="wsAuditFileChip" style="display:none;"></span>
+              </div>
+              <div class="ws-dropzone" id="wsDocxDropzone" tabindex="0" role="button" aria-label=".docx dosyası yükle">
+                <div class="ws-dropzone-icon">📄</div>
+                <div class="ws-dropzone-title">.docx dosyasını buraya sürükleyip bırakın veya seçin</div>
+                <div class="ws-dropzone-sub">Hiçbir veri sunucuya gönderilmez · Stiller, tablolar, görseller ve &lt;m:oMath&gt; denklemleri korunur</div>
+                <input type="file" id="wsDocxFileInput" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none;" />
+              </div>
+            </div>
+
+            <div class="ws-panel-card">
+              <div class="ws-panel-head">
+                <span class="ws-panel-title">Cerrahi Onarım (Auto-Fix) Seçenekleri</span>
+              </div>
+              <div class="ws-settings-grid" style="padding:0;border:none;background:transparent;">
+                <div class="ws-field-col">
+                  <span>Uzun Tire Onarımı</span>
+                  <select id="wsAuditEmDash">
+                    <option value="smart">Akıllı (, / :)</option>
+                    <option value="comma">Virgül (, )</option>
+                    <option value="colon">İki Nokta (: )</option>
+                    <option value="hyphen">Kısa Tire (-)</option>
+                    <option value="off">Dokunma</option>
+                  </select>
+                </div>
+                <div class="ws-field-col">
+                  <span>Çarpı (×) Onarımı</span>
+                  <select id="wsAuditTimesMode">
+                    <option value="plain_x">Düz x Yap (Zero-Trace)</option>
+                    <option value="symbol">× Koru</option>
+                  </select>
+                </div>
+                <label><input type="checkbox" id="wsAuditPlainCarets" checked /> Düz 10^-2 / R^2 ifadelerini üst simge yap</label>
+              </div>
+              <div id="wsAuditPartsSummary" style="font-size:11.5px;color:var(--ws-muted);"></div>
+            </div>
+          </div>
+
+          <!-- Sağ Sütun: Denetim Özeti & Bulgu Listesi -->
+          <div class="ws-col">
+            <div class="ws-audit-banner" id="wsDocxAuditBanner">
+              <span id="wsDocxAuditBannerText">Denetim için bir .docx dosyası yükleyin.</span>
+            </div>
+
+            <div class="ws-counters-grid" id="wsDocxCounters">
+              <div class="ws-counter-card"><span class="ws-counter-val">-</span><span class="ws-counter-lbl">Gizli Karakter</span></div>
+              <div class="ws-counter-card"><span class="ws-counter-val">-</span><span class="ws-counter-lbl">Kırılmaz/Garip Boşluk</span></div>
+              <div class="ws-counter-card"><span class="ws-counter-val">-</span><span class="ws-counter-lbl">Ham Unicode Üs/Alt</span></div>
+              <div class="ws-counter-card"><span class="ws-counter-val">-</span><span class="ws-counter-lbl">Uzun/Orta Tire</span></div>
+              <div class="ws-counter-card"><span class="ws-counter-val">-</span><span class="ws-counter-lbl">Akıllı Tırnak/Üç Nokta</span></div>
+              <div class="ws-counter-card"><span class="ws-counter-val">-</span><span class="ws-counter-lbl">Çarpı (×) / Eksi (−)</span></div>
+            </div>
+
+            <div class="ws-panel-card">
+              <div class="ws-panel-head">
+                <span class="ws-panel-title" id="wsFindingsTitle">Detaylı Denetim Bulguları</span>
+                <span class="ws-status-msg" id="wsAuditStatusMsg"></span>
+              </div>
+              <div class="ws-findings-list" id="wsDocxFindingsList">
+                <div style="font-size:12px;color:var(--ws-muted);">Belge yüklendiğinde word/document.xml, üstbilgi, altbilgi ve dipnotlardaki tüm görünmez karakterler, Unicode üs/alt simgeler ve AI izleri konumlarıyla listelenir.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ALT EYLEM ÇUBUĞU -->
+      <div class="ws-footer">
+        <span class="ws-footer-meta">%100 istemci taraflı · Zero-Trace OMML · Gerçek DEFLATE .docx motoru</span>
+        <div class="ws-actions" id="wsConvertActions">
+          <button type="button" class="ws-action-btn" id="weCopyWordBtn">📋 Doğrudan Word'e Kopyala</button>
+          <button type="button" class="ws-action-btn primary" id="weDownloadDocxBtn">📥 .docx İndir</button>
+        </div>
+        <div class="ws-actions" id="wsAuditActions" style="display:none;">
+          <button type="button" class="ws-action-btn primary" id="wsFixAndDownloadBtn" disabled>🛠️ Otomatik Düzelt &amp; Temiz .docx İndir</button>
         </div>
       </div>
     </div>
@@ -537,7 +415,7 @@ function ensureModalDom() {
 
   document.body.appendChild(backdrop);
 
-  // Backdrop click & Escape key to close
+  // Backdrop click & Escape key
   backdrop.addEventListener('click', (e) => {
     if (e.target === backdrop) closeWordExportModal();
   });
@@ -547,20 +425,19 @@ function ensureModalDom() {
     }
   });
 
-  // Close button
   backdrop.querySelector('#weCloseBtn').addEventListener('click', closeWordExportModal);
 
   // Tabs
-  backdrop.querySelectorAll('.we-tab-btn').forEach(btn => {
+  backdrop.querySelectorAll('.ws-tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      activeSourceTab = btn.dataset.tab;
+      activeTab = btn.dataset.tab;
       syncUiFromState();
-      refreshPreview();
+      if (activeTab !== 'audit') refreshPreview();
     });
   });
 
   // Profiles
-  backdrop.querySelectorAll('.we-pill[data-profile]').forEach(btn => {
+  backdrop.querySelectorAll('.ws-pill[data-profile]').forEach(btn => {
     btn.addEventListener('click', () => {
       currentConfig = saveConfig(applyProfile(btn.dataset.profile, currentConfig));
       syncUiFromState();
@@ -568,20 +445,30 @@ function ensureModalDom() {
     });
   });
 
-  // Toggle settings panel
+  // Quick Lang Switch (TR / EN)
+  backdrop.querySelectorAll('.ws-lang-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentConfig = saveConfig({ ...currentConfig, lang: btn.dataset.lang });
+      syncUiFromState();
+      refreshPreview();
+    });
+  });
+
+  // Toggle fine settings panel
   backdrop.querySelector('#weToggleSettingsBtn').addEventListener('click', () => {
     const panel = backdrop.querySelector('#weSettingsPanel');
     const isOpen = panel.style.display !== 'none';
     panel.style.display = isOpen ? 'none' : 'grid';
   });
 
-  // Settings change listeners
+  // Fine settings bindings
   const bindOpt = (id, key, transform = v => v) => {
     const el = backdrop.querySelector(`#${id}`);
     if (!el) return;
     el.addEventListener('change', () => {
       const val = el.type === 'checkbox' ? el.checked : transform(el.value);
       currentConfig = saveConfig({ ...currentConfig, [key]: val });
+      syncUiFromState();
       refreshPreview();
     });
   };
@@ -589,9 +476,12 @@ function ensureModalDom() {
   bindOpt('weOptSize', 'fontSizePt', Number);
   bindOpt('weOptSpacing', 'lineSpacing', Number);
   bindOpt('weOptEmDash', 'emDashMode');
+  bindOpt('weOptTimesMode', 'timesMode');
   bindOpt('weOptAlign', 'alignment');
   bindOpt('weOptPlainUnits', 'plainUnits');
   bindOpt('weOptPlainSci', 'plainSciNotation');
+  bindOpt('weOptUnicodeScripts', 'convertUnicodeScripts');
+  bindOpt('weOptPlainCarets', 'convertPlainCarets');
   bindOpt('weOptEqNums', 'equationNumbers');
   bindOpt('weOptSources', 'cleanSources');
   bindOpt('weOptListBold', 'simplifyListBold');
@@ -604,24 +494,64 @@ function ensureModalDom() {
     refreshPreview();
   });
 
-  // Paste textarea
+  // Tab 2: Paste textarea with instant paste detection banner
   const pasteEl = backdrop.querySelector('#wePasteInput');
+  pasteEl.addEventListener('paste', (e) => {
+    const pasted = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+    if (pasted) {
+      const scan = scanRawTextArtifacts(pasted);
+      lastPasteBannerText = scan.summary || 'Yapıştırılan metin tarandı: Gizli karakter veya AI izi bulunmadı.';
+    }
+    setTimeout(() => {
+      pasteRawText = pasteEl.value;
+      updatePasteBanner();
+      refreshPreview();
+    }, 0);
+  });
+
   pasteEl.addEventListener('input', () => {
     pasteRawText = pasteEl.value;
+    if (!pasteRawText.trim()) {
+      lastPasteBannerText = '';
+      updatePasteBanner();
+    }
     clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(refreshPreview, 120);
+    debounceTimer = setTimeout(refreshPreview, 90);
   });
 
   backdrop.querySelector('#weLoadDemoBtn').addEventListener('click', () => {
     pasteRawText = DEMO_SAMPLE_TEXT;
     pasteEl.value = DEMO_SAMPLE_TEXT;
+    const scan = scanRawTextArtifacts(DEMO_SAMPLE_TEXT);
+    lastPasteBannerText = scan.summary;
+    updatePasteBanner();
     refreshPreview();
   });
 
   backdrop.querySelector('#weClearPasteBtn').addEventListener('click', () => {
     pasteRawText = '';
     pasteEl.value = '';
+    lastPasteBannerText = '';
+    updatePasteBanner();
     refreshPreview();
+  });
+
+  // Force Clean button when Audit Gate warns
+  backdrop.querySelector('#wsForceCleanBtn').addEventListener('click', () => {
+    currentConfig = saveConfig({
+      ...currentConfig,
+      emDashMode: 'smart',
+      normalizePunctuation: true,
+      timesMode: 'plain_x',
+      convertUnicodeScripts: true,
+      convertPlainCarets: true,
+      plainUnits: true,
+      plainSciNotation: true,
+      cleanSources: true
+    });
+    syncUiFromState();
+    refreshPreview();
+    notifyUser('⚡ Sıfır İz (Zero-Trace) temizlik kuralları zorla uygulandı.');
   });
 
   // Copy for Word button
@@ -632,7 +562,8 @@ function ensureModalDom() {
     }
     const res = await copyDocumentForWord(lastProcessed.blocks, currentConfig);
     if (res.ok) {
-      notifyUser('✅ Word için panoya kopyalandı! Microsoft Word içinde doğrudan Ctrl+V yapabilirsiniz.');
+      const gateNote = lastProcessed.audit?.passed ? 'Denetim Geçti (0 iz)' : `Uyarı: ${lastProcessed.audit?.totalIssues} bulgu`;
+      notifyUser(`✅ Word için panoya kopyalandı (${gateNote})! Word'de Ctrl+V yapabilirsiniz.`);
     } else {
       notifyUser('⚠️ Pano erişimi engellendi; .docx olarak indirebilirsiniz.');
     }
@@ -648,53 +579,254 @@ function ensureModalDom() {
     try {
       const result = await exportTextToDocx(raw, currentConfig);
       const { note } = getActiveNoteContext();
-      const baseTitle = activeSourceTab === 'note' && note?.title
+      const baseTitle = activeTab === 'note' && note?.title
         ? note.title
-        : 'Sohbet_Okulu_Rapor';
+        : 'Sohbet_Okulu_ZeroTrace';
       const safeName = baseTitle.replace(/[^\w\s-ğüşıöçĞÜŞİÖÇ]/g, '').trim().replace(/\s+/g, '_') || 'Rapor';
       const dateStr = new Date().toISOString().slice(0, 10);
       const filename = `${safeName}_${dateStr}.docx`;
 
-      const url = URL.createObjectURL(result.blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
-      notifyUser(`✅ "${filename}" oluşturuldu (${result.stats.totalOmmlCount} OMML denklem).`);
+      triggerBlobDownload(result.blob, filename);
+      const gateTag = result.audit?.passed ? 'Pre-Flight: 0 iz' : `Uyarı: ${result.audit?.totalIssues} bulgu`;
+      notifyUser(`✅ "${filename}" indirildi (${result.stats.totalOmmlCount} OMML · ${gateTag}).`);
     } catch (err) {
       notifyUser(`⚠️ .docx oluşturulamadı: ${err?.message || err}`);
+    }
+  });
+
+  // Tab 3: .docx Dropzone & File Picker
+  const dropzone = backdrop.querySelector('#wsDocxDropzone');
+  const fileInput = backdrop.querySelector('#wsDocxFileInput');
+
+  const handleDocxFile = async (file) => {
+    if (!file) return;
+    if (!/\.docx$/i.test(file.name)) {
+      notifyUser('⚠️ Lütfen geçerli bir .docx dosyası seçin.');
+      return;
+    }
+    try {
+      loadedDocxName = file.name;
+      loadedDocxBuffer = await file.arrayBuffer();
+      lastDocxFixNote = '';
+      await runLoadedDocxAudit();
+    } catch (err) {
+      notifyUser(`⚠️ .docx okunamadı: ${err?.message || err}`);
+    }
+  };
+
+  dropzone.addEventListener('click', () => fileInput.click());
+  dropzone.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      fileInput.click();
+    }
+  });
+  dropzone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropzone.classList.add('dragover');
+  });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('dragover');
+    const f = e.dataTransfer?.files?.[0];
+    if (f) handleDocxFile(f);
+  });
+  fileInput.addEventListener('change', () => {
+    const f = fileInput.files?.[0];
+    if (f) handleDocxFile(f);
+    fileInput.value = '';
+  });
+
+  // Tab 3 option changes re-run audit on loaded file
+  ['#wsAuditEmDash', '#wsAuditTimesMode', '#wsAuditPlainCarets'].forEach(sel => {
+    backdrop.querySelector(sel).addEventListener('change', () => {
+      if (loadedDocxBuffer) runLoadedDocxAudit();
+    });
+  });
+
+  // Tab 3: Single-click Auto-Fix & Download Clean .docx
+  backdrop.querySelector('#wsFixAndDownloadBtn').addEventListener('click', async () => {
+    if (!loadedDocxBuffer) return;
+    const opts = getAuditTabOptions();
+    try {
+      const fixed = await fixDocxBuffer(loadedDocxBuffer, {
+        ...opts,
+        fileName: loadedDocxName
+      });
+      const outName = loadedDocxName.replace(/\.docx$/i, '') + '-temiz.docx';
+      triggerBlobDownload(fixed.blob, outName);
+
+      loadedDocxBuffer = fixed.uint8.buffer.slice(fixed.uint8.byteOffset, fixed.uint8.byteOffset + fixed.uint8.byteLength);
+      lastDocxAudit = fixed.afterAudit;
+      lastDocxFixNote = `✅ Onarım tamamlandı (${fixed.beforeAudit.totalIssues} bulgu -> ${fixed.afterAudit.totalIssues} kaldı) · "${outName}" indirildi.`;
+      renderDocxAuditReport();
+      notifyUser(lastDocxFixNote);
+    } catch (err) {
+      notifyUser(`⚠️ .docx onarılamadı: ${err?.message || err}`);
     }
   });
 
   return backdrop;
 }
 
+function getAuditTabOptions() {
+  const modal = document.getElementById('wordExportModal');
+  if (!modal) return { emDashMode: 'smart', timesMode: 'plain_x', convertPlainCarets: true };
+  return {
+    emDashMode: modal.querySelector('#wsAuditEmDash')?.value || 'smart',
+    timesMode: modal.querySelector('#wsAuditTimesMode')?.value || 'plain_x',
+    convertPlainCarets: modal.querySelector('#wsAuditPlainCarets')?.checked !== false,
+    convertUnicodeScripts: true,
+    normalizePunctuation: true
+  };
+}
+
+async function runLoadedDocxAudit() {
+  if (!loadedDocxBuffer) return;
+  const opts = getAuditTabOptions();
+  try {
+    lastDocxAudit = await auditDocxBuffer(loadedDocxBuffer, {
+      ...opts,
+      fileName: loadedDocxName
+    });
+    renderDocxAuditReport();
+  } catch (err) {
+    const banner = document.getElementById('wsDocxAuditBanner');
+    const txt = document.getElementById('wsDocxAuditBannerText');
+    if (banner && txt) {
+      banner.className = 'ws-audit-banner fail';
+      txt.textContent = `⚠️ Dosya denetlenemedi: ${err?.message || err}`;
+    }
+  }
+}
+
+function renderDocxAuditReport() {
+  const modal = document.getElementById('wordExportModal');
+  if (!modal) return;
+
+  const chip = modal.querySelector('#wsAuditFileChip');
+  const banner = modal.querySelector('#wsDocxAuditBanner');
+  const bannerTxt = modal.querySelector('#wsDocxAuditBannerText');
+  const countersEl = modal.querySelector('#wsDocxCounters');
+  const findingsEl = modal.querySelector('#wsDocxFindingsList');
+  const partsEl = modal.querySelector('#wsAuditPartsSummary');
+  const statusEl = modal.querySelector('#wsAuditStatusMsg');
+  const fixBtn = modal.querySelector('#wsFixAndDownloadBtn');
+
+  if (!lastDocxAudit) {
+    chip.style.display = 'none';
+    fixBtn.disabled = true;
+    return;
+  }
+
+  const r = lastDocxAudit;
+  chip.style.display = 'inline-block';
+  chip.textContent = r.fileName;
+  fixBtn.disabled = false;
+  statusEl.textContent = lastDocxFixNote;
+
+  if (r.passed) {
+    banner.className = 'ws-audit-banner pass';
+    bannerTxt.textContent = `✅ Denetim Geçti: 0 Gizli Karakter | 0 Unicode Üs/Alt | 0 Uzun Tire | 0 Garip Boşluk (${r.totalParagraphs} paragraf · ${r.mathCount} <m:oMath> korundu)`;
+  } else {
+    banner.className = 'ws-audit-banner fail';
+    bannerTxt.textContent = `⚠️ ${r.totalIssues} sorun tespit edildi (${r.totalParagraphs} paragraf tarandı · ${r.mathCount} <m:oMath> denklemi dokunulmadan korundu)`;
+  }
+
+  partsEl.textContent = `Taranan parçalar: ${r.scannedParts.map(p => `${p.label} (${p.paragraphs}p)`).join(' · ')}`;
+
+  const cardSpecs = [
+    ['Gizli Karakter', r.counts.invisible],
+    ['Kırılmaz/Garip Boşluk', r.counts.specialSpace],
+    ['Ham Unicode Üs/Alt', r.counts.unicodeScript],
+    ['Uzun/Orta Tire', r.counts.longDash],
+    ['Akıllı Tırnak/Üç Nokta', r.counts.smartPunct],
+    ['Çarpı (×) / Eksi (−)', r.counts.timesAndMinus]
+  ];
+
+  countersEl.innerHTML = cardSpecs.map(([label, val]) => `
+    <div class="ws-counter-card ${val === 0 ? 'clean' : 'dirty'}">
+      <span class="ws-counter-val">${val}</span>
+      <span class="ws-counter-lbl">${escapeHtml(label)}</span>
+    </div>
+  `).join('');
+
+  if (!r.findings.length) {
+    findingsEl.innerHTML = `<div style="font-size:12.5px;font-weight:650;color:var(--ws-pass);">🎉 Belgede hiçbir görünmez karakter, kırılmaz boşluk, ham Unicode üs/alt simge veya AI izi bulunmadı.</div>`;
+  } else {
+    findingsEl.innerHTML = r.findings.map(f => `
+      <div class="ws-finding-row">
+        <div class="ws-finding-meta">
+          <span class="ws-code-pill">${escapeHtml(f.codePoint)}</span>
+          <span class="ws-loc-pill">${escapeHtml(f.location)}</span>
+          <span class="ws-cat-pill">· ${escapeHtml(f.categoryLabel)}</span>
+        </div>
+        <div class="ws-finding-ctx">${escapeHtml(f.contextBefore)}<mark class="ws-audit-hit">${escapeHtml(f.contextMatch)}</mark>${escapeHtml(f.contextAfter)}</div>
+      </div>
+    `).join('');
+  }
+}
+
+function updatePasteBanner() {
+  const el = document.getElementById('wsPasteBanner');
+  if (!el) return;
+  if (lastPasteBannerText && activeTab === 'paste') {
+    el.style.display = 'block';
+    el.textContent = `⚡ ${lastPasteBannerText}`;
+  } else {
+    el.style.display = 'none';
+  }
+}
+
 function syncUiFromState() {
   const modal = document.getElementById('wordExportModal');
   if (!modal) return;
 
+  // Edition badge & theme surface attribute
+  const edition = detectEdition();
+  modal.setAttribute('data-ws-edition', edition);
+  const chip = modal.querySelector('#wsEditionChip');
+  if (chip) chip.textContent = edition === 'neon' ? '⚡ Neon Edition' : '📘 Klasik Sürüm';
+
   // Tabs
-  modal.querySelector('#weTabNote').classList.toggle('active', activeSourceTab === 'note');
-  modal.querySelector('#weTabPaste').classList.toggle('active', activeSourceTab === 'paste');
-  modal.querySelector('#weSourceNoteBox').style.display = activeSourceTab === 'note' ? 'flex' : 'none';
-  modal.querySelector('#weSourcePasteBox').style.display = activeSourceTab === 'paste' ? 'flex' : 'none';
+  modal.querySelector('#weTabNote').classList.toggle('active', activeTab === 'note');
+  modal.querySelector('#weTabPaste').classList.toggle('active', activeTab === 'paste');
+  modal.querySelector('#weTabAudit').classList.toggle('active', activeTab === 'audit');
+
+  const isAudit = activeTab === 'audit';
+  modal.querySelector('#wsProfileBar').style.display = isAudit ? 'none' : 'flex';
+  modal.querySelector('#wsConvertWorkspace').style.display = isAudit ? 'none' : 'grid';
+  modal.querySelector('#wsAuditWorkspace').style.display = isAudit ? 'grid' : 'none';
+  modal.querySelector('#wsConvertActions').style.display = isAudit ? 'none' : 'flex';
+  modal.querySelector('#wsAuditActions').style.display = isAudit ? 'flex' : 'none';
+
+  modal.querySelector('#weSourceNoteBox').style.display = activeTab === 'note' ? 'flex' : 'none';
+  modal.querySelector('#weSourcePasteBox').style.display = activeTab === 'paste' ? 'flex' : 'none';
+  if (isAudit) modal.querySelector('#weSettingsPanel').style.display = 'none';
+
+  updatePasteBanner();
 
   // Profile pills
-  modal.querySelectorAll('.we-pill[data-profile]').forEach(p => {
+  modal.querySelectorAll('.ws-pill[data-profile]').forEach(p => {
     p.classList.toggle('active', p.dataset.profile === currentConfig.profile);
   });
 
-  // Settings inputs
+  // Lang toggle
+  modal.querySelector('#wsLangTr').classList.toggle('active', currentConfig.lang.toLowerCase().startsWith('tr'));
+  modal.querySelector('#wsLangEn').classList.toggle('active', currentConfig.lang.toLowerCase().startsWith('en'));
+
+  // Fine settings inputs
   modal.querySelector('#weOptFont').value = currentConfig.fontFamily;
   modal.querySelector('#weOptSize').value = String(currentConfig.fontSizePt);
   modal.querySelector('#weOptSpacing').value = String(currentConfig.lineSpacing);
   modal.querySelector('#weOptEmDash').value = currentConfig.emDashMode;
+  modal.querySelector('#weOptTimesMode').value = currentConfig.timesMode;
   modal.querySelector('#weOptAlign').value = currentConfig.alignment;
   modal.querySelector('#weOptPlainUnits').checked = !!currentConfig.plainUnits;
   modal.querySelector('#weOptPlainSci').checked = !!currentConfig.plainSciNotation;
+  modal.querySelector('#weOptUnicodeScripts').checked = !!currentConfig.convertUnicodeScripts;
+  modal.querySelector('#weOptPlainCarets').checked = !!currentConfig.convertPlainCarets;
   modal.querySelector('#weOptEqNums').checked = !!currentConfig.equationNumbers;
   modal.querySelector('#weOptSources').checked = !!currentConfig.cleanSources;
   modal.querySelector('#weOptListBold').checked = !!currentConfig.simplifyListBold;
@@ -730,44 +862,65 @@ function syncUiFromState() {
 
 function refreshPreview() {
   const modal = document.getElementById('wordExportModal');
-  if (!modal) return;
+  if (!modal || activeTab === 'audit') return;
 
   const raw = getCurrentSourceText();
   const statsBar = modal.querySelector('#weStatsBar');
   const warnBox = modal.querySelector('#weWarningsBox');
   const previewArea = modal.querySelector('#wePreviewArea');
+  const gateBanner = modal.querySelector('#wsAuditGateBanner');
+  const gateText = modal.querySelector('#wsAuditGateText');
+  const forceBtn = modal.querySelector('#wsForceCleanBtn');
 
   if (!raw.trim()) {
     lastProcessed = null;
-    statsBar.innerHTML = `<span class="we-stat-badge">İçerik bekleniyor...</span>`;
+    statsBar.innerHTML = `<span class="ws-stat-badge">İçerik bekleniyor...</span>`;
     warnBox.style.display = 'none';
-    previewArea.innerHTML = `<p style="color:#64748b;font-size:13px;margin:0;">Önizleme için aktif bir not seçin veya "Serbest Bozuk Metin Yapıştır" sekmesine metin yapıştırın.</p>`;
+    gateBanner.className = 'ws-audit-banner';
+    gateText.textContent = 'Pre-Flight Denetim: Dönüştürülecek metin bekleniyor.';
+    forceBtn.style.display = 'none';
+    previewArea.innerHTML = `<p style="color:#64748b;font-size:13px;margin:0;">Önizleme için aktif bir not seçin veya "Serbest Metin &amp; Çeviri" sekmesine metin yapıştırın.</p>`;
     return;
   }
 
   const res = processTextForWord(raw, currentConfig);
   lastProcessed = res;
 
+  // Pre-Flight Audit Gate banner
+  if (res.audit.passed) {
+    gateBanner.className = 'ws-audit-banner pass';
+    gateText.textContent = `✅ ${res.audit.badgeText}`;
+    forceBtn.style.display = 'none';
+  } else {
+    gateBanner.className = 'ws-audit-banner fail';
+    gateText.textContent = `⚠️ ${res.audit.badgeText}`;
+    forceBtn.style.display = 'inline-flex';
+  }
+
   const numOk = res.numericCheck.ok;
   const numBadge = numOk
-    ? `<span class="we-stat-badge ok">✅ Sayısal doğrulama: Tam (${res.numericCheck.afterCount} değer)</span>`
-    : `<span class="we-stat-badge warn">⚠️ Sayısal doğrulama: Eksik (${res.numericCheck.missing.join(', ')})</span>`;
+    ? `<span class="ws-stat-badge ok">✅ Sayısal doğrulama: Tam (${res.numericCheck.afterCount} değer)</span>`
+    : `<span class="ws-stat-badge warn">⚠️ Sayısal doğrulama: Eksik (${escapeHtml(res.numericCheck.missing.join(', '))})</span>`;
 
   const dashBadge = res.stats.remainingLongDashes === 0
-    ? `<span class="we-stat-badge ok">✂️ ${res.stats.emDashesCleaned} uzun tire temizlendi (0 kaldı)</span>`
-    : `<span class="we-stat-badge warn">⚠️ ${res.stats.remainingLongDashes} uzun tire kaldı (Tire modu: ${currentConfig.emDashMode})</span>`;
+    ? `<span class="ws-stat-badge ok">✂️ ${res.stats.emDashesCleaned} uzun tire (0 kaldı)</span>`
+    : `<span class="ws-stat-badge warn">⚠️ ${res.stats.remainingLongDashes} uzun tire kaldı</span>`;
 
   statsBar.innerHTML = [
     dashBadge,
-    `<span class="we-stat-badge">📏 ${res.stats.unitsFlattened} birim düz metne indirildi</span>`,
-    `<span class="we-stat-badge">∑ ${res.stats.totalOmmlCount} denklem Word OMML'e çevrildi</span>`,
-    res.stats.sourcesCleaned > 0 ? `<span class="we-stat-badge">🧹 ${res.stats.sourcesCleaned} AI kaynak etiketi silindi</span>` : '',
+    res.stats.invisibleRemoved > 0 ? `<span class="ws-stat-badge ok">👻 ${res.stats.invisibleRemoved} gizli karakter silindi</span>` : '',
+    res.stats.unicodeScriptsConverted + res.stats.plainCaretsConverted > 0
+      ? `<span class="ws-stat-badge ok">x² ${res.stats.unicodeScriptsConverted + res.stats.plainCaretsConverted} yerel üs/alt</span>`
+      : '',
+    `<span class="ws-stat-badge">📏 ${res.stats.unitsFlattened} birim düz metin</span>`,
+    `<span class="ws-stat-badge">∑ ${res.stats.totalOmmlCount} OMML denklem</span>`,
+    res.stats.sourcesCleaned > 0 ? `<span class="ws-stat-badge">🧹 ${res.stats.sourcesCleaned} kaynak silindi</span>` : '',
     numBadge
   ].filter(Boolean).join('');
 
   if (res.warnings.length > 0) {
     warnBox.style.display = 'block';
-    warnBox.innerHTML = `<strong>Uyarılar:</strong><ul style="margin:4px 0 0 18px;padding:0;">${res.warnings.map(w => `<li>${w}</li>`).join('')}</ul>`;
+    warnBox.innerHTML = `<strong>Uyarılar:</strong><ul style="margin:4px 0 0 18px;padding:0;">${res.warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('')}</ul>`;
   } else {
     warnBox.style.display = 'none';
   }
@@ -776,6 +929,7 @@ function refreshPreview() {
 }
 
 export function openWordExportModal(options = {}) {
+  passedEdition = options.edition || null;
   const modal = ensureModalDom();
   passedNote = options.note || null;
   passedNotifyFn = typeof options.notify === 'function' ? options.notify : null;
@@ -784,28 +938,28 @@ export function openWordExportModal(options = {}) {
     : (Array.isArray(options.selectedBlockIds) ? new Set(options.selectedBlockIds) : new Set());
   const { selectedIds } = getActiveNoteContext();
 
-  if (options.tab === 'paste') {
-    activeSourceTab = 'paste';
-  } else if (options.tab === 'note') {
-    activeSourceTab = 'note';
+  if (options.tab === 'paste' || options.tab === 'note' || options.tab === 'audit') {
+    activeTab = options.tab;
   }
 
   if (options.selectedOnly && selectedIds.size > 0) {
-    activeSourceTab = 'note';
+    activeTab = 'note';
     useSelectedCardsOnly = true;
   } else if (options.selectedOnly === false) {
     useSelectedCardsOnly = false;
   }
 
   if (typeof options.initialText === 'string') {
-    activeSourceTab = 'paste';
+    activeTab = 'paste';
     pasteRawText = options.initialText;
     const pasteEl = modal.querySelector('#wePasteInput');
     if (pasteEl) pasteEl.value = pasteRawText;
+    const scan = scanRawTextArtifacts(pasteRawText);
+    lastPasteBannerText = scan.summary;
   }
 
   syncUiFromState();
-  refreshPreview();
+  if (activeTab !== 'audit') refreshPreview();
   modal.classList.add('open');
 }
 

@@ -1,7 +1,10 @@
 /**
- * Minimal, spec-compliant Pure ESM ZIP Reader/Writer (JSZip-compatible subset)
+ * Spec-Compliant Pure ESM ZIP Reader/Writer (JSZip-compatible subset)
  * Works identically in Browser ESM, Offline PWA, and Node.js ESM with zero dependencies.
- * Supports Store (method 0) writing and Store (0) + Deflate (8) reading.
+ * - Reads STORE (0) and DEFLATE (8) archives, including bit-3 Data Descriptor Word .docx files
+ *   (reads reliable sizes/CRC from Central Directory).
+ * - Preserves unmodified entries byte-for-byte on re-pack (media, themes, styles, rels untouched).
+ * - Supports DEFLATE (8) compression via CompressionStream('deflate-raw') / node:zlib with STORE fallback.
  */
 
 const textEncoder = new TextEncoder();
@@ -45,39 +48,91 @@ function getDosDateTime(date = new Date()) {
   return { dosTime, dosDate };
 }
 
-async function inflateRaw(compressedBytes) {
-  if (typeof DecompressionStream !== 'undefined') {
-    const ds = new DecompressionStream('deflate-raw');
-    const writer = ds.writable.getWriter();
-    writer.write(compressedBytes);
-    writer.close();
+function concatUint8Arrays(chunks) {
+  const totalLen = chunks.reduce((s, c) => s + c.length, 0);
+  const out = new Uint8Array(totalLen);
+  let off = 0;
+  for (const c of chunks) {
+    out.set(c, off);
+    off += c.length;
+  }
+  return out;
+}
+
+async function runWebTransformStream(stream, inputBytes) {
+  const writer = stream.writable.getWriter();
+  const reader = stream.readable.getReader();
+
+  const readAll = (async () => {
     const chunks = [];
-    const reader = ds.readable.getReader();
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
-      chunks.push(value);
+      if (value && value.length) chunks.push(value);
     }
-    const totalLen = chunks.reduce((s, c) => s + c.length, 0);
-    const out = new Uint8Array(totalLen);
-    let off = 0;
-    for (const c of chunks) {
-      out.set(c, off);
-      off += c.length;
+    return concatUint8Arrays(chunks);
+  })();
+
+  const writeAll = (async () => {
+    try {
+      if (inputBytes.length > 0) {
+        await writer.write(inputBytes);
+      }
+      await writer.close();
+    } catch (err) {
+      try { await writer.abort(err); } catch (_) {}
+      throw err;
     }
-    return out;
+  })();
+
+  const [result] = await Promise.all([readAll, writeAll]);
+  return result;
+}
+
+async function inflateRaw(compressedBytes) {
+  if (compressedBytes.length === 0) return new Uint8Array(0);
+  if (typeof DecompressionStream !== 'undefined') {
+    try {
+      return await runWebTransformStream(new DecompressionStream('deflate-raw'), compressedBytes);
+    } catch (browserErr) {
+      // Fall through to Node fallback only if running under Node
+      if (typeof process === 'undefined' || !process.versions?.node) {
+        throw browserErr;
+      }
+    }
   }
-  // Node.js fallback
   const zlib = await import('node:zlib');
   return new Uint8Array(zlib.inflateRawSync(compressedBytes));
 }
 
+async function deflateRaw(plainBytes) {
+  if (plainBytes.length === 0) return new Uint8Array(0);
+  if (typeof CompressionStream !== 'undefined') {
+    try {
+      return await runWebTransformStream(new CompressionStream('deflate-raw'), plainBytes);
+    } catch (_) {
+      // Fallback below
+    }
+  }
+  if (typeof process !== 'undefined' && process.versions?.node) {
+    try {
+      const zlib = await import('node:zlib');
+      return new Uint8Array(zlib.deflateRawSync(plainBytes));
+    } catch (_) {
+      return null;
+    }
+  }
+  return null;
+}
+
 class ZipEntry {
-  constructor(name, bytes, method = 0, crc = null) {
+  constructor(name, bytes, method = 0, crc = null, uncompSize = null, modified = true) {
     this.name = name;
     this._bytes = bytes;
     this._method = method;
     this._crc = crc;
+    this._uncompSize = uncompSize !== null ? uncompSize : bytes.length;
+    this._modified = modified;
     this.dir = name.endsWith('/');
   }
 
@@ -107,13 +162,26 @@ export class MiniJSZip {
       return this.files[cleanPath] || null;
     }
     const bytes = toUint8Array(data);
-    this.files[cleanPath] = new ZipEntry(cleanPath, bytes, 0, crc32(bytes));
+    this.files[cleanPath] = new ZipEntry(cleanPath, bytes, 0, crc32(bytes), bytes.length, true);
     return this;
+  }
+
+  remove(path) {
+    const cleanPath = String(path).replace(/^\/+/, '');
+    delete this.files[cleanPath];
+    return this;
+  }
+
+  forEach(cb) {
+    for (const [name, entry] of Object.entries(this.files)) {
+      cb(name, entry);
+    }
   }
 
   async generateAsync(options = {}) {
     const type = (options.type || 'uint8array').toLowerCase();
     const mimeType = options.mimeType || 'application/zip';
+    const compressionPref = (options.compression || 'DEFLATE').toUpperCase();
     const entries = Object.values(this.files).filter(e => !e.dir);
     const { dosTime, dosDate } = getDosDateTime(new Date());
 
@@ -123,27 +191,52 @@ export class MiniJSZip {
 
     for (const entry of entries) {
       const nameBytes = textEncoder.encode(entry.name);
-      const dataBytes = entry._method === 0 ? entry._bytes : await entry.async('uint8array');
-      const crc = crc32(dataBytes);
-      const size = dataBytes.length;
+      let outBytes;
+      let method;
+      let crc;
+      let uncompSize;
+
+      if (!entry._modified && (entry._method === 0 || entry._method === 8) && entry._crc !== null) {
+        // Preserve original archive entry byte-for-byte (media, themes, styles, rels, etc.)
+        outBytes = entry._bytes;
+        method = entry._method;
+        crc = entry._crc >>> 0;
+        uncompSize = entry._uncompSize >>> 0;
+      } else {
+        const plainBytes = entry._method === 0 ? entry._bytes : await entry.async('uint8array');
+        crc = crc32(plainBytes);
+        uncompSize = plainBytes.length;
+        method = 0;
+        outBytes = plainBytes;
+
+        if (compressionPref === 'DEFLATE' && plainBytes.length >= 96) {
+          const compressed = await deflateRaw(plainBytes);
+          if (compressed && compressed.length < plainBytes.length) {
+            outBytes = compressed;
+            method = 8;
+          }
+        }
+      }
+
+      const compSize = outBytes.length;
 
       // Local file header (30 bytes + filename)
       const lfh = new Uint8Array(30 + nameBytes.length);
       const lv = new DataView(lfh.buffer);
       lv.setUint32(0, 0x04034b50, true); // signature
       lv.setUint16(4, 20, true);         // version needed (2.0)
-      lv.setUint16(6, 0x0800, true);     // UTF-8 flag
-      lv.setUint16(8, 0, true);          // method 0 (Store)
+      lv.setUint16(6, 0x0800, true);     // UTF-8 filename flag (no bit-3 descriptor needed)
+      lv.setUint16(8, method, true);     // 0 (STORE) or 8 (DEFLATE)
       lv.setUint16(10, dosTime, true);
       lv.setUint16(12, dosDate, true);
       lv.setUint32(14, crc, true);
-      lv.setUint32(18, size, true);      // compressed size
-      lv.setUint32(22, size, true);      // uncompressed size
+      lv.setUint32(18, compSize, true);
+      lv.setUint32(22, uncompSize, true);
       lv.setUint16(26, nameBytes.length, true);
       lv.setUint16(28, 0, true);         // extra len
       lfh.set(nameBytes, 30);
 
-      localParts.push(lfh, dataBytes);
+      localParts.push(lfh, outBytes);
 
       // Central directory header (46 bytes + filename)
       const cdh = new Uint8Array(46 + nameBytes.length);
@@ -151,13 +244,13 @@ export class MiniJSZip {
       cv.setUint32(0, 0x02014b50, true); // signature
       cv.setUint16(4, 20, true);         // version made by
       cv.setUint16(6, 20, true);         // version needed
-      cv.setUint16(8, 0x0800, true);     // UTF-8 flag
-      cv.setUint16(10, 0, true);         // method 0 (Store)
+      cv.setUint16(8, 0x0800, true);     // UTF-8 filename flag
+      cv.setUint16(10, method, true);
       cv.setUint16(12, dosTime, true);
       cv.setUint16(14, dosDate, true);
       cv.setUint32(16, crc, true);
-      cv.setUint32(20, size, true);
-      cv.setUint32(24, size, true);
+      cv.setUint32(20, compSize, true);
+      cv.setUint32(24, uncompSize, true);
       cv.setUint16(28, nameBytes.length, true);
       cv.setUint16(30, 0, true);         // extra len
       cv.setUint16(32, 0, true);         // comment len
@@ -168,7 +261,7 @@ export class MiniJSZip {
       cdh.set(nameBytes, 46);
 
       centralParts.push(cdh);
-      offset += lfh.length + dataBytes.length;
+      offset += lfh.length + outBytes.length;
     }
 
     const centralOffset = offset;
@@ -217,15 +310,21 @@ export class MiniJSZip {
     } else {
       bytes = toUint8Array(input);
     }
+    if (bytes.length < 22) {
+      throw new Error('Invalid ZIP archive: file too small');
+    }
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
-    // Locate EOCD signature from the end
+    // Locate EOCD signature from the end (verifying comment length matches exact EOF)
     let eocdPos = -1;
     const minPos = Math.max(0, bytes.length - 65557);
     for (let i = bytes.length - 22; i >= minPos; i--) {
       if (view.getUint32(i, true) === 0x06054b50) {
-        eocdPos = i;
-        break;
+        const commentLen = view.getUint16(i + 20, true);
+        if (i + 22 + commentLen === bytes.length) {
+          eocdPos = i;
+          break;
+        }
       }
     }
     if (eocdPos < 0) throw new Error('Invalid ZIP archive: EOCD signature not found');
@@ -236,12 +335,13 @@ export class MiniJSZip {
 
     let pos = centralOffset;
     for (let idx = 0; idx < totalEntries; idx++) {
-      if (view.getUint32(pos, true) !== 0x02014b50) {
+      if (pos + 46 > bytes.length || view.getUint32(pos, true) !== 0x02014b50) {
         throw new Error('Invalid ZIP archive: corrupt Central Directory entry');
       }
       const method = view.getUint16(pos + 10, true);
       const crc = view.getUint32(pos + 16, true);
       const compSize = view.getUint32(pos + 20, true);
+      const uncompSize = view.getUint32(pos + 24, true);
       const nameLen = view.getUint16(pos + 28, true);
       const extraLen = view.getUint16(pos + 30, true);
       const commentLen = view.getUint16(pos + 32, true);
@@ -249,16 +349,20 @@ export class MiniJSZip {
 
       const name = textDecoder.decode(bytes.subarray(pos + 46, pos + 46 + nameLen));
 
-      // Verify local header
-      if (view.getUint32(localOffset, true) !== 0x04034b50) {
+      // Verify local header (even when bit-3 Data Descriptor is set, compSize from CD is authoritative)
+      if (localOffset + 30 > bytes.length || view.getUint32(localOffset, true) !== 0x04034b50) {
         throw new Error(`Invalid ZIP archive: corrupt Local File Header for ${name}`);
       }
       const lNameLen = view.getUint16(localOffset + 26, true);
       const lExtraLen = view.getUint16(localOffset + 28, true);
       const dataStart = localOffset + 30 + lNameLen + lExtraLen;
-      const entryData = bytes.subarray(dataStart, dataStart + compSize);
+      if (dataStart + compSize > bytes.length) {
+        throw new Error(`Invalid ZIP archive: truncated entry payload for ${name}`);
+      }
+      // Copy slice so entry stays independent of caller buffer mutations
+      const entryData = bytes.slice(dataStart, dataStart + compSize);
 
-      zip.files[name] = new ZipEntry(name, entryData, method, crc);
+      zip.files[name] = new ZipEntry(name, entryData, method, crc, uncompSize, false);
       pos += 46 + nameLen + extraLen + commentLen;
     }
 

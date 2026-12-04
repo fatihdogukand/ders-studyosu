@@ -1,4 +1,4 @@
-const CACHE = 'sohbet-okulu-v4.10.0';
+const CACHE = 'sohbet-okulu-v4.11.0';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -21,6 +21,9 @@ const CORE_ASSETS = [
   './word-export/docx-builder.js',
   './word-export/clipboard-exporter.js',
   './word-export/pipeline.js',
+  './word-export/audit-gate.js',
+  './word-export/docx-auditor.js',
+  './word-export/word-studio.css',
   './word-export/ui-modal.js',
   './word-export/vendor/zip-esm.js',
   './word-export/vendor/latex-to-mathml.js',

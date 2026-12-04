@@ -137,7 +137,7 @@ function matchPlainUnit(latex) {
  * - "$R^2 = 0.9939$" -> [{ text: 'R', italic: true }, { text: '2', sup: true }, { text: ' = 0.9939' }]
  * - "$r^2 = 0.985$" -> [{ text: 'r', italic: true }, { text: '2', sup: true }, { text: ' = 0.985' }]
  */
-function matchPlainSciOrCoeff(latex) {
+function matchPlainSciOrCoeff(latex, timesMode = 'symbol') {
   const raw = latex.trim();
 
   // Case 1: Scientific notation: "2.485 \times 10^{-2}" (optional trailing unit)
@@ -145,9 +145,12 @@ function matchPlainSciOrCoeff(latex) {
     /^([+-]?\d+(?:[.,]\d+)?)\s*(?:\\times|\\cdot|×)\s*10\^\{?([+-]?\d+)\}?(?:\s*(?:\\[,;:! ]\s*)?\\(?:text|mathrm|textrm)\{([^{}]+)\}(?:\^\{?([+-]?\d+)\}?)?)?$/
   );
   if (sciMatch) {
+    // If user explicitly requests OMML for multiplication signs, route to native Word <m:oMath>
+    if (timesMode === 'omml') return null;
     const [, mantissa, exp, unit, unitExp] = sciMatch;
+    const multChar = timesMode === 'plain_x' ? 'x' : '×';
     const runs = [
-      { text: `${mantissa} × 10` },
+      { text: `${mantissa} ${multChar} 10` },
       { text: exp, sup: true }
     ];
     if (unit && unit.trim()) {
@@ -196,7 +199,7 @@ function matchPlainSciOrCoeff(latex) {
 /**
  * Classify a LaTeX expression into one of 3 levels.
  */
-export function classifyMath(latex, { isDisplay = false, plainUnits = true, plainSciNotation = true } = {}) {
+export function classifyMath(latex, { isDisplay = false, plainUnits = true, plainSciNotation = true, timesMode = 'symbol' } = {}) {
   const cleaned = String(latex ?? '').trim();
 
   if (isDisplay) {
@@ -220,7 +223,7 @@ export function classifyMath(latex, { isDisplay = false, plainUnits = true, plai
   }
 
   if (plainSciNotation) {
-    const sciRes = matchPlainSciOrCoeff(cleaned);
+    const sciRes = matchPlainSciOrCoeff(cleaned, timesMode);
     if (sciRes) {
       return {
         level: MATH_LEVEL.PLAIN_UNIT,

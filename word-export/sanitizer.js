@@ -1,15 +1,150 @@
 /**
- * Sanitizer Module
- * - Removes invisible characters (\u200B, \u200C, \u200D, \uFEFF, \u00AD, \u2060)
- * - Replaces NBSP (\u00A0) with regular space
+ * Deep Sanitizer Module
+ * - Removes invisible characters ([\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF\u00AD])
+ * - Normalizes special/non-breaking spaces ([\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]) -> \u0020
+ * - Converts raw Unicode superscripts (¹²³, U+2070-207F; NEVER ° U+00B0) & subscripts (U+2080-209F)
+ *   plus plain-text caret notations (10^-2, 10^{-2}, R^2, cm^2, m^3) into native <sup>/<sub>
  * - Normalizes LaTeX delimiters (\(...\) -> $...$, \[...\] -> $$...$$)
  * - Repairs KaTeX/DOM copy-paste duplicate twins, broken multi-line formulas (Q\n/\nA),
- *   and bare/undelimited LaTeX commands (\frac{...}{...}, \Delta P, \times 10^{-2})
+ *   standalone display equation lines, and bare/undelimited LaTeX commands
  * - Cleans AI source badges (EXP4 Lab Manual MS.pdf + 4, [1, 2], dosya.pdf tags)
+ * - Provides scanRawTextArtifacts() for instant paste-time detection banners
  * - Extracts structured Markdown from Sohbet Okulu HTML note cards (including KaTeX annotations)
  */
 
-const INVISIBLE_RE = /[\u200B\u200C\u200D\uFEFF\u00AD\u2060]/g;
+export const INVISIBLE_CHAR_RE = /[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF\u00AD]/g;
+export const SPECIAL_SPACE_RE = /[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g;
+
+// Raw Unicode superscripts (Latin-1 ¹²³ + U+2070-207F). U+00B0 (°) is STRICTLY excluded!
+export const UNICODE_SUP_MAP = {
+  '\u00B9': '1',
+  '\u00B2': '2',
+  '\u00B3': '3',
+  '\u2070': '0',
+  '\u2071': 'i',
+  '\u2074': '4',
+  '\u2075': '5',
+  '\u2076': '6',
+  '\u2077': '7',
+  '\u2078': '8',
+  '\u2079': '9',
+  '\u207A': '+',
+  '\u207B': '-',
+  '\u207C': '=',
+  '\u207D': '(',
+  '\u207E': ')',
+  '\u207F': 'n'
+};
+
+// Raw Unicode subscripts (U+2080-209F)
+export const UNICODE_SUB_MAP = {
+  '\u2080': '0',
+  '\u2081': '1',
+  '\u2082': '2',
+  '\u2083': '3',
+  '\u2084': '4',
+  '\u2085': '5',
+  '\u2086': '6',
+  '\u2087': '7',
+  '\u2088': '8',
+  '\u2089': '9',
+  '\u208A': '+',
+  '\u208B': '-',
+  '\u208C': '=',
+  '\u208D': '(',
+  '\u208E': ')',
+  '\u2090': 'a',
+  '\u2091': 'e',
+  '\u2092': 'o',
+  '\u2093': 'x',
+  '\u2094': 'ə',
+  '\u2095': 'h',
+  '\u2096': 'k',
+  '\u2097': 'l',
+  '\u2098': 'm',
+  '\u2099': 'n',
+  '\u209A': 'p',
+  '\u209B': 's',
+  '\u209C': 't'
+};
+
+export const UNICODE_SUP_SEQ_RE = /[\u00B9\u00B2\u00B3\u2070-\u207F]+/g;
+export const UNICODE_SUB_SEQ_RE = /[\u2080-\u209F]+/g;
+
+export function decodeUnicodeSuperscript(seq) {
+  let out = '';
+  for (const ch of String(seq)) {
+    out += UNICODE_SUP_MAP[ch] ?? ch;
+  }
+  return out;
+}
+
+export function decodeUnicodeSubscript(seq) {
+  let out = '';
+  for (const ch of String(seq)) {
+    out += UNICODE_SUB_MAP[ch] ?? ch;
+  }
+  return out;
+}
+
+/**
+ * Scan raw pasted text before transformation to report detected invisible chars & AI artifacts.
+ */
+export function scanRawTextArtifacts(rawText) {
+  const s = String(rawText ?? '');
+  const invisibleCodes = new Map();
+  let invisibleCount = 0;
+  for (const m of s.matchAll(INVISIBLE_CHAR_RE)) {
+    invisibleCount++;
+    const code = 'U+' + m[0].charCodeAt(0).toString(16).toUpperCase().padStart(4, '0');
+    invisibleCodes.set(code, (invisibleCodes.get(code) || 0) + 1);
+  }
+
+  const specialSpaces = (s.match(SPECIAL_SPACE_RE) || []).length;
+  const unicodeSups = (s.match(/[\u00B9\u00B2\u00B3\u2070-\u207F]/g) || []).length;
+  const unicodeSubs = (s.match(/[\u2080-\u209F]/g) || []).length;
+  const longDashes = (s.match(/[\u2014\u2015\u2012\u2E3A\u2E3B\uFE58]/g) || []).length;
+  const enDashes = (s.match(/\u2013/g) || []).length;
+  const smartPunct = (s.match(/[\u201C\u201D\u201E\u201F\u2018\u2019\u201A\u201B\u2026]/g) || []).length;
+  const timesCount = (s.match(/\u00D7/g) || []).length;
+  const minusCount = (s.match(/\u2212/g) || []).length;
+  const plainCarets = (s.match(/(?:10|[A-Za-z]{1,4})\^\{?[+-]?\d+\}?/g) || []).length;
+
+  const parts = [];
+  if (invisibleCount > 0) {
+    const topCodes = [...invisibleCodes.entries()].slice(0, 2).map(([c, n]) => `${n} gizli ${c}`).join(', ');
+    parts.push(topCodes);
+  }
+  if (specialSpaces > 0) parts.push(`${specialSpaces} özel boşluk`);
+  if (unicodeSups + unicodeSubs > 0) parts.push(`${unicodeSups + unicodeSubs} Unicode üs/alt`);
+  if (longDashes > 0) parts.push(`${longDashes} uzun tire`);
+  if (enDashes > 0) parts.push(`${enDashes} orta tire`);
+  if (smartPunct > 0) parts.push(`${smartPunct} akıllı tırnak/üç nokta`);
+  if (timesCount > 0) parts.push(`${timesCount} çarpı (×)`);
+  if (minusCount > 0) parts.push(`${minusCount} Unicode eksi (−)`);
+  if (plainCarets > 0) parts.push(`${plainCarets} düz üs (^)`);
+
+  const total = invisibleCount + specialSpaces + unicodeSups + unicodeSubs + longDashes + enDashes + smartPunct + timesCount + minusCount;
+  const summary = parts.length
+    ? `Yapıştırılan metinde ${parts.join(', ')} yakalandı ve temizleniyor.`
+    : '';
+
+  return {
+    total,
+    invisibleCount,
+    invisibleCodes: Object.fromEntries(invisibleCodes),
+    specialSpaces,
+    unicodeSups,
+    unicodeSubs,
+    longDashes,
+    enDashes,
+    smartPunct,
+    timesCount,
+    minusCount,
+    plainCarets,
+    summary
+  };
+}
 
 /**
  * Protect fenced code blocks and inline code spans while running text transforms.
@@ -45,7 +180,6 @@ function protectMath(text, fn) {
 
 /**
  * Parse a balanced {...} group starting at index `start` (where text[start] === '{').
- * Returns index after closing '}', or -1 if unbalanced.
  */
 function findBalancedBraceEnd(text, start) {
   if (text[start] !== '{') return -1;
@@ -65,7 +199,7 @@ function findBalancedBraceEnd(text, start) {
 }
 
 /**
- * Wrap bare \frac{...}{...} commands outside math delimiters in $...$ (or $$...$$ if alone on line).
+ * Wrap bare \frac{...}{...} commands outside math delimiters in $...$.
  */
 function wrapBareFractions(text) {
   let out = '';
@@ -81,7 +215,6 @@ function wrapBareFractions(text) {
         if (text[j] === '{') {
           const afterSecond = findBalancedBraceEnd(text, j);
           if (afterSecond !== -1) {
-            // Check if preceded by simple LHS like "k = " on the same line
             const fracExpr = text.slice(i, afterSecond);
             out += `$${fracExpr}$`;
             i = afterSecond;
@@ -97,24 +230,17 @@ function wrapBareFractions(text) {
 
 /**
  * Repair KaTeX / DOM copy-paste twin artifacts.
- * Examples:
- * - "3.84 cm3.84\text{ cm}" or "ΔP\Delta P" or "R2R^2"
- * - Two consecutive lines where line 1 is flattened visual math and line 2 is exact LaTeX
  */
 function repairKatexTwins(text) {
   let out = text;
 
-  // 1) Inline twin immediately before explicit LaTeX: e.g. "ΔP\Delta P", "kabs k_{abs}", "R2R^2"
   out = out.replace(/ΔP\s*\\Delta\s*P/g, '$\\Delta P$');
   out = out.replace(/(\d+(?:\.\d+)?)\s*(cm|mm|m|kg|g|mL|L|cP|mD|Pa|kPa|MPa|atm|bar|K|s|Hz|%)\s*\1\\text\{\s*\2\s*\}/g, '$$$1\\text{ $2}$');
   out = out.replace(/([A-Za-z])(\d)\s*\1\^\2\b/g, '$$$1^$2$');
 
-  // 2) Duplicate LaTeX right after its own rendered plain-text twin inside same line:
-  // e.g. "Q/A Q/A" when copied from KaTeX mathml+html spans
   out = out.replace(/(\$\$[^$]+\$\$)\s*\1/g, '$1');
   out = out.replace(/(\$[^$\n]+\$)\s*\1/g, '$1');
 
-  // 3) Multi-line KaTeX copy artifact: line of plain symbols followed immediately by identical LaTeX line
   const lines = out.split('\n');
   const cleanedLines = [];
   for (let i = 0; i < lines.length; i++) {
@@ -126,14 +252,12 @@ function repairKatexTwins(text) {
       !cur.includes('\\') &&
       /\\(?:frac|Delta|mu|cdot|times|sqrt|sum|int|text|mathrm)/.test(next)
     ) {
-      // Compare stripped alphanumeric skeleton
       const skelCur = cur.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
       const skelNext = next
         .replace(/\\[a-zA-Z]+/g, '')
         .replace(/[^a-zA-Z0-9]/g, '')
         .toLowerCase();
       if (skelCur.length >= 2 && skelCur === skelNext) {
-        // Drop the visual twin line, keep the LaTeX line
         continue;
       }
     }
@@ -145,13 +269,10 @@ function repairKatexTwins(text) {
 /**
  * Repair broken multi-line formulas copied from ChatGPT/PDF:
  * e.g. "Q\n/\nA" -> "$Q/A$"
- * e.g. "\Delta P\n/\nL" -> "$\Delta P / L$"
- * e.g. "ΔP\n/\nL" -> "$\Delta P / L$"
  */
 function repairBrokenMultilineFormulas(text) {
   let out = text;
 
-  // Match 3-line broken fraction: "<expr>\n/\n<expr>" where numerator & denominator are short formula tokens
   out = out.replace(
     /(^|\n)[ \t]*((?:\\Delta\s*)?[A-Za-zΔμρσλθηθφψω][A-Za-z0-9_^{}\\ \t·⋅×*-]{0,24})[ \t]*\n[ \t]*\/[ \t]*\n[ \t]*((?:\\Delta\s*)?[A-Za-zΔμρσλθηθφψω0-9][A-Za-z0-9_^{}\\ \t·⋅×*-]{0,24})[ \t]*(?=\n|$)/g,
     (match, lead, num, den) => {
@@ -161,7 +282,6 @@ function repairBrokenMultilineFormulas(text) {
     }
   );
 
-  // Match broken operator line: "k =\n\frac{...}{...}" -> "$$k = \frac{...}{...}$$"
   out = out.replace(
     /(^|\n)[ \t]*([A-Za-z][A-Za-z0-9_{}]{0,12}\s*=)[ \t]*\n[ \t]*(\\(?:d|t|c)?frac\{[^\n]+\})[ \t]*(?=\n|$)/g,
     '$1$$$$$2 $3$$$$'
@@ -171,67 +291,138 @@ function repairBrokenMultilineFormulas(text) {
 }
 
 /**
+ * Promote standalone pure-equation lines (without $$/$) into display math $$...$$.
+ * Example: standalone line `k = \frac{Q \cdot \mu \cdot L}{A \cdot \Delta P}` -> `$$k = \frac{...}{...}$$`
+ */
+function promoteStandaloneMathLines(text) {
+  return text.split('\n').map(line => {
+    const t = line.trim();
+    if (!t || t.includes('$') || /^[-*+>#|`\d]/.test(t)) return line;
+    // Standalone equation line must contain '=' and a strong LaTeX math command, and no long prose words
+    if (
+      /=/.test(t) &&
+      /\\(?:frac|dfrac|tfrac|sqrt|sum|int|prod|Delta|partial|nabla|lim)\b/.test(t) &&
+      !/[a-zA-ZÇĞİÖŞÜçğıöşü]{5,}\s+[a-zA-ZÇĞİÖŞÜçğıöşü]{5,}/.test(t.replace(/\\[a-zA-Z]+/g, '').replace(/\\text\{[^{}]*\}/g, ''))
+    ) {
+      return `$$${t}$$`;
+    }
+    return line;
+  }).join('\n');
+}
+
+/**
  * Wrap bare LaTeX commands outside math delimiters in $...$ so classifier & OMML engine process them.
  */
 function repairBareLatex(text) {
-  return protectMath(text, (prose) => {
-    let out = wrapBareFractions(prose);
+  // Pass 1: Promote standalone pure-equation lines outside existing math delimiters
+  const promoted = protectMath(text, (prose) => promoteStandaloneMathLines(prose));
+
+  // Pass 2: Wrap inline bare LaTeX commands outside all math delimiters (including newly promoted $$...$$)
+  return protectMath(promoted, (innerProse) => {
+    let w = wrapBareFractions(innerProse);
 
     // Bare scientific notation: "2.485 \times 10^{-2}" or "\times 10^{-2}"
-    out = out.replace(
+    w = w.replace(
       /(?<!\$)(\b\d+(?:\.\d+)?\s*)?\\times\s*10\^\{?-?\d+\}?(?!\$)/g,
       (m) => `$${m.trim()}$`
     );
 
     // Bare "\Delta P / L" or "\Delta P"
-    out = out.replace(
+    w = w.replace(
       /(?<!\$)\\(?:Delta|Gamma|Lambda|Sigma|Omega|alpha|beta|gamma|delta|mu|rho|sigma|tau|lambda|theta|phi|psi|eta|pi)\s*[A-Za-z0-9_{}]*(?:\s*\/\s*[A-Za-z0-9_{}\\]+)?(?!\$)/g,
       (m) => `$${m.trim()}$`
     );
 
     // Bare subscripted variable with braces like k_{abs} outside math
-    out = out.replace(
+    w = w.replace(
       /(?<!\$)\b([A-Za-z])_\{([A-Za-z0-9,+\-]+)\}(?!\$)/g,
       '$$$1_{$2}$'
     );
 
-    return out;
+    return w;
   });
 }
 
 /**
+ * Convert raw Unicode superscripts/subscripts & plain-text caret notations outside math/code
+ * into native <sup>...</sup> and <sub>...</sub> tags.
+ * Strictly preserves U+00B0 (°) degree sign!
+ */
+export function normalizeScriptsInProse(text, { convertUnicodeScripts = true, convertPlainCarets = true } = {}) {
+  let unicodeConverted = 0;
+  let caretsConverted = 0;
+
+  const out = protectMath(text, (prose) => {
+    let w = prose;
+
+    if (convertUnicodeScripts) {
+      w = w.replace(UNICODE_SUP_SEQ_RE, (seq) => {
+        unicodeConverted += seq.length;
+        return `<sup>${decodeUnicodeSuperscript(seq)}</sup>`;
+      });
+      w = w.replace(UNICODE_SUB_SEQ_RE, (seq) => {
+        unicodeConverted += seq.length;
+        return `<sub>${decodeUnicodeSubscript(seq)}</sub>`;
+      });
+    }
+
+    if (convertPlainCarets) {
+      // 1) Scientific powers of 10: 10^-2, 10^{-2}, 10^+6, 10^{3}
+      w = w.replace(/\b10\^\{([+-]?\d+)\}/g, (_, exp) => {
+        caretsConverted++;
+        return `10<sup>${exp}</sup>`;
+      });
+      w = w.replace(/\b10\^([+-]?\d+)\b/g, (_, exp) => {
+        caretsConverted++;
+        return `10<sup>${exp}</sup>`;
+      });
+
+      // 2) Coefficients & units with caret: R^2, r^2, cm^2, cm^3, m^2, m^3, mm^2, s^-1, m/s^2, g/cm^3, x^{2}
+      w = w.replace(
+        /\b(cm|mm|km|nm|m|s|min|h|g|kg|mol|L|mL|Pa|atm|bar|K|R|r|x|y|z|T|P|V)\^\{([+-]?\d+|[a-zA-Z])\}/g,
+        (_, base, exp) => {
+          caretsConverted++;
+          return `${base}<sup>${exp}</sup>`;
+        }
+      );
+      w = w.replace(
+        /\b(cm|mm|km|nm|m|s|min|h|g|kg|mol|L|mL|Pa|atm|bar|K|R|r)\^([+-]?\d+)\b/g,
+        (_, base, exp) => {
+          caretsConverted++;
+          return `${base}<sup>${exp}</sup>`;
+        }
+      );
+    }
+
+    return w;
+  });
+
+  return { text: out, unicodeConverted, caretsConverted };
+}
+
+/**
  * Clean AI source badges & inline citation clutter.
- * Examples:
- * - "EXP4 Lab Manual MS.pdf + 4"
- * - "Lecture_03.pdf + 2", "dosya.pdf", "Rapor.docx + 1"
- * - "[1, 2]", "[1]", "[2, 4, 6]" (when not followed by '(' markdown link)
- * - "【12†source】"
  */
 export function cleanSourceBadges(text) {
   let removedCount = 0;
   let out = text;
 
-  // 1) OpenAI/ChatGPT file citation pills: "EXP4 Lab Manual MS.pdf + 4" or "report.pdf"
-  // Match multi-word or single-word filenames ending with document extensions, optionally followed by " + N"
   const fileBadgeRe = /(?:^|(?<=[\s.(,;:\-—]))(?:[A-Za-z0-9ÇĞİÖŞÜçğıöşü_]+(?:[ ._-][A-Za-z0-9ÇĞİÖŞÜçğıöşü_]+){0,6}\.(?:pdf|docx?|pptx?|xlsx?|txt|md|csv)(?:\s*\+\s*\d+)?)(?=$|[\s.,;:)!?\]])/gi;
   out = out.replace(fileBadgeRe, () => {
     removedCount++;
     return '';
   });
 
-  // 2) OpenAI bracketed source markers: 【4:0†source】
   out = out.replace(/【[^】]+】/g, () => {
     removedCount++;
     return '';
   });
 
-  // 3) Numeric citation brackets: [1], [1, 2], [1-3], [2, 5, 8] (NOT markdown links [1](url))
   out = out.replace(/\s*\[(\d+(?:\s*[,–-]\s*\d+)*)\](?!\()/g, () => {
     removedCount++;
     return '';
   });
 
-  // 4) Clean trailing/double spaces left behind by badge removal (preserve line breaks)
   out = out.replace(/[ \t]{2,}/g, ' ');
   out = out.replace(/[ \t]+([.,;:!?])/g, '$1');
   out = out.replace(/[ \t]+$/gm, '');
@@ -243,10 +434,18 @@ export function cleanSourceBadges(text) {
  * Main sanitizer pipeline.
  */
 export function sanitizeText(rawText, options = {}) {
-  const { cleanSources = true } = options;
+  const {
+    cleanSources = true,
+    convertUnicodeScripts = true,
+    convertPlainCarets = true
+  } = options;
+
   const stats = {
     invisibleRemoved: 0,
     nbspNormalized: 0,
+    specialSpacesNormalized: 0,
+    unicodeScriptsConverted: 0,
+    plainCaretsConverted: 0,
     delimitersNormalized: 0,
     sourcesCleaned: 0
   };
@@ -254,22 +453,30 @@ export function sanitizeText(rawText, options = {}) {
   let text = String(rawText ?? '');
   text = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 
-  // 1) Invisible characters
-  text = text.replace(INVISIBLE_RE, () => {
+  // 1) Invisible characters (full zero-width, bidi, soft hyphen, word joiner range)
+  text = text.replace(INVISIBLE_CHAR_RE, () => {
     stats.invisibleRemoved++;
     return '';
   });
 
-  // 2) NBSP -> regular space & raw HTML dash entities
-  text = text.replace(/\u00A0/g, () => {
+  // 2) All special/non-breaking spaces -> regular ASCII space (\u0020)
+  text = text.replace(SPECIAL_SPACE_RE, () => {
     stats.nbspNormalized++;
+    stats.specialSpacesNormalized++;
     return ' ';
   });
+
+  // Decode raw HTML dash & space entities if pasted from HTML source
   text = text
     .replace(/&mdash;|&#8212;|&#x2014;/gi, '—')
-    .replace(/&ndash;|&#8211;|&#x2013;/gi, '–');
+    .replace(/&ndash;|&#8211;|&#x2013;/gi, '–')
+    .replace(/&nbsp;|&#160;|&#x0*a0;/gi, () => {
+      stats.nbspNormalized++;
+      stats.specialSpacesNormalized++;
+      return ' ';
+    });
 
-  // 3) Protect code blocks/spans during math & citation repairs
+  // 3) Protect code blocks/spans during math, script & citation repairs
   text = protectCode(text, (body) => {
     let work = body;
 
@@ -291,8 +498,14 @@ export function sanitizeText(rawText, options = {}) {
     // Repair broken multi-line formulas (Q\n/\nA)
     work = repairBrokenMultilineFormulas(work);
 
-    // Repair bare undelimited LaTeX commands
+    // Repair bare undelimited LaTeX commands & standalone equation lines
     work = repairBareLatex(work);
+
+    // Convert raw Unicode sup/sub & plain caret notations in prose into native <sup>/<sub>
+    const scriptRes = normalizeScriptsInProse(work, { convertUnicodeScripts, convertPlainCarets });
+    work = scriptRes.text;
+    stats.unicodeScriptsConverted += scriptRes.unicodeConverted;
+    stats.plainCaretsConverted += scriptRes.caretsConverted;
 
     // Clean AI source badges
     if (cleanSources) {
@@ -318,7 +531,6 @@ export function htmlToStructuredMarkdown(html) {
   const raw = String(html ?? '');
   if (!raw.trim()) return '';
 
-  // Browser DOM path (accurate for nested HTML & KaTeX)
   if (typeof DOMParser !== 'undefined') {
     const doc = new DOMParser().parseFromString(`<div>${raw}</div>`, 'text/html');
     const root = doc.body.firstElementChild;
@@ -326,7 +538,6 @@ export function htmlToStructuredMarkdown(html) {
     return domNodeToMarkdown(root).replace(/\n{3,}/g, '\n\n').trim();
   }
 
-  // Fallback regex converter for Node/headless without DOMParser
   return raw
     .replace(/<span[^>]*class="[^"]*katex[^"]*"[^>]*>[\s\S]*?<annotation[^>]*encoding="application\/x-tex"[^>]*>([\s\S]*?)<\/annotation>[\s\S]*?<\/span>/gi, (_, tex) => `$${tex.trim()}$`)
     .replace(/<h1[^>]*>([\s\S]*?)<\/h1>/gi, '\n# $1\n')
@@ -334,12 +545,12 @@ export function htmlToStructuredMarkdown(html) {
     .replace(/<h3[^>]*>([\s\S]*?)<\/h3>/gi, '\n### $1\n')
     .replace(/<(strong|b)[^>]*>([\s\S]*?)<\/\1>/gi, '**$2**')
     .replace(/<(em|i)[^>]*>([\s\S]*?)<\/\1>/gi, '*$2*')
-    .replace(/<sup[^>]*>([\s\S]*?)<\/sup>/gi, '^($1)')
-    .replace(/<sub[^>]*>([\s\S]*?)<\/sub>/gi, '_($1)')
+    .replace(/<sup[^>]*>([\s\S]*?)<\/sup>/gi, '<sup>$1</sup>')
+    .replace(/<sub[^>]*>([\s\S]*?)<\/sub>/gi, '<sub>$1</sub>')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/p>/gi, '\n\n')
     .replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, '- $1\n')
-    .replace(/<[^>]+>/g, '')
+    .replace(/<(?!\/?(?:sup|sub)\b)[^>]+>/gi, '')
     .replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
@@ -357,7 +568,6 @@ function domNodeToMarkdown(node) {
 
   const tag = node.tagName.toLowerCase();
 
-  // KaTeX rendered span -> extract clean LaTeX from <annotation encoding="application/x-tex">
   if (node.classList?.contains('katex-display')) {
     const ann = node.querySelector('annotation[encoding="application/x-tex"]');
     if (ann) return `\n\n$$${ann.textContent.trim()}$$\n\n`;
@@ -366,7 +576,6 @@ function domNodeToMarkdown(node) {
     const ann = node.querySelector('annotation[encoding="application/x-tex"]');
     if (ann) return `$${ann.textContent.trim()}$`;
   }
-  // Skip invisible UI widgets inside cards (buttons, inline pin badges, etc.)
   if (node.classList?.contains('katex-html') || tag === 'button' || tag === 'script' || tag === 'style') {
     return '';
   }

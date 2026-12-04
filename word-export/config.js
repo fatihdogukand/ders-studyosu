@@ -1,18 +1,21 @@
 /**
- * Word Export Configuration Schema, localStorage Persistence & Ready Profiles
+ * Word Studio Configuration Schema, localStorage Persistence & Ready Profiles
  */
 
 export const STORAGE_KEY = 'sohbet_okulu_word_export_cfg_v1';
 
 export const DEFAULT_CONFIG = {
-  profile: 'akademik_tr',
+  profile: 'zero_trace_tr',
   fontFamily: 'Times New Roman',
   fontSizePt: 12,
   lineSpacing: 1.15,
   alignment: 'both', // 'both' (justify) | 'left'
   lang: 'tr-TR',
-  emDashMode: 'smart', // 'smart' | 'comma' | 'hyphen' | 'off'
+  emDashMode: 'smart', // 'smart' | 'comma' | 'colon' | 'hyphen' | 'off'
+  timesMode: 'symbol', // 'plain_x' | 'omml' | 'symbol' (DEFAULT_CONFIG keeps 'symbol' for backwards compat; zero_trace profiles use 'plain_x')
   normalizePunctuation: true,
+  convertUnicodeScripts: true,
+  convertPlainCarets: true,
   plainUnits: true,
   plainSciNotation: true,
   equationNumbers: false,
@@ -24,19 +27,48 @@ export const DEFAULT_CONFIG = {
 };
 
 export const PROFILES = {
-  akademik_tr: {
-    id: 'akademik_tr',
-    label: 'Akademik Rapor TR',
-    description: 'Times New Roman 12pt, 1.15 satır aralığı, iki yana yaslı, akıllı uzun tire ve birim temizliği.',
+  zero_trace_en: {
+    id: 'zero_trace_en',
+    label: 'Sıfır İz Akademik (EN)',
+    quickBar: true,
+    description: 'Times New Roman 12pt, en-US, sıfır görünmez karakter, düz x çarpı, yerel Word üs/alt simge ve OMML.',
     settings: {
-      profile: 'akademik_tr',
+      profile: 'zero_trace_en',
+      fontFamily: 'Times New Roman',
+      fontSizePt: 12,
+      lineSpacing: 1.15,
+      alignment: 'both',
+      lang: 'en-US',
+      emDashMode: 'smart',
+      timesMode: 'plain_x',
+      normalizePunctuation: true,
+      convertUnicodeScripts: true,
+      convertPlainCarets: true,
+      plainUnits: true,
+      plainSciNotation: true,
+      equationNumbers: false,
+      simplifyListBold: true,
+      stripBasicEnParens: false,
+      cleanSources: true
+    }
+  },
+  zero_trace_tr: {
+    id: 'zero_trace_tr',
+    label: 'Sıfır İz Akademik (TR)',
+    quickBar: true,
+    description: 'Times New Roman 12pt, tr-TR, iki yana yaslı, düz x çarpı, akıllı tire ve sıfır AI izi.',
+    settings: {
+      profile: 'zero_trace_tr',
       fontFamily: 'Times New Roman',
       fontSizePt: 12,
       lineSpacing: 1.15,
       alignment: 'both',
       lang: 'tr-TR',
       emDashMode: 'smart',
+      timesMode: 'plain_x',
       normalizePunctuation: true,
+      convertUnicodeScripts: true,
+      convertPlainCarets: true,
       plainUnits: true,
       plainSciNotation: true,
       equationNumbers: false,
@@ -48,6 +80,7 @@ export const PROFILES = {
   muhendislik_lab: {
     id: 'muhendislik_lab',
     label: 'Mühendislik Lab Raporu',
+    quickBar: true,
     description: 'Denklem numaralandırma (1), (2), birim + bilimsel üst simge indirgeme ve kaynak temizliği.',
     settings: {
       profile: 'muhendislik_lab',
@@ -57,7 +90,10 @@ export const PROFILES = {
       alignment: 'both',
       lang: 'tr-TR',
       emDashMode: 'smart',
+      timesMode: 'plain_x',
       normalizePunctuation: true,
+      convertUnicodeScripts: true,
+      convertPlainCarets: true,
       plainUnits: true,
       plainSciNotation: true,
       equationNumbers: true,
@@ -69,6 +105,7 @@ export const PROFILES = {
   sade_not: {
     id: 'sade_not',
     label: 'Sade Not',
+    quickBar: true,
     description: 'Calibri 11pt, sola hizalı, hızlı okunabilir ders notu düzeni.',
     settings: {
       profile: 'sade_not',
@@ -78,11 +115,40 @@ export const PROFILES = {
       alignment: 'left',
       lang: 'tr-TR',
       emDashMode: 'hyphen',
+      timesMode: 'symbol',
       normalizePunctuation: true,
+      convertUnicodeScripts: true,
+      convertPlainCarets: true,
       plainUnits: true,
       plainSciNotation: false,
       equationNumbers: false,
       simplifyListBold: false,
+      stripBasicEnParens: false,
+      cleanSources: true
+    }
+  },
+  // Legacy alias kept for full backwards compatibility
+  akademik_tr: {
+    id: 'akademik_tr',
+    label: 'Akademik Rapor TR',
+    quickBar: false,
+    description: 'Times New Roman 12pt, 1.15 satır aralığı, iki yana yaslı, akıllı uzun tire ve birim temizliği.',
+    settings: {
+      profile: 'akademik_tr',
+      fontFamily: 'Times New Roman',
+      fontSizePt: 12,
+      lineSpacing: 1.15,
+      alignment: 'both',
+      lang: 'tr-TR',
+      emDashMode: 'smart',
+      timesMode: 'symbol',
+      normalizePunctuation: true,
+      convertUnicodeScripts: true,
+      convertPlainCarets: true,
+      plainUnits: true,
+      plainSciNotation: true,
+      equationNumbers: false,
+      simplifyListBold: true,
       stripBasicEnParens: false,
       cleanSources: true
     }
@@ -91,7 +157,7 @@ export const PROFILES = {
 
 export function normalizeConfig(partial = {}) {
   const merged = { ...DEFAULT_CONFIG, ...(partial || {}) };
-  if (!['Times New Roman', 'Calibri'].includes(merged.fontFamily)) {
+  if (!['Times New Roman', 'Calibri', 'Arial', 'Cambria'].includes(merged.fontFamily)) {
     merged.fontFamily = 'Times New Roman';
   }
   const sz = Number(merged.fontSizePt);
@@ -101,10 +167,15 @@ export function normalizeConfig(partial = {}) {
   if (!['both', 'left'].includes(merged.alignment)) {
     merged.alignment = 'both';
   }
-  if (!['smart', 'comma', 'hyphen', 'off'].includes(merged.emDashMode)) {
+  if (!['smart', 'comma', 'colon', 'hyphen', 'off'].includes(merged.emDashMode)) {
     merged.emDashMode = 'smart';
   }
+  if (!['plain_x', 'omml', 'symbol'].includes(merged.timesMode)) {
+    merged.timesMode = 'plain_x';
+  }
   merged.lang = typeof merged.lang === 'string' && merged.lang.trim() ? merged.lang.trim() : 'tr-TR';
+  merged.convertUnicodeScripts = merged.convertUnicodeScripts !== false;
+  merged.convertPlainCarets = merged.convertPlainCarets !== false;
   return merged;
 }
 
@@ -129,7 +200,7 @@ export function loadConfig() {
   } catch (_) {
     // Ignore storage read errors in restricted environments
   }
-  return normalizeConfig(DEFAULT_CONFIG);
+  return applyProfile('zero_trace_tr', DEFAULT_CONFIG);
 }
 
 export function saveConfig(cfg) {
