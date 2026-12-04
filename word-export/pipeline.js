@@ -6,7 +6,7 @@
 
 import { normalizeConfig } from './config.js';
 import { sanitizeText } from './sanitizer.js';
-import { humanizeText, verifyNumericIntegrity } from './humanizer.js';
+import { humanizeText, verifyNumericIntegrity, countRemainingLongDashes } from './humanizer.js';
 import { classifyMath, MATH_LEVEL } from './math-classifier.js';
 import { convertLatexToOmml } from './omml-converter.js';
 import { buildDocxFromAst } from './docx-builder.js';
@@ -346,7 +346,8 @@ export function processTextForWord(rawText, rawConfig = {}) {
     ...sanitized.stats,
     ...humanized.stats,
     ...mathStats,
-    totalOmmlCount: mathStats.inlineOmmlCount + mathStats.displayOmmlCount
+    totalOmmlCount: mathStats.inlineOmmlCount + mathStats.displayOmmlCount,
+    remainingLongDashes: countRemainingLongDashes(preview.plainText)
   };
 
   return {

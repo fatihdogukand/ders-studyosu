@@ -40,34 +40,83 @@ function protectNonProse(text, fn) {
   return work.replace(/\uE010PROT_(\d+)\uE011/g, (_, idx) => slots[Number(idx)]);
 }
 
+// All Unicode long-dash lookalikes used by LLMs / PDFs / Word:
+// U+2014 (— em dash), U+2015 (― horizontal bar), U+2012 (‒ figure dash),
+// U+2E3A (⸺ two-em dash), U+2E3B (⸻ three-em dash), U+FE58 (﹘ small em dash)
+const LONG_DASH_RE = /[\u2014\u2015\u2012\u2E3A\u2E3B\uFE58]/g;
+
 /**
- * Clean em-dashes (U+2014) according to selected mode.
+ * Count any surviving long-dash characters or spaced prose en-dashes in final text.
+ */
+export function countRemainingLongDashes(text) {
+  const s = String(text ?? '');
+  const m1 = s.match(/[\u2014\u2015\u2012\u2E3A\u2E3B\uFE58]/g) || [];
+  const m2 = s.match(/(?<!\d)[ \t]+–[ \t]+(?!\d)/g) || [];
+  return m1.length + m2.length;
+}
+
+/**
+ * Clean all AI long dashes (—, ―, ‒, ⸺, ⸻, spaced en-dash " – ", spaced "--", prose " − ")
+ * according to selected mode so zero teacher-detectable AI dashes remain.
  */
 function cleanEmDashes(text, mode) {
   if (mode === 'off') return { text, count: 0 };
   let count = 0;
   let out = text;
 
+  // Normalize all long-dash variants & spaced prose dashes into canonical U+2014 first
+  out = out.replace(LONG_DASH_RE, '—');
+  // Spaced en-dash between words/clauses (e.g. "hata – etki – sonuç", NOT numeric range "2020–2025")
+  out = out.replace(/(?<=[^\d\s])[ \t]+–[ \t]+(?=[^\d\s])/g, ' — ');
+  // Spaced en-dash right after bold/paren/punctuation before word, or between word and number/formula
+  out = out.replace(/[ \t]+–[ \t]+(?=[A-Za-zÇĞİÖŞÜçğıöşü*"'(\uE010])/g, ' — ');
+  out = out.replace(/(?<=[A-Za-zÇĞİÖŞÜçğıöşü*)"'\uE011])[ \t]+–[ \t]+/g, ' — ');
+  // Spaced double hyphen in prose (not markdown horizontal rule "---" or table "| --- |")
+  out = out.replace(/(?<=[^\s|-])[ \t]+--[ \t]+(?=[^\s|-])/g, ' — ');
+  // Spaced mathematical minus U+2212 misused as prose dash between words
+  out = out.replace(/(?<=[A-Za-zÇĞİÖŞÜçğıöşü)\]])[ \t]+−[ \t]+(?=[A-Za-zÇĞİÖŞÜçğıöşü(\[])/g, ' — ');
+
   if (mode === 'smart') {
-    // 1) Paired parenthetical em-dashes on the same line: "A — ara cümle — B" -> "A, ara cümle, B"
-    out = out.replace(/[ \t]*—[ \t]*([^—\n]+?)[ \t]*—[ \t]*/g, (_, inner) => {
-      count += 2;
-      return `, ${inner.trim()}, `;
-    });
-
-    // 2) Single remaining em-dashes: context-aware ": " (after title/label/colon-like intro) vs ", " (clause continuation)
-    out = out.replace(/([^\n—]*?)[ \t]*—[ \t]*([^\n—]+)/g, (match, left, right) => {
+    // 0) Leading dash at line start -> standard bullet
+    out = out.replace(/^([ \t]*)—[ \t]+/gm, (_, ind) => {
       count += 1;
-      const trimmedLeft = left.trimEnd();
-      const trimmedRight = right.trimStart();
-      // If left side is short heading/term (<= 38 chars and no comma/period) or ends with bold, use ": "
-      const wordsLeft = trimmedLeft.replace(/[*_`#>-]/g, '').trim().split(/\s+/).filter(Boolean).length;
-      const useColon = (wordsLeft <= 4 && !/[.,;!?]$/.test(trimmedLeft)) || /\*\*$/.test(trimmedLeft);
-      const sep = useColon ? ': ' : ', ';
-      return `${trimmedLeft}${sep}${trimmedRight}`;
+      return `${ind}- `;
     });
 
-    // 3) Any leftover standalone em-dash (e.g. start/end of line)
+    // 1) Paired parenthetical dashes on the same line (loop for multiple pairs):
+    //    "A — ara cümle — B" -> "A, ara cümle, B"
+    const pairRe = /[ \t]*—[ \t]*([^—\n]+?)[ \t]*—[ \t]*/;
+    while (pairRe.test(out)) {
+      out = out.replace(pairRe, (_, inner) => {
+        count += 2;
+        return `, ${inner.trim()}, `;
+      });
+    }
+
+    // 2) Trailing dash at end of line -> remove cleanly
+    out = out.replace(/[ \t]*—[ \t]*(?=\n|$)/g, () => {
+      count += 1;
+      return '';
+    });
+
+    // 3) Single remaining mid-line dashes: context-aware ": " vs ", "
+    const singleRe = /([^\n—]+?)[ \t]*—[ \t]*([^\n—]+)/;
+    while (singleRe.test(out)) {
+      out = out.replace(singleRe, (match, left, right) => {
+        count += 1;
+        const trimmedLeft = left.trimEnd();
+        const trimmedRight = right.trimStart();
+        const cleanLeft = trimmedLeft.replace(/[*_`#>-]/g, '').trim();
+        const wordsLeft = cleanLeft.split(/\s+/).filter(Boolean).length;
+        const useColon =
+          (wordsLeft > 0 && wordsLeft <= 5 && !/[.,;!?]$/.test(cleanLeft)) ||
+          /\*\*$/.test(trimmedLeft);
+        const sep = useColon ? ': ' : ', ';
+        return `${trimmedLeft}${sep}${trimmedRight}`;
+      });
+    }
+
+    // 4) Final defensive sweep: guarantee zero surviving U+2014
     out = out.replace(/—/g, () => {
       count += 1;
       return ', ';
@@ -84,9 +133,11 @@ function cleanEmDashes(text, mode) {
     });
   }
 
-  // Tidy accidental double punctuation like ", ," or ", ."
+  // Tidy accidental punctuation artifacts
   out = out.replace(/,\s*,/g, ',');
   out = out.replace(/,\s*([.!?])/g, '$1');
+  out = out.replace(/:\s*:/g, ':');
+  out = out.replace(/[ \t]+([.,;:!?])/g, '$1');
   out = out.replace(/[ \t]{2,}/g, ' ');
 
   return { text: out, count };
@@ -230,7 +281,7 @@ export function humanizeText(inputText, config = {}) {
     enParensRemoved: 0
   };
 
-  const result = protectNonProse(String(inputText ?? ''), (prose) => {
+  let result = protectNonProse(String(inputText ?? ''), (prose) => {
     let work = prose;
 
     const emRes = cleanEmDashes(work, emDashMode);
@@ -258,11 +309,27 @@ export function humanizeText(inputText, config = {}) {
     return work;
   });
 
+  // Also clean any stray long dashes inside \text{...} inside math segments when emDashMode !== 'off'
+  if (emDashMode !== 'off' && LONG_DASH_RE.test(result)) {
+    result = result.replace(/\\text\{([^{}]+)\}/g, (m, inner) => {
+      if (!/[\u2014\u2015\u2012\u2E3A\u2E3B\uFE58]/.test(inner)) return m;
+      const cleanedInner = inner.replace(/[ \t]*[\u2014\u2015\u2012\u2E3A\u2E3B\uFE58][ \t]*/g, () => {
+        stats.emDashesCleaned++;
+        return emDashMode === 'hyphen' ? ' - ' : ', ';
+      });
+      return `\\text{${cleanedInner}}`;
+    });
+  }
+
   const numericCheck = verifyNumericIntegrity(inputText, result);
+  const remainingLongDashes = countRemainingLongDashes(result);
 
   return {
     text: result,
-    stats,
+    stats: {
+      ...stats,
+      remainingLongDashes
+    },
     numericCheck
   };
 }

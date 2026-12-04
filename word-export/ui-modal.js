@@ -40,6 +40,8 @@ let currentConfig = loadConfig();
 let activeSourceTab = 'note'; // 'note' | 'paste'
 let useSelectedCardsOnly = false;
 let passedSelectedBlockIds = new Set();
+let passedNote = null;
+let passedNotifyFn = null;
 let pasteRawText = '';
 let lastProcessed = null;
 let debounceTimer = null;
@@ -49,6 +51,31 @@ function injectModalStyles() {
   const style = document.createElement('style');
   style.id = 'wordExportModalStyles';
   style.textContent = `
+    #wordExportModal {
+      --we-paper: var(--bg-paper, var(--surface, #ffffff));
+      --we-subtle: var(--bg-subtle, var(--surface-2, #eef1ea));
+      --we-text: var(--text-main, var(--ink, #18241e));
+      --we-muted: var(--text-muted, var(--ink-soft, #5a6b62));
+      --we-border: var(--border-soft, var(--line, rgba(24, 36, 30, 0.12)));
+      --we-accent: var(--accent, #1e563f);
+      --we-accent-soft: var(--accent-soft, rgba(30, 86, 63, 0.11));
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      background: rgba(15, 18, 24, 0.58);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      box-sizing: border-box;
+      font-family: var(--font-body, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+      color: var(--we-text);
+    }
+    #wordExportModal.open {
+      display: flex;
+    }
     #wordExportModal .we-modal-box {
       max-width: 920px;
       width: 96vw;
@@ -58,6 +85,50 @@ function injectModalStyles() {
       gap: 12px;
       padding: 18px 20px;
       overflow: hidden;
+      background: var(--we-paper);
+      color: var(--we-text);
+      border: 1px solid var(--we-border);
+      border-radius: 16px;
+      box-shadow: 0 18px 48px rgba(15, 23, 42, 0.24);
+      box-sizing: border-box;
+    }
+    #wordExportModal .we-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    #wordExportModal .we-mini-btn {
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--we-border);
+      background: var(--we-subtle);
+      color: var(--we-text);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #wordExportModal .we-mini-btn:hover {
+      border-color: var(--we-accent);
+    }
+    #wordExportModal .we-action-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 10px;
+      border: 1px solid var(--we-border);
+      background: var(--we-subtle);
+      color: var(--we-text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #wordExportModal .we-action-btn:hover {
+      border-color: var(--we-accent);
     }
     .we-scroll-body {
       overflow-y: auto;
@@ -70,25 +141,25 @@ function injectModalStyles() {
       display: flex;
       gap: 6px;
       flex-wrap: wrap;
-      border-bottom: 1px solid var(--border-soft);
+      border-bottom: 1px solid var(--we-border);
       padding-bottom: 8px;
     }
     .we-tab-btn {
       padding: 7px 13px;
       border-radius: 9px;
-      border: 1px solid var(--border-soft);
-      background: var(--bg-subtle);
-      color: var(--text-main);
-      font-family: var(--font-body);
+      border: 1px solid var(--we-border);
+      background: var(--we-subtle);
+      color: var(--we-text);
+      font-family: inherit;
       font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
       transition: all 150ms ease;
     }
     .we-tab-btn.active {
-      background: var(--accent);
+      background: var(--we-accent);
       color: #fff;
-      border-color: var(--accent);
+      border-color: var(--we-accent);
     }
     .we-profile-bar {
       display: flex;
@@ -96,7 +167,7 @@ function injectModalStyles() {
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      background: var(--bg-subtle);
+      background: var(--we-subtle);
       padding: 9px 12px;
       border-radius: 11px;
     }
@@ -109,17 +180,18 @@ function injectModalStyles() {
     .we-pill {
       padding: 5px 11px;
       border-radius: 99px;
-      border: 1px solid var(--border-soft);
-      background: var(--bg-paper);
-      color: var(--text-main);
+      border: 1px solid var(--we-border);
+      background: var(--we-paper);
+      color: var(--we-text);
+      font-family: inherit;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
     }
     .we-pill.active {
-      background: var(--accent);
+      background: var(--we-accent);
       color: #fff;
-      border-color: var(--accent);
+      border-color: var(--we-accent);
     }
     .we-settings-grid {
       display: grid;
@@ -127,7 +199,7 @@ function injectModalStyles() {
       gap: 8px 12px;
       padding: 10px 12px;
       border-radius: 10px;
-      background: var(--bg-subtle);
+      background: var(--we-subtle);
       font-size: 12px;
     }
     .we-settings-grid label {
@@ -135,17 +207,17 @@ function injectModalStyles() {
       align-items: center;
       gap: 6px;
       cursor: pointer;
-      color: var(--text-main);
+      color: var(--we-text);
     }
     .we-settings-grid select,
     .we-settings-grid input[type="number"] {
-      background: var(--bg-paper);
-      color: var(--text-main);
-      border: 1px solid var(--border-soft);
+      background: var(--we-paper);
+      color: var(--we-text);
+      border: 1px solid var(--we-border);
       border-radius: 7px;
       padding: 4px 7px;
       font-size: 12px;
-      font-family: var(--font-body);
+      font-family: inherit;
     }
     .we-field-col {
       display: flex;
@@ -154,7 +226,7 @@ function injectModalStyles() {
     }
     .we-field-col span {
       font-weight: 600;
-      color: var(--text-muted);
+      color: var(--we-muted);
       font-size: 11px;
     }
     .we-source-box {
@@ -170,7 +242,7 @@ function injectModalStyles() {
       gap: 8px;
       padding: 9px 12px;
       border-radius: 10px;
-      background: var(--bg-subtle);
+      background: var(--we-subtle);
       font-size: 12.5px;
     }
     .we-textarea {
@@ -180,10 +252,10 @@ function injectModalStyles() {
       resize: vertical;
       padding: 10px 12px;
       border-radius: 10px;
-      border: 1px solid var(--border-soft);
-      background: var(--bg-paper);
-      color: var(--text-main);
-      font-family: var(--font-mono);
+      border: 1px solid var(--we-border);
+      background: var(--we-paper);
+      color: var(--we-text);
+      font-family: var(--font-mono, monospace);
       font-size: 12.5px;
       line-height: 1.5;
       box-sizing: border-box;
@@ -201,9 +273,9 @@ function injectModalStyles() {
       border-radius: 99px;
       font-size: 11.5px;
       font-weight: 600;
-      background: var(--accent-soft);
-      color: var(--accent);
-      border: 1px solid var(--border-soft);
+      background: var(--we-accent-soft);
+      color: var(--we-accent);
+      border: 1px solid var(--we-border);
     }
     .we-stat-badge.ok {
       background: rgba(22, 163, 74, 0.13);
@@ -223,7 +295,7 @@ function injectModalStyles() {
       line-height: 1.45;
     }
     .we-preview-wrap {
-      border: 1px solid var(--border-soft);
+      border: 1px solid var(--we-border);
       border-radius: 11px;
       background: #ffffff;
       color: #111827;
@@ -244,7 +316,7 @@ function injectModalStyles() {
       flex-wrap: wrap;
       gap: 8px;
       padding-top: 8px;
-      border-top: 1px solid var(--border-soft);
+      border-top: 1px solid var(--we-border);
     }
     .we-actions {
       display: flex;
@@ -252,9 +324,9 @@ function injectModalStyles() {
       flex-wrap: wrap;
     }
     .we-btn-primary {
-      background: var(--accent) !important;
+      background: var(--we-accent) !important;
       color: #fff !important;
-      border-color: var(--accent) !important;
+      border-color: var(--we-accent) !important;
       font-weight: 700;
     }
     @media (max-width: 640px) {
@@ -276,6 +348,9 @@ function injectModalStyles() {
 }
 
 function getActiveNoteContext() {
+  if (passedNote) {
+    return { note: passedNote, selectedIds: new Set(passedSelectedBlockIds) };
+  }
   try {
     const appDb = typeof window.getAppDb === 'function' ? window.getAppDb() : null;
     if (!appDb || !Array.isArray(appDb.notes) || !appDb.notes.length) {
@@ -310,6 +385,10 @@ function getCurrentSourceText() {
 }
 
 function notifyUser(msg) {
+  if (typeof passedNotifyFn === 'function') {
+    passedNotifyFn(msg);
+    return;
+  }
   if (typeof window.showStudioToast === 'function') {
     window.showStudioToast(msg, null, null, 3800);
   } else {
@@ -331,9 +410,9 @@ function ensureModalDom() {
   backdrop.id = 'wordExportModal';
   backdrop.innerHTML = `
     <div class="modal-box we-modal-box" role="dialog" aria-modal="true" aria-label="Word ve Bilimsel Denklem Dışa Aktarma">
-      <div class="modal-head" style="margin-bottom:0;">
+      <div class="modal-head we-head" style="margin-bottom:0;">
         <strong style="font-size:15px;">📘 Humanize Word &amp; Bilimsel Denklem (OMML)</strong>
-        <button type="button" class="card-mini-btn" id="weCloseBtn">✕ Kapat</button>
+        <button type="button" class="card-mini-btn we-mini-btn" id="weCloseBtn">✕ Kapat</button>
       </div>
 
       <div class="we-tabs">
@@ -350,7 +429,7 @@ function ensureModalDom() {
               `<button type="button" class="we-pill" data-profile="${p.id}" title="${p.description}">${p.label}</button>`
             ).join('')}
           </div>
-          <button type="button" class="card-mini-btn" id="weToggleSettingsBtn">⚙ İnce Ayarlar ▾</button>
+          <button type="button" class="card-mini-btn we-mini-btn" id="weToggleSettingsBtn">⚙ İnce Ayarlar ▾</button>
         </div>
 
         <div class="we-settings-grid" id="weSettingsPanel" style="display:none;">
@@ -423,8 +502,8 @@ function ensureModalDom() {
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <span style="font-size:12px;color:var(--text-muted);">ChatGPT / Claude / Gemini veya PDF'ten kopyalanmış bozuk metni doğrudan yapıştırın:</span>
             <div style="display:flex;gap:6px;">
-              <button type="button" class="card-mini-btn" id="weLoadDemoBtn">🧪 Örnek Lab Metni Yükle</button>
-              <button type="button" class="card-mini-btn" id="weClearPasteBtn">🧹 Temizle</button>
+              <button type="button" class="card-mini-btn we-mini-btn" id="weLoadDemoBtn">🧪 Örnek Lab Metni Yükle</button>
+              <button type="button" class="card-mini-btn we-mini-btn" id="weClearPasteBtn">🧹 Temizle</button>
             </div>
           </div>
           <textarea class="we-textarea" id="wePasteInput" placeholder="Örn: Çapı $3.84\text{ cm}$, sıcaklık $25\ ^\circ\text{C}$... $$k = \frac{Q \cdot \mu \cdot L}{A \cdot \Delta P}$$"></textarea>
@@ -447,10 +526,10 @@ function ensureModalDom() {
       </div>
 
       <div class="we-footer">
-        <span style="font-size:11.5px;color:var(--text-muted);">%100 istemci taraflı · Sunucusuz · Gerçek düzenlenebilir OMML denklemler</span>
+        <span style="font-size:11.5px;color:var(--we-muted);">%100 istemci taraflı · Sunucusuz · Gerçek düzenlenebilir OMML denklemler</span>
         <div class="we-actions">
-          <button type="button" class="tool-btn" id="weCopyWordBtn">📋 Word İçin Kopyala (Ctrl+V)</button>
-          <button type="button" class="tool-btn we-btn-primary" id="weDownloadDocxBtn">📥 .docx Olarak İndir</button>
+          <button type="button" class="tool-btn we-action-btn" id="weCopyWordBtn">📋 Word İçin Kopyala (Ctrl+V)</button>
+          <button type="button" class="tool-btn we-action-btn we-btn-primary" id="weDownloadDocxBtn">📥 .docx Olarak İndir</button>
         </div>
       </div>
     </div>
@@ -458,9 +537,14 @@ function ensureModalDom() {
 
   document.body.appendChild(backdrop);
 
-  // Backdrop click to close
+  // Backdrop click & Escape key to close
   backdrop.addEventListener('click', (e) => {
     if (e.target === backdrop) closeWordExportModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && backdrop.classList.contains('open')) {
+      closeWordExportModal();
+    }
   });
 
   // Close button
@@ -669,8 +753,12 @@ function refreshPreview() {
     ? `<span class="we-stat-badge ok">✅ Sayısal doğrulama: Tam (${res.numericCheck.afterCount} değer)</span>`
     : `<span class="we-stat-badge warn">⚠️ Sayısal doğrulama: Eksik (${res.numericCheck.missing.join(', ')})</span>`;
 
+  const dashBadge = res.stats.remainingLongDashes === 0
+    ? `<span class="we-stat-badge ok">✂️ ${res.stats.emDashesCleaned} uzun tire temizlendi (0 kaldı)</span>`
+    : `<span class="we-stat-badge warn">⚠️ ${res.stats.remainingLongDashes} uzun tire kaldı (Tire modu: ${currentConfig.emDashMode})</span>`;
+
   statsBar.innerHTML = [
-    `<span class="we-stat-badge">✂️ ${res.stats.emDashesCleaned} uzun tire temizlendi</span>`,
+    dashBadge,
     `<span class="we-stat-badge">📏 ${res.stats.unitsFlattened} birim düz metne indirildi</span>`,
     `<span class="we-stat-badge">∑ ${res.stats.totalOmmlCount} denklem Word OMML'e çevrildi</span>`,
     res.stats.sourcesCleaned > 0 ? `<span class="we-stat-badge">🧹 ${res.stats.sourcesCleaned} AI kaynak etiketi silindi</span>` : '',
@@ -689,6 +777,8 @@ function refreshPreview() {
 
 export function openWordExportModal(options = {}) {
   const modal = ensureModalDom();
+  passedNote = options.note || null;
+  passedNotifyFn = typeof options.notify === 'function' ? options.notify : null;
   passedSelectedBlockIds = options.selectedBlockIds instanceof Set
     ? new Set(options.selectedBlockIds)
     : (Array.isArray(options.selectedBlockIds) ? new Set(options.selectedBlockIds) : new Set());

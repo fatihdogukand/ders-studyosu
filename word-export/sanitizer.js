@@ -260,11 +260,14 @@ export function sanitizeText(rawText, options = {}) {
     return '';
   });
 
-  // 2) NBSP -> regular space
+  // 2) NBSP -> regular space & raw HTML dash entities
   text = text.replace(/\u00A0/g, () => {
     stats.nbspNormalized++;
     return ' ';
   });
+  text = text
+    .replace(/&mdash;|&#8212;|&#x2014;/gi, '—')
+    .replace(/&ndash;|&#8211;|&#x2013;/gi, '–');
 
   // 3) Protect code blocks/spans during math & citation repairs
   text = protectCode(text, (body) => {

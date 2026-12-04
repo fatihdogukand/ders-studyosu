@@ -201,7 +201,26 @@ export async function runAllVerifications({ includeUiTest = false } = {}) {
     // Bare undelimited LaTeX repair check
     const bareRes = await exportTextToDocx('Oran \\frac{Q}{A}, gradyan \\Delta P / L ve katsayı 2.485 \\times 10^{-2}.', DEFAULT_CONFIG);
     assert(bareRes.documentXml.includes('<m:f>') && bareRes.documentXml.includes('<w:vertAlign w:val="superscript"/>'), 'Ayraçsız çıplak LaTeX onarımı başarısız!');
-    return `${res.stats.emDashesCleaned} uzun tire, ${res.stats.sourcesCleaned} kaynak rozeti temizlendi; bozuk formül, çıplak LaTeX & KaTeX ikizi doğrulandı`;
+
+    // Exhaustive AI Dash Stress Test (—, ―, ‒, ⸺, ⸻, spaced –, spaced --, prose −, &mdash;, no-space, triple, EOL, \text{})
+    const dashTorture = [
+      'İlk cümle — ara açıklama — ve ikinci — üçüncü — devamı.',
+      'Horizontal bar ― test ― cümlesi ve figür tire ‒ deneme.',
+      'Çift em ⸺ ve üçlü em ⸻ tireleri ile bitişik—tire.',
+      'Boşluklu kısa tire – ara söz – devamı ve 2020–2025 aralığı.',
+      'Çift kısa tire -- açıklama ve eksi − prose ve &mdash; entity.',
+      'Satır sonu —',
+      '— Satır başı madde',
+      'Kısa Başlık — detay açıklaması ve $x_{\\text{hata — etki}}$'
+    ].join('\n');
+    const dashDoc = await exportTextToDocx(dashTorture, DEFAULT_CONFIG);
+    assert(dashDoc.stats.remainingLongDashes === 0, `Uzun tire sızıntısı! Kalan: ${dashDoc.stats.remainingLongDashes} -> ${dashDoc.plainText}`);
+    const dashXmlText = extractDocXmlText(dashDoc.documentXml);
+    assert(!/[\u2014\u2015\u2012\u2E3A\u2E3B\uFE58]/.test(dashXmlText), `document.xml içinde uzun tire kaldı: ${dashXmlText}`);
+    assert(!/(?<!\d)[ \t]+–[ \t]+(?!\d)/.test(dashXmlText), `document.xml içinde boşluklu en-dash kaldı: ${dashXmlText}`);
+    assert(dashXmlText.includes('2020-2025'), 'Sayısal aralık 2020-2025 korunmalıydı');
+
+    return `${res.stats.emDashesCleaned} + ${dashDoc.stats.emDashesCleaned} uzun tire (0 kaldı), tüm AI tire türevleri, bozuk formül & KaTeX doğrulandı`;
   });
 
   // TEST 6 — Gerçek .docx ve XML Geçerliliği
