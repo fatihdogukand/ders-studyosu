@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143528" />
-  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.9.2</title>
+  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.10.0</title>
 
   <!-- 8 Eğitim & Okuma Yazı Tipi (Offline'da sistem fontlarına sorunsuz düşer) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -40,7 +40,7 @@
           </div>
           <div>
             <div class="brand-title">Sohbet Okulu</div>
-            <div class="brand-sub">Ders stüdyosu · v4.9.2</div>
+            <div class="brand-sub">Ders stüdyosu · v4.10.0</div>
           </div>
         </div>
         <button class="sidebar-collapse-icon" onclick="toggleSidebar()" title="Sol Paneli Daralt">◧</button>
@@ -94,6 +94,7 @@
         </div>
         <div class="sb-footer-body" id="sbFooterBody">
           <button class="sb-footer-link" onclick="openTransferModal()">⇄ Aktarım araçları (.html / .pdf / .docx)</button>
+          <button class="sb-footer-link" onclick="openWordExportModal()">📘 Humanize Word &amp; OMML (.docx)</button>
           <button class="sb-footer-link" onclick="openBackupModal()">⚙ Yedek ve sürüm notları</button>
 
           <div class="account-bottom-card">
@@ -146,6 +147,7 @@
           <button class="tool-btn" onclick="moveSelectedBlocksGroup(1)">⬇ Aşağı Taşı</button>
           <button class="tool-btn" onclick="copySelectedStudioCards()">📋 Kartları Kopyala</button>
           <button class="tool-btn active" onclick="openSendBlocksToNoteModal([...selectedBlockIds])">📤 Başka Nota Gönder</button>
+          <button class="tool-btn" onclick="openWordExportModal({ selectedOnly: true })">📘 Word (.docx)</button>
           <button class="tool-btn" onclick="sendSelectedBlocksToQuickPool()">⚡ Hızlı Nota At</button>
           <button class="tool-btn btn-danger-soft" onclick="deleteSelectedBlocks()">🗑 Seçilenleri Sil</button>
           <button class="tool-btn" onclick="clearBlockSelection()">✕ Temizle</button>
@@ -225,6 +227,10 @@
 
             <button class="reading-tool-row" onclick="exportActiveNoteHtml()">
               <span>📄 Notu HTML indir / paylaş</span>
+            </button>
+
+            <button class="reading-tool-row" onclick="openWordExportModal()">
+              <span>📘 Word / OMML Dışa Aktar (.docx)</span>
             </button>
 
             <button class="reading-tool-row" onclick="toggleGlobalPremises()">
@@ -443,11 +449,11 @@
     </div>
   </div>
 
-  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.9.2) -->
+  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.10.0) -->
   <div class="modal-backdrop" id="backupModal">
     <div class="modal-box" style="max-width:680px;">
       <div class="modal-head">
-        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.9.2)</strong>
+        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.10.0)</strong>
         <button class="card-mini-btn" onclick="closeModal('backupModal')">✕ Kapat</button>
       </div>
 
@@ -492,7 +498,12 @@
         <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📜 Sürüm Notları (Son 3 Güncelleme)</div>
 
         <div class="changelog-item">
-          <span class="changelog-ver">v4.9.2 — Modüler Kart Aktarım Ayrımı, Otomatik Denetim &amp; Tek Klasör GitHub Yayın Altyapısı (Güncel)</span>
+          <span class="changelog-ver">v4.10.0 — Humanize Word &amp; Bilimsel Denklem (OMML) Dışa Aktarma Modülü (Güncel)</span>
+          İzole <code>word-export/</code> Vanilla ES modülleriyle %100 istemci taraflı, sunucusuz Word çıktısı eklendi: AI izleri (<code>—</code> uzun tire, PDF/kaynak rozetleri, görünmez karakterler) temizlenir; sayı+birim ifadeleri düz gövde metnine, bilimsel gösterimler (<code>10⁻²</code>, <code>R²</code>) gerçek Word üst simgesine, formüller ise düzenlenebilir Office Math (<code>&lt;m:oMath&gt;</code> / <code>&lt;m:oMathPara&gt;</code>) ve saf MathML panosuna çevrilerek <code>.docx</code> veya <code>Ctrl+V</code> olarak aktarılır.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.9.2 — Modüler Kart Aktarım Ayrımı, Otomatik Denetim &amp; Tek Klasör GitHub Yayın Altyapısı</span>
           Orijinal kart kopyala/yapıştır, başka nota gönder/taşı ve akıllı HTML temizleyici <code>js/card-transfer.js</code> modülüne ayrıldı; <code>sw.js</code> önbelleği ve <code>kontrol_et.ps1</code> şablon kaçış denetimi güçlendirildi; her güncellemede otomatik tazelenen temiz <code>UPLOAD_EDILECEK/</code> yayın klasörü kuruldu.
         </div>
 
@@ -501,14 +512,13 @@
           Hızlı yenilemelerde <code>IndexedDB</code> / <code>localStorage</code> zaman damgası karşılaştırması eklendi; klasör ve notların sabitli/sabitsiz sınırlar arasında çift yönlü sürüklenmesi ve çoklu cihaz sıra damgası düzeltildi; not içi arama vurgularının (<code>mark.search-hit</code>) kayda sızması önlendi; kopyalanan satır içi kutuların buton onarımı, <strong>⛶ Odak</strong> modunun satır içi pin desteği ve bağımsız HTML çıktısının noktasal pin/öncül araçları tamamlandı.
         </div>
 
+        <details style="margin-top:8px;">
+          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.9.0 → v1.0.0)</summary>
+          <div style="margin-top:8px;">
         <div class="changelog-item">
           <span class="changelog-ver">v4.9.0 — Modüler Dosya Mimarisi &amp; Hızlı Önbellek Yapısı</span>
           11.491 satırlık tekil yapı hiçbir özellik kaybedilmeden <code>styles.css</code> ve <code>js/</code> altındaki odaklı modüllere ayrıldı; bağımsız HTML çıktısı için canlı CSS köprüsü (<code>getLiveAppCssText</code>) ve PWA modül önbelleği güncellendi.
         </div>
-
-        <details style="margin-top:8px;">
-          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.8.1 → v1.0.0)</summary>
-          <div style="margin-top:8px;">
         <div class="changelog-item">
           <span class="changelog-ver">v4.8.1 — Template String Kaçış (Octal Escape) Sözdizimi Düzeltmesi</span>
           Bağımsız HTML çıktısı (<code>buildStandaloneNoteHtml</code>) içindeki <code>stripHtml()</code> şablon metninde yer alan <code>\1</code>, <code>\b</code>, <code>\s</code> kaçış karakterlerinin ana betikte <code>SyntaxError</code> üretmesine yol açan hata giderildi; uygulama açılışı ve Service Worker önbelleği yenilendi.
@@ -759,6 +769,7 @@
   </div>
 
   <script type="module" src="./cloud.js"></script>
+  <script type="module" src="./word-export/ui-modal.js"></script>
   <script defer src="./js/core.js"></script>
   <script defer src="./js/sidebar.js"></script>
   <script defer src="./js/editor.js"></script>

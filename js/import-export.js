@@ -1049,6 +1049,17 @@
       shareOrDownloadHtmlFile(htmlContent, `${safeFile}_${dateStr}.html`, note.title || 'Ders Notu');
     }
 
+    function openWordExportModal(opts = {}) {
+      const merged = { ...opts, selectedBlockIds: new Set(selectedBlockIds) };
+      if (typeof window.__wordExportOpen === 'function') {
+        window.__wordExportOpen(merged);
+      } else {
+        import('./word-export/ui-modal.js')
+          .then(m => m.openWordExportModal(merged))
+          .catch(err => showLocalNotice('Word dışa aktarma modülü yüklenemedi: ' + (err?.message || err)));
+      }
+    }
+
     function exportJsonBackup() {
       const dateStr = new Date().toISOString().slice(0, 10);
       downloadBlob(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }), `SohbetOkulu_Yedek_${dateStr}.json`);

@@ -450,7 +450,7 @@ export function openBridgePanel() {
   const extDesc = document.createElement('div');
   extDesc.className = 'cloud-item-meta';
   extDesc.textContent =
-    '?incoming=1&tid=... -> STUDIO_READY -> IMPORT_NOTE sözleşmesi eklenti/export.js ile tam uyumludur; orijinal v4.9.2 dosyalarına dokunulmaz. KaTeX formülleri ve gömülü görseller otomatik olarak NE kartlarına dönüştürülür.';
+    'Eklenti v4.7.0 ile üst çubuktan ⚡ Neon (varsayılan) veya 📘 Klasik hedefi seçilebilir. Eklenti yalnızca Gemini, NotebookLM, ChatGPT veya Claude sekmelerinde Chrome araç çubuğundaki Sohbet Okulu simgesine tıklayınca açılır. Güncelledikten sonra chrome://extensions sayfasından eklentiyi Yenile (↻) ile tazeleyin.';
 
   const extActions = document.createElement('div');
   extActions.className = 'cloud-actions';

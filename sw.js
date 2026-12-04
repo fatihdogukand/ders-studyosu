@@ -1,4 +1,4 @@
-const CACHE = 'sohbet-okulu-v4.9.2';
+const CACHE = 'sohbet-okulu-v4.10.0';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -12,7 +12,19 @@ const CORE_ASSETS = [
   './js/layout-print.js',
   './js/media-tools.js',
   './js/standalone-export.js',
-  './js/import-export.js'
+  './js/import-export.js',
+  './word-export/config.js',
+  './word-export/sanitizer.js',
+  './word-export/math-classifier.js',
+  './word-export/humanizer.js',
+  './word-export/omml-converter.js',
+  './word-export/docx-builder.js',
+  './word-export/clipboard-exporter.js',
+  './word-export/pipeline.js',
+  './word-export/ui-modal.js',
+  './word-export/vendor/zip-esm.js',
+  './word-export/vendor/latex-to-mathml.js',
+  './word-export/vendor/mathml-to-omml.js'
 ];
 const CDN_ASSETS = [
   'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css',
