@@ -4,7 +4,35 @@
   }
 
   const STUDIO_ORIGIN = 'https://fatihdogukand.github.io';
-  const STUDIO_URL = `${STUDIO_ORIGIN}/ders-studyosu/`;
+  const STUDIO_TARGETS = {
+    neon: {
+      id: 'neon',
+      shortLabel: '⚡ Neon',
+      name: 'Neon Edition',
+      url: `${STUDIO_ORIGIN}/ders-studyosu/claude-analiz-neon-edition/`
+    },
+    classic: {
+      id: 'classic',
+      shortLabel: '📘 Klasik',
+      name: 'Klasik Stüdyo',
+      url: `${STUDIO_ORIGIN}/ders-studyosu/`
+    }
+  };
+  const TARGET_STORAGE_KEY = 'sohbet_okulu_ext_target';
+  const loadSavedTarget = () => {
+    try {
+      const v = localStorage.getItem(TARGET_STORAGE_KEY);
+      if (v === 'classic' || v === 'neon') return v;
+    } catch (e) {}
+    return 'neon';
+  };
+  let activeTargetKey = loadSavedTarget();
+  const getActiveTarget = () => STUDIO_TARGETS[activeTargetKey] || STUDIO_TARGETS.neon;
+  const setActiveTarget = (key) => {
+    if (!STUDIO_TARGETS[key]) return;
+    activeTargetKey = key;
+    try { localStorage.setItem(TARGET_STORAGE_KEY, key); } catch (e) {}
+  };
 
   const escapeHtml = (str) => String(str || '')
     .replace(/&/g, '&amp;')
@@ -37,7 +65,10 @@
       return ['[data-message-author-role]', 'article'];
     }
     if (kind === 'claude') {
-      return ['[data-testid*="message"]', '.font-claude-message, .font-user-message'];
+      return [
+        '[data-testid="user-message"], [data-testid*="message"]',
+        '.font-claude-response, .font-claude-message, .font-user-message'
+      ];
     }
     return [
       'user-query, model-response',
@@ -625,7 +656,8 @@
 
     const tid = 'ext_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
     const params = new URLSearchParams({ incoming: '1', tid });
-    const studioWin = window.open(`${STUDIO_URL}?${params.toString()}`, '_blank');
+    const targetInfo = getActiveTarget();
+    const studioWin = window.open(`${targetInfo.url}?${params.toString()}`, '_blank');
     if (!studioWin) {
       alert('Açılır pencere tarayıcı tarafından engellendi. Bu site için açılır pencerelere izin verin.');
       return;
@@ -742,6 +774,20 @@
         display: inline-grid; place-items: center; font-size: 13px;
       }
       #sohbet-okulu-ext-bar button.so-icon-btn:hover { background: rgba(255,255,255,0.2); color: #fff; }
+      #sohbet-okulu-ext-bar .so-target-switch {
+        display: inline-flex; align-items: center; gap: 2px;
+        background: rgba(0,0,0,0.26); border: 1px solid rgba(255,255,255,0.14);
+        border-radius: 9px; padding: 2px;
+      }
+      #sohbet-okulu-ext-bar .so-target-btn {
+        border: none; background: transparent; color: #b7d0c3;
+        height: 24px; padding: 0 8px; border-radius: 7px;
+        font-family: inherit; font-size: 11px; font-weight: 600; cursor: pointer;
+        transition: background 140ms ease, color 140ms ease;
+      }
+      #sohbet-okulu-ext-bar .so-target-btn.active {
+        background: #d9e89c; color: #143528; font-weight: 700;
+      }
       #sohbet-okulu-ext-bar.minimized .so-actions { display: none; }
     `;
     document.head.appendChild(st);
@@ -766,6 +812,10 @@
         </div>
       </div>
       <div style="display:flex;gap:5px;align-items:center;">
+        <div class="so-target-switch" role="group" aria-label="Hedef Uygulama Sürümü">
+          <button class="so-target-btn" id="soBtnTargetNeon" type="button" title="Neon Edition'a gönder (/claude-analiz-neon-edition/)">⚡ Neon</button>
+          <button class="so-target-btn" id="soBtnTargetClassic" type="button" title="Klasik Stüdyo'ya gönder (/ders-studyosu/)">📘 Klasik</button>
+        </div>
         <button class="so-icon-btn" id="soBtnMin" title="Küçült / Genişlet">▾</button>
         <button class="so-icon-btn" id="soBtnClose" title="Kapat">✕</button>
       </div>
@@ -780,6 +830,8 @@
   `;
 
   const statusEl = bar.querySelector('#soExtStatus');
+  const btnTargetNeon = bar.querySelector('#soBtnTargetNeon');
+  const btnTargetClassic = bar.querySelector('#soBtnTargetClassic');
   const btnMin = bar.querySelector('#soBtnMin');
   const btnClose = bar.querySelector('#soBtnClose');
   const btnLoadAll = bar.querySelector('#soBtnLoadAll');
@@ -813,13 +865,22 @@
     btnPick.textContent = pickMode ? `☑️ Seçim Açık (${selCards.length})` : (selCards.length ? `☑️ Seçili (${selCards.length})` : '☑️ Mesaj Seç');
     btnPick.classList.toggle('warn', pickMode);
 
+    const targetInfo = getActiveTarget();
+    btnTargetNeon.classList.toggle('active', targetInfo.id === 'neon');
+    btnTargetClassic.classList.toggle('active', targetInfo.id === 'classic');
+
     if (selCards.length > 0) {
-      btnSend.textContent = `📩 Nota Ekle (${selCards.length})`;
+      btnSend.textContent = targetInfo.id === 'neon'
+        ? `📩 Neon Nota Ekle (${selCards.length})`
+        : `📩 Klasiğe Ekle (${selCards.length})`;
       btnDownload.textContent = `📥 Seçileni İndir (${selCards.length})`;
     } else {
-      btnSend.textContent = `🚀 Stüdyoya Gönder (${allCards.length})`;
+      btnSend.textContent = targetInfo.id === 'neon'
+        ? `🚀 Neon'a Gönder (${allCards.length})`
+        : `🚀 Klasiğe Gönder (${allCards.length})`;
       btnDownload.textContent = `📥 HTML İndir (${allCards.length})`;
     }
+    btnSend.title = `${targetInfo.name} (${targetInfo.url}) uygulamasına gönder`;
   };
 
   const toggleTurnSelection = (el) => {
@@ -853,6 +914,16 @@
     toggleTurnSelection(hit);
   };
   document.addEventListener('click', onPageClickForPick, true);
+
+  btnTargetNeon.onclick = () => {
+    setActiveTarget('neon');
+    refreshBarUI();
+  };
+
+  btnTargetClassic.onclick = () => {
+    setActiveTarget('classic');
+    refreshBarUI();
+  };
 
   btnMin.onclick = () => {
     const min = bar.classList.toggle('minimized');

@@ -2,12 +2,19 @@
 
 ## Eklenti Kapsamı ve Bağlantı Kuralları
 * **Hedef Platformlar:** Gemini (`gemini.google.com`), NotebookLM (`notebook.google.com` / `notebooklm.google.com`) (ek olarak ChatGPT ve Claude sohbet sayfaları)
-* **Ana Uygulama Köprüsü:** Sohbet Okulu (`https://fatihdogukand.github.io/ders-studyosu/?incoming=1&tid=...`) ile `STUDIO_READY` ve `IMPORT_NOTE` mesajlaşması; yerel veri anahtarı `ders_studyosu_db_v1` ve `cloud.js` senkronizasyonuyla uyumlu çıktı üretimi
+* **Ana Uygulama Köprüsü:** Sohbet Okulu Neon Edition (`https://fatihdogukand.github.io/ders-studyosu/claude-analiz-neon-edition/?incoming=1&tid=...`) ve Klasik Stüdyo (`https://fatihdogukand.github.io/ders-studyosu/?incoming=1&tid=...`) ile `STUDIO_READY` ve `IMPORT_NOTE` mesajlaşması; yerel veri ve bulut senkronizasyonuyla uyumlu çıktı üretimi
 * **İçerik ve Boyut Kuralları:** KaTeX formülleri (`+ mhchem`), tablolar, listeler ve `A–E` şıkları bozulmamalı; dev Base64 gömme yapılmamalı; sohbet başlığı ve tarihle (`Konu_Basligi_YYYY-AA-GG.html`) dosya adı üretilmeli
 
 ---
 
 ## Güncelleme Kayıtları
+
+### [Kayıt 2 — Neon Edition Hedef Desteği (`⚡ Neon` / `📘 Klasik`) & Claude Seçici Güncellemesi] — 2026-12-04
+* **Tarih / Sürüm:** 2026-12-04 · Eklenti `v4.7.0`
+* **Neon Edition Uyumluluğu (`eklenti/export.js`, `eklenti/manifest.json`):**
+  * Sabit `STUDIO_URL` yerine çift hedefli `STUDIO_TARGETS` eklendi: **⚡ Neon** (`https://fatihdogukand.github.io/ders-studyosu/claude-analiz-neon-edition/`, varsayılan) ve **📘 Klasik** (`https://fatihdogukand.github.io/ders-studyosu/`).
+  * Yüzen eklenti çubuğunun üst kısmına `⚡ Neon` / `📘 Klasik` hedef anahtarı eklendi; tercih `localStorage` (`sohbet_okulu_ext_target`) içinde saklanır ve gönderme butonu etiketi seçili hedefe göre güncellenir.
+  * `claude.ai` için güncel `[data-testid="user-message"]` ve `.font-claude-response` yedek seçicileri eklendi.
 
 ### [Kayıt 0 — İlk Eklenti Logu Oluşturuldu] — 2026-11-25
 * **Durum:** Eklenti dosyaları proje içindeki `eklenti/` klasörüne alındı ve yeni `index.html` sürümüyle uyumlu hale getirme süreci başlatıldı.
