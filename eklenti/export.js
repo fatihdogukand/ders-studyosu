@@ -824,6 +824,7 @@
       <button class="so-btn" id="soBtnLoadAll" title="Uzun sohbetlerde yukarıdaki eski mesajları da yükle ve önbelleğe al">📜 Tümünü Yükle</button>
       <button class="so-btn" id="soBtnPick" title="Sayfada istediğin mesajlara tıklayarak yalnızca seçtiklerini aktar">☑️ Mesaj Seç</button>
       <button class="so-btn" id="soBtnLast" title="Son mesajı/cevabı hızlıca seç">🎯 Son Mesaj</button>
+      <button class="so-btn" id="soBtnWordCopy" title="Seçili metni, seçili mesajları veya son mesajı gizli karakter &amp; AI izi olmadan Word için panoya kopyala">📘 Zero-Trace Word</button>
       <button class="so-btn primary" id="soBtnSend" title="Sohbet Okulu uygulamasına gönder">🚀 Stüdyoya Gönder</button>
       <button class="so-btn accent" id="soBtnDownload" title="Bağımsız Sohbet Okulu uyumlu HTML olarak indir">📥 HTML İndir</button>
     </div>
@@ -837,6 +838,7 @@
   const btnLoadAll = bar.querySelector('#soBtnLoadAll');
   const btnPick = bar.querySelector('#soBtnPick');
   const btnLast = bar.querySelector('#soBtnLast');
+  const btnWordCopy = bar.querySelector('#soBtnWordCopy');
   const btnSend = bar.querySelector('#soBtnSend');
   const btnDownload = bar.querySelector('#soBtnDownload');
 
@@ -1003,6 +1005,79 @@
     isLoadingAll = false;
     stopLoadingFlag = false;
     refreshBarUI();
+  };
+
+  const zeroTraceCleanForWord = (raw) => {
+    const supMap = { '\u00B9':'1','\u00B2':'2','\u00B3':'3','\u2070':'0','\u2071':'i','\u2074':'4','\u2075':'5','\u2076':'6','\u2077':'7','\u2078':'8','\u2079':'9','\u207A':'+','\u207B':'-','\u207C':'=','\u207D':'(','\u207E':')','\u207F':'n' };
+    const subMap = { '\u2080':'0','\u2081':'1','\u2082':'2','\u2083':'3','\u2084':'4','\u2085':'5','\u2086':'6','\u2087':'7','\u2088':'8','\u2089':'9','\u208A':'+','\u208B':'-','\u208C':'=','\u208D':'(','\u208E':')' };
+    let text = String(raw || '')
+      .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF\u00AD]/g, '')
+      .replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, ' ')
+      .replace(/[ \t]*[\u2014\u2015\u2012\u2E3A\u2E3B\uFE58][ \t]*/g, ', ')
+      .replace(/(\d)\s*\u2013\s*(\d)/g, '$1-$2')
+      .replace(/\u2013/g, '-')
+      .replace(/\u2212/g, '-')
+      .replace(/[“”„‟]/g, '"')
+      .replace(/[‘’‚‛]/g, "'")
+      .replace(/…/g, '...')
+      .replace(/\u00D7/g, 'x')
+      .replace(/【[^】]+】/g, '')
+      .replace(/[ \t]+([.,;:!?])/g, '$1')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim();
+    const toHtmlLine = (line) => escapeHtml(line)
+      .replace(/[\u00B9\u00B2\u00B3\u2070-\u207F]+/g, m => `<sup>${[...m].map(c => supMap[c] || c).join('')}</sup>`)
+      .replace(/[\u2080-\u208E]+/g, m => `<sub>${[...m].map(c => subMap[c] || c).join('')}</sub>`)
+      .replace(/\b(10|cm|mm|m|s|R|r)\^([+-]?\d+)\b/g, '$1<sup>$2</sup>');
+    const paras = text.split(/\n{2,}/).filter(Boolean);
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/></head><body style="font-family:'Times New Roman',serif;font-size:12pt;line-height:1.15;color:#111827;">${paras.map(p => `<p style="margin:0 0 8pt 0;">${p.split('\n').map(toHtmlLine).join('<br/>')}</p>`).join('')}</body></html>`;
+    const plain = text
+      .replace(/[\u00B9\u00B2\u00B3\u2070-\u207F]/g, c => supMap[c] || c)
+      .replace(/[\u2080-\u208E]/g, c => subMap[c] || c);
+    return { html, plain };
+  };
+
+  btnWordCopy.onclick = async () => {
+    ensureFreshRoute();
+    const userSel = (window.getSelection ? window.getSelection().toString() : '').trim();
+    let rawText = userSel;
+    let srcLabel = 'Seçili metin';
+    if (!rawText) {
+      const sel = getSelectedCardsLive();
+      if (sel.length > 0) {
+        rawText = sel.map(c => c.txt || '').filter(Boolean).join('\n\n');
+        srcLabel = `${sel.length} seçili mesaj`;
+      } else {
+        const els = getTurnElements();
+        const lastEl = els[els.length - 1];
+        rawText = lastEl ? (lastEl.innerText || lastEl.textContent || '').trim() : '';
+        srcLabel = 'Son mesaj';
+      }
+    }
+    if (!rawText) {
+      statusEl.textContent = 'Kopyalanacak metin bulunamadı.';
+      return;
+    }
+    const { html, plain } = zeroTraceCleanForWord(rawText);
+    let copied = false;
+    try {
+      if (navigator.clipboard && typeof ClipboardItem !== 'undefined') {
+        await navigator.clipboard.write([new ClipboardItem({
+          'text/html': new Blob([html], { type: 'text/html' }),
+          'text/plain': new Blob([plain], { type: 'text/plain' })
+        })]);
+        copied = true;
+      }
+    } catch (e) {}
+    if (!copied) {
+      try {
+        await navigator.clipboard.writeText(plain);
+        copied = true;
+      } catch (e) {}
+    }
+    statusEl.textContent = copied
+      ? `✅ ${srcLabel} Zero-Trace Word olarak panoya kopyalandı!`
+      : '⚠️ Pano erişimi engellendi; Stüdyoya Gönder seçeneğini kullanın.';
   };
 
   btnSend.onclick = () => {
