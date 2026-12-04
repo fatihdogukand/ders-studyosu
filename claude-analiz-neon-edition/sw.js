@@ -1,4 +1,4 @@
-const CACHE_VERSION = '1.1.0';
+const CACHE_VERSION = '1.1.1';
 const CACHE_NAME = `ne-v${CACHE_VERSION}`;
 
 const CORE_ASSETS = [
@@ -63,6 +63,19 @@ const CORE_ASSETS = [
   './src/features/diagnostics/perf-panel.js',
   './src/features/export/standalone.js',
   './src/features/export/export-backup.js',
+  './src/features/export/word-bridge.js',
+  '../word-export/config.js',
+  '../word-export/sanitizer.js',
+  '../word-export/math-classifier.js',
+  '../word-export/humanizer.js',
+  '../word-export/omml-converter.js',
+  '../word-export/docx-builder.js',
+  '../word-export/clipboard-exporter.js',
+  '../word-export/pipeline.js',
+  '../word-export/ui-modal.js',
+  '../word-export/vendor/zip-esm.js',
+  '../word-export/vendor/latex-to-mathml.js',
+  '../word-export/vendor/mathml-to-omml.js',
   './src/features/print/a4-print.js',
   './src/features/print/table-editor.js',
   './src/features/editor/editor.js',

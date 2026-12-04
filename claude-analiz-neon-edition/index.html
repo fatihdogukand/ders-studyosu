@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sohbet Okulu · Neon Edition (NE 1.1.0)</title>
+  <title>Sohbet Okulu · Neon Edition (NE 1.1.1)</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <meta name="theme-color" content="#143528" />
   <script>
@@ -35,7 +35,7 @@
           <div class="brand-mark">NE</div>
           <div class="brand-text">
             <span class="brand-title">Sohbet Okulu</span>
-            <span class="brand-sub" id="brandSubVer">Neon Edition · NE 1.1.0</span>
+            <span class="brand-sub" id="brandSubVer">Neon Edition · NE 1.1.1</span>
           </div>
         </div>
         <button class="sb-icon-btn" type="button" data-action="ui.toggleSidebar" title="Kenar çubuğunu daralt/aç" aria-label="Kenar çubuğunu daralt veya aç">⇄</button>
@@ -55,6 +55,10 @@
         <button class="sb-foot-btn" type="button" data-action="bridge.open">
           <span>🔗 Köprü &amp; Bookmarklet</span>
           <span class="tree-count">Eklenti/Mobil</span>
+        </button>
+        <button class="sb-foot-btn" type="button" data-action="export.word">
+          <span>📘 Word / OMML (.docx)</span>
+          <span class="tree-count">Humanize</span>
         </button>
         <button class="sb-foot-btn" type="button" data-action="export.menu">
           <span>📦 Dışa Aktar / Yedek</span>
@@ -77,6 +81,7 @@
         <button class="rail-btn" type="button" data-action="palette.open" title="Komut Paleti (Ctrl+K)">⌘</button>
         <button class="rail-btn" type="button" data-action="cloud.open" title="Bulut v2 Eşitleme">☁️</button>
         <button class="rail-btn" type="button" data-action="bridge.open" title="Köprü &amp; Bookmarklet (Eklenti/Mobil)">🔗</button>
+        <button class="rail-btn" type="button" data-action="export.word" title="Humanize Word &amp; Bilimsel Denklem (.docx / Ctrl+V)">📘</button>
         <button class="rail-btn" type="button" data-action="migrate.legacy" title="Eski Veriyi İçe Aktar">📥</button>
       </div>
     </aside>
@@ -101,6 +106,7 @@
         <button class="tb-btn hide-sm" id="timerPillBtn" type="button" data-action="timer.menu" title="Çalışma Sayacı / Pomodoro"><span id="timerPillText">⏱ 00:00</span></button>
         <button class="tb-btn hide-sm" type="button" data-action="slides.open" title="Slayt Okuyucu Modu">📽</button>
         <button class="tb-btn hide-sm" type="button" data-action="media.dictate" title="Kesintisiz Dikte / Ses Kaydı">🎙️</button>
+        <button class="tb-btn hide-sm" type="button" data-action="export.word" title="Humanize Word &amp; Bilimsel Denklem (.docx / Ctrl+V)">📘</button>
         <button class="tb-btn hide-sm" type="button" data-action="print.menu" title="A4 Yazdır / PDF / Dışa Aktar">🖨</button>
 
         <button class="tb-btn hide-sm" type="button" id="undoBtn" data-action="history.undo" title="Geri Al (Ctrl+Z)" disabled>↩</button>
@@ -222,6 +228,7 @@
     <span class="bulk-count" id="bulkSelectedCount">0 kart seçili</span>
     <button class="tb-btn" type="button" data-action="transfer.bulkCopy">📋 Kopyala</button>
     <button class="tb-btn" type="button" data-action="transfer.bulkSend">📤 Gönder / Taşı</button>
+    <button class="tb-btn" type="button" data-action="export.wordSelected">📘 Word (.docx)</button>
     <button class="tb-btn" type="button" data-action="transfer.bulkPin">📌 Pin</button>
     <button class="tb-btn" type="button" data-action="transfer.bulkPassed">✓ Geçildi</button>
     <button class="tb-btn is-danger" type="button" data-action="transfer.bulkDelete">🗑 Sil</button>

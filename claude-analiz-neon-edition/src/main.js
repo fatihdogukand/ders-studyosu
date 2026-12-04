@@ -823,6 +823,23 @@ function registerCoreActions() {
     }
   });
 
+  registerAction('export.word', {
+    label: 'Humanize Word & Bilimsel Denklem (.docx / Ctrl+V)',
+    group: 'İçe / Dışa Aktarma',
+    run: async () => {
+      const { openNeonWordExport } = await import('./features/export/word-bridge.js');
+      await openNeonWordExport({ selectedOnly: false });
+    }
+  });
+
+  registerAction('export.wordSelected', {
+    hidden: true,
+    run: async () => {
+      const { openNeonWordExport } = await import('./features/export/word-bridge.js');
+      await openNeonWordExport({ selectedOnly: true });
+    }
+  });
+
   registerAction('export.standalone', {
     label: 'Aktif Notu Bağımsız HTML Olarak Dışa Aktar',
     group: 'İçe / Dışa Aktarma',

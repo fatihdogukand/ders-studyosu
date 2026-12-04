@@ -155,6 +155,13 @@ export async function exportFolderZip(folderId) {
 export function openExportMenu(anchorEl) {
   openMenu(anchorEl, [
     {
+      label: '📘 Humanize Word & Bilimsel Denklem (.docx / Ctrl+V)',
+      onClick: async () => {
+        const { openNeonWordExport } = await import('./word-bridge.js');
+        await openNeonWordExport({ selectedOnly: false });
+      }
+    },
+    {
       label: '🌐 Bağımsız Paylaşım HTML (Aktif Not)',
       onClick: () => void downloadStandaloneHtml()
     },
