@@ -2,241 +2,781 @@
 <html lang="tr" data-theme="kenar" data-font="jakarta">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sohbet Okulu · Neon Edition (NE 1.1.0)</title>
-  <link rel="manifest" href="./manifest.webmanifest" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143528" />
-  <script>
-    try {
-      const t = localStorage.getItem('ne_theme_hint');
-      const f = localStorage.getItem('ne_font_hint');
-      if (t) document.documentElement.setAttribute('data-theme', t);
-      if (f) document.documentElement.setAttribute('data-font', f);
-    } catch {}
-  </script>
-  <link rel="stylesheet" href="./src/styles/tokens.css" />
-  <link rel="stylesheet" href="./src/styles/base.css" />
-  <link rel="stylesheet" href="./src/styles/layout.css" />
-  <link rel="stylesheet" href="./src/styles/components.css" />
-  <link rel="stylesheet" href="./src/styles/print.css" />
+  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.10.0</title>
+
+  <!-- 8 Eğitim & Okuma Yazı Tipi (Offline'da sistem fontlarına sorunsuz düşer) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Comic+Neue:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,600;1,400&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX + mhchem -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/mhchem.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-  <script type="module" src="./src/main.js"></script>
+
+  <!-- JSZip, PDF.js, Mammoth.js -->
+  <script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+
+  <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div class="sheet-backdrop" data-action="ui.closeSheets"></div>
+  <div class="app-shell" id="appShell">
+    <div class="drawer-backdrop" id="drawerBackdrop" onclick="closeMobileDrawers()"></div>
 
-  <div class="app-shell">
-    <aside class="sidebar" aria-label="Çalışma Kütüphanesi">
-      <div class="sb-head">
-        <div class="brand-lockup sb-full-only">
-          <div class="brand-mark">NE</div>
-          <div class="brand-text">
-            <span class="brand-title">Sohbet Okulu</span>
-            <span class="brand-sub" id="brandSubVer">Neon Edition · NE 1.1.0</span>
+    <!-- SOL KENAR ÇUBUĞU -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-bar">
+        <div class="brand-id">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+              <rect x="4" y="3" width="16" height="18" rx="3" stroke="#d9e89c" stroke-width="2"/>
+              <path d="M8 8H16M8 12H16M8 16H12" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">Sohbet Okulu</div>
+            <div class="brand-sub">Ders stüdyosu · v4.10.0</div>
           </div>
         </div>
-        <button class="sb-icon-btn" type="button" data-action="ui.toggleSidebar" title="Kenar çubuğunu daralt/aç" aria-label="Kenar çubuğunu daralt veya aç">⇄</button>
+        <button class="sidebar-collapse-icon" onclick="toggleSidebar()" title="Sol Paneli Daralt">◧</button>
       </div>
 
-      <div class="sb-body sb-full-only" id="libraryTreeContainer"></div>
+      <div class="sidebar-top-actions">
+        <button class="cta-new-note-btn" onclick="openTransferModal()" title="Dışarıdan Sohbet veya Dosya Çek">📥 <span class="cta-full-lbl">Dışardan Sohbet Çek</span></button>
+        <div class="sidebar-search-box" onclick="openSearchModal()">
+          <span>🔍 Notlarda ara</span>
+          <span class="kbd-tag">Ctrl K</span>
+        </div>
+      </div>
 
-      <div class="sb-foot sb-full-only">
-        <button class="sb-foot-btn" type="button" data-action="cloud.open">
-          <span>☁️ Bulut v2 &amp; Yedek</span>
-          <span class="tree-count" id="sbCloudBadge">Kapalı</span>
+      <div class="sb-section-label" onclick="toggleLibrarySectionCollapse()" style="cursor:pointer;" title="Kütüphane bölümünü daralt / genişlet">
+        <span style="display:inline-flex;align-items:center;"><span class="sb-collapse-arrow" id="libCollapseArrow">▾</span>KÜTÜPHANE</span>
+        <select id="sortSelect" onclick="event.stopPropagation()" onchange="setSortMode(this.value)" style="background:transparent;border:none;color:var(--sidebar-muted);font-size:10.5px;outline:none;cursor:pointer;">
+          <option value="updated" style="color:#000;">Son</option>
+          <option value="manual" style="color:#000;">Özel Sıra</option>
+          <option value="created" style="color:#000;">Tarih</option>
+          <option value="alpha" style="color:#000;">A-Z</option>
+        </select>
+      </div>
+      <div class="sb-nav-list" id="sbLibraryNavList">
+        <button class="sb-nav-item active" id="navAllNotes" onclick="setLibraryView('all')">
+          <span>📚 Tüm notlar</span>
+          <span class="sb-nav-count" id="countAllNotes">0</span>
         </button>
-        <button class="sb-foot-btn" type="button" data-action="import.openFiles">
-          <span>📂 Belge İçe Aktar</span>
-          <span class="tree-count">MD/PDF/Office</span>
+        <button class="sb-nav-item" id="navPinnedNotes" onclick="setLibraryView('pinned')">
+          <span>☆ Sabitlenenler</span>
+          <span class="sb-nav-count" id="countPinnedNotes">0</span>
         </button>
-        <button class="sb-foot-btn" type="button" data-action="bridge.open">
-          <span>🔗 Köprü &amp; Bookmarklet</span>
-          <span class="tree-count">Eklenti/Mobil</span>
-        </button>
-        <button class="sb-foot-btn" type="button" data-action="export.menu">
-          <span>📦 Dışa Aktar / Yedek</span>
-          <span class="tree-count">HTML/ZIP</span>
-        </button>
-        <button class="sb-foot-btn" type="button" data-action="migrate.legacy">
-          <span>📥 Eski Veriyi İçe Aktar</span>
-          <span class="tree-count">Salt-okunur</span>
-        </button>
-        <button class="sb-foot-btn" type="button" data-action="perf.benchmark200">
-          <span>⚡ 200 Kart Hız Testi</span>
-          <span class="tree-count">&lt;150ms</span>
+        <button class="sb-nav-item" id="navQuickNotes" onclick="setLibraryView('quick')">
+          <span>⚡ Hızlı notlar</span>
+          <span class="sb-nav-count" id="quickCountBadge">0</span>
         </button>
       </div>
 
-      <div class="sb-rail" aria-label="Hızlı Erişim İkon Rayı">
-        <button class="rail-btn" type="button" data-action="ui.toggleSidebar" title="Kütüphaneyi aç">📚</button>
-        <button class="rail-btn" type="button" data-action="note.create" title="Yeni not">📄</button>
-        <button class="rail-btn" type="button" data-action="block.create" title="Yeni kart">➕</button>
-        <button class="rail-btn" type="button" data-action="palette.open" title="Komut Paleti (Ctrl+K)">⌘</button>
-        <button class="rail-btn" type="button" data-action="cloud.open" title="Bulut v2 Eşitleme">☁️</button>
-        <button class="rail-btn" type="button" data-action="bridge.open" title="Köprü &amp; Bookmarklet (Eklenti/Mobil)">🔗</button>
-        <button class="rail-btn" type="button" data-action="migrate.legacy" title="Eski Veriyi İçe Aktar">📥</button>
+      <div class="sb-section-label">
+        <span>KLASÖRLER</span>
+        <button class="folder-create-pill" onclick="createNewFolder(null)" title="Yeni Ana Klasör Oluştur">+ Yeni Klasör</button>
+      </div>
+      <div class="sidebar-tree" id="sidebarTree"
+           ondragover="onSidebarRootDragOver(event)"
+           ondragleave="onSidebarRootDragLeave(event)"
+           ondrop="onSidebarRootDrop(event)"></div>
+
+      <div class="sidebar-footer">
+        <div class="sb-footer-toggle" onclick="toggleFooterSectionCollapse()" title="Aktarım araçları ve hesap bölümünü aç / kapat">
+          <span style="display:inline-flex;align-items:center;"><span class="sb-collapse-arrow" id="footerCollapseArrow">▾</span>AKTARIM & HESAP</span>
+          <span id="footerMiniStatus" style="font-size:10px;color:var(--sidebar-muted);">●</span>
+        </div>
+        <div class="sb-footer-body" id="sbFooterBody">
+          <button class="sb-footer-link" onclick="openTransferModal()">⇄ Aktarım araçları (.html / .pdf / .docx)</button>
+          <button class="sb-footer-link" onclick="openWordExportModal()">📘 Humanize Word &amp; OMML (.docx)</button>
+          <button class="sb-footer-link" onclick="openBackupModal()">⚙ Yedek ve sürüm notları</button>
+
+          <div class="account-bottom-card">
+            <div class="user-status-info">
+              <span class="user-dot" id="userStatusDot"></span>
+              <div style="min-width:0;flex:1;">
+                <div class="user-name-text" id="userNameText">Misafir Kullanıcı</div>
+                <span class="user-role-sub" id="userRoleSub">Yerel Mod · 5 MB Limit</span>
+              </div>
+            </div>
+            <button class="auth-mini-btn" id="googleAuthBtn" onclick="handleGoogleAuthClick()">Google Giriş</button>
+          </div>
+        </div>
       </div>
     </aside>
 
-    <header class="topbar">
-      <div class="tb-left">
-        <button class="tb-btn hide-sm" type="button" data-action="ui.toggleSidebar" title="Kütüphane panelini aç veya daralt">☰</button>
-        <div class="crumb" id="topbarBreadcrumb" aria-label="Konum">
-          <span>Kütüphane</span>
+    <!-- ANA ÇALIŞMA SAHNESİ -->
+    <main class="main-stage">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="sidebar-reopen-btn" onclick="toggleSidebar()" title="Kütüphane Panelini Aç">◧</button>
+          <button class="tool-btn" onclick="createNewNoteInActiveFolder()" title="Aktif klasöre otomatik numaralı yeni not ekle">+ Yeni Not</button>
+          <span class="topbar-note-crumb" id="topbarCrumb">Kütüphanem / Sohbet Okulu</span>
+        </div>
+        <div class="topbar-right">
+          <button class="tool-btn mobile-only-btn" id="btnMobileReadLock" onclick="toggleMobileReadLock()" title="Okuma / Düzenleme kilidini değiştir">📖 Okuma</button>
+          <button class="tool-btn mobile-only-btn" id="btnMobileInNoteSearch" onclick="toggleInNoteSearchBar()" title="Bu not içinde ara">🔍 Ara</button>
+          <button class="tool-btn mobile-only-btn" onclick="exportActiveNoteHtml()" title="Aktif notu HTML olarak indir veya paylaş">📄 HTML</button>
+          <span class="net-status-pill" id="netStatusPill" title="Çevrimiçi / Çevrimdışı çalışma durumu">🌐 Çevrimiçi</span>
+
+          <div class="battery-pill" id="globalBatteryPill" onclick="triggerManualCloudSync()" title="Toplam depolama kapasitesi kullanımı">
+            <span class="battery-shell"><span class="battery-fill" id="globalBatteryFill" style="width:2%"></span></span>
+            <span id="globalBatteryPct">%1</span>
+            <span class="battery-detail-text" id="globalBatteryDetail">2 KB / 50 MB</span>
+          </div>
+
+          <button class="tool-btn" id="btnTopbarPins" onclick="toggleTopbarPinsFilter()" title="Tüm pinli kartları hızlıca göster/kapat">
+            📌 Pinler <span class="pill-mini-badge" id="topbarPinBadge">0</span>
+          </button>
+
+          <button class="tool-btn" id="btnRightDrawer" onclick="toggleRightDrawer()">☰ Ayarlar</button>
+        </div>
+      </header>
+
+      <!-- Çoklu Seçili Kartları Blok Halinde Kaydırma & Toplu İşlem Çubuğu -->
+      <div class="bulk-move-bar" id="bulkMoveBar">
+        <span id="bulkSelectedLabel"><strong>0 kart</strong> seçildi</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="tool-btn" onclick="moveSelectedBlocksGroup(-1)">⬆ Yukarı Taşı</button>
+          <button class="tool-btn" onclick="moveSelectedBlocksGroup(1)">⬇ Aşağı Taşı</button>
+          <button class="tool-btn" onclick="copySelectedStudioCards()">📋 Kartları Kopyala</button>
+          <button class="tool-btn active" onclick="openSendBlocksToNoteModal([...selectedBlockIds])">📤 Başka Nota Gönder</button>
+          <button class="tool-btn" onclick="openWordExportModal({ selectedOnly: true })">📘 Word (.docx)</button>
+          <button class="tool-btn" onclick="sendSelectedBlocksToQuickPool()">⚡ Hızlı Nota At</button>
+          <button class="tool-btn btn-danger-soft" onclick="deleteSelectedBlocks()">🗑 Seçilenleri Sil</button>
+          <button class="tool-btn" onclick="clearBlockSelection()">✕ Temizle</button>
         </div>
       </div>
 
-      <div class="tb-right">
-        <button class="cmd-trigger" type="button" data-action="palette.open" title="Komut Paleti (Ctrl+K)">
-          <span>⌘</span>
-          <span class="hide-sm">Ara / Komutlar</span>
-          <span class="kbd hide-sm">Ctrl+K</span>
-        </button>
+      <!-- Kesintisiz Canlı / Offline Ses Kaydı Durum Çubuğu -->
+      <div class="dictation-banner" id="dictationBanner">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;flex-wrap:wrap;">
+          <span class="pulse-dot"></span>
+          <span class="dict-mode-badge" id="dictModeBadge">🌐 Kesintisiz Dikte Aktif</span>
+          <span class="wake-badge" id="wakeLockBadge">🔒 Ekran Açık Tutuluyor</span>
+          <strong id="dictationStatusText" style="white-space:nowrap;">Siz durdurana kadar dinler...</strong>
+          <span id="dictationInterim" style="color:var(--text-muted);font-style:italic;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px;"></span>
+        </div>
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+          <button class="tool-btn" onclick="switchToOfflineAudioFromBanner()">⏺️ Tek Dosya Ses Kaydı (.m4a/.webm)</button>
+          <button class="tool-btn active" onclick="stopAllRecording()">⏹ Durdur & Kaydet</button>
+        </div>
+      </div>
 
-        <button class="tb-btn" type="button" data-action="search.toggleInNote" title="Not içinde ara (Ctrl+F)">🔍</button>
-        <button class="tb-btn" type="button" data-action="reading.appearance" title="Görünüm, Yazı Boyutu &amp; Yan Not Düzeni">Aa</button>
-        <button class="tb-btn hide-sm" id="timerPillBtn" type="button" data-action="timer.menu" title="Çalışma Sayacı / Pomodoro"><span id="timerPillText">⏱ 00:00</span></button>
-        <button class="tb-btn hide-sm" type="button" data-action="slides.open" title="Slayt Okuyucu Modu">📽</button>
-        <button class="tb-btn hide-sm" type="button" data-action="media.dictate" title="Kesintisiz Dikte / Ses Kaydı">🎙️</button>
-        <button class="tb-btn hide-sm" type="button" data-action="print.menu" title="A4 Yazdır / PDF / Dışa Aktar">🖨</button>
-
-        <button class="tb-btn hide-sm" type="button" id="undoBtn" data-action="history.undo" title="Geri Al (Ctrl+Z)" disabled>↩</button>
-        <button class="tb-btn hide-sm" type="button" id="redoBtn" data-action="history.redo" title="İleri Al (Ctrl+Y)" disabled>↪</button>
-
-        <div class="sync-pill" id="statusPill" title="Varlık bazlı IndexedDB durumu">
-          <span class="sync-dot" id="statusDot"></span>
-          <span id="statusText">IDB Hazır</span>
+      <div class="workspace-wrap" id="workspaceWrap">
+        <div class="editor-scroll" id="editorScroll">
+          <!-- Slayt-Slayt PDF / PPTX Okuyucu + Hoca Uyarısı Paneli -->
+          <div class="editor-container">
+            <div class="slide-viewer-panel" id="slideViewerPanel">
+              <div class="slide-stage">
+                <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;justify-content:center;">
+                  <button class="tool-btn" onclick="changeSlidePage(-1)">◀ Önceki</button>
+                  <span id="slidePageBadge" style="font-weight:700;font-size:13px;">Sayfa 1 / 1</span>
+                  <button class="tool-btn" onclick="changeSlidePage(1)">Sonraki ▶</button>
+                  <button class="tool-btn" onclick="closeSlideViewer()">✕ Slaytı Kapat</button>
+                </div>
+                <canvas id="slidePdfCanvas"></canvas>
+                <div id="slidePptxBox" class="slide-pptx-box" style="display:none;"></div>
+              </div>
+              <div class="slide-notes-col">
+                <strong style="font-size:13.5px;color:var(--accent);">📌 Bu Sayfa İçin Hoca Uyarısı / Not</strong>
+                <textarea id="slideNoteInput" class="code-box" style="font-family:inherit;font-size:13.5px;" placeholder="Örn: Hoca bu grafikten sınavda kesin yorum soracağım dedi..." oninput="saveCurrentSlideNote()"></textarea>
+                <button class="tool-btn active" onclick="appendSlideNotesToActiveNote()">+ Aktif Nota Kart Olarak Ekle</button>
+                <button class="tool-btn" onclick="copyAllSlideNotesForAi()">📋 Tüm Slayt Notlarını Kopyala</button>
+              </div>
+            </div>
+          </div>
+          <div class="editor-container" id="editorContainer"></div>
         </div>
 
-        <button class="cloud-pill" id="cloudPillBtn" type="button" data-action="cloud.open" title="Bulut v2 Eşitleme (İzole ne_* deposu)">
-          <span class="cloud-dot" id="cloudDot"></span>
-          <span id="cloudText">Bulut</span>
-        </button>
+        <!-- SAĞ PANEL: NOT DÜZENİ & GÖRÜNÜM / TEMA AYARLARI -->
+        <aside class="right-drawer" id="rightDrawer">
+          <!-- MOBİL DURUM KARTI (Ağ & Depolama Kapasitesi) -->
+          <div class="right-panel-section drawer-status-card">
+            <div class="right-sec-title">
+              <span>☁️ Bağlantı ve depolama</span>
+              <button class="card-mini-btn" onclick="toggleRightDrawer()" title="Paneli Gizle">✕</button>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <span id="drawerNetStatusText" style="font-size:12.5px;font-weight:700;">🌐 Çevrimiçi</span>
+              <button class="card-mini-btn" style="border:1px solid var(--border-soft);" onclick="triggerManualCloudSync()">🔄 Eşitle</button>
+            </div>
+            <div style="margin-top:8px;">
+              <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--text-muted);margin-bottom:4px;">
+                <span>Depolama Kullanımı</span>
+                <strong id="drawerBatteryText" style="color:var(--text-main);">%1 · 2 KB / 50 MB</strong>
+              </div>
+              <div style="width:100%;height:8px;border-radius:99px;background:var(--bg-subtle);overflow:hidden;">
+                <div id="drawerBatteryFill" style="height:100%;width:2%;background:#16a34a;border-radius:99px;transition:width 0.3s ease;"></div>
+              </div>
+            </div>
+          </div>
 
-        <div class="segmented" role="group" aria-label="Görünüm modu">
-          <button class="seg-btn is-active" type="button" data-action="mode.set" data-mode="read">Oku</button>
-          <button class="seg-btn" type="button" data-action="mode.set" data-mode="edit">Düzenle</button>
-          <button class="seg-btn hide-sm" type="button" data-action="mode.set" data-mode="focus">Odak</button>
-          <button class="seg-btn" type="button" data-action="mode.set" data-mode="a4">A4</button>
-        </div>
+          <!-- 1. ÜST BÖLÜM: NOT DÜZENİ & ÇALIŞMA ARAÇLARI -->
+          <div class="right-panel-section">
+            <div class="right-sec-title">
+              <span>🎛️ Not düzeni ve araçlar</span>
+              <button class="card-mini-btn" onclick="toggleRightDrawer()" title="Paneli Gizle">✕</button>
+            </div>
 
-        <select class="tb-select hide-sm" id="themeSelect" aria-label="Tema seçin">
-          <option value="kenar">🎨 Orman</option>
-          <option value="warm">🎨 Sıcak Kâğıt</option>
-          <option value="sage">🎨 Adaçayı</option>
-          <option value="nordic">🎨 İskandinav</option>
-          <option value="sand">🎨 Kum</option>
-          <option value="lavender">🎨 Lavanta</option>
-          <option value="sepia">🎨 Sepya</option>
-          <option value="midnight">🌙 Gece</option>
-        </select>
+            <button class="reading-tool-row" onclick="exportActiveNoteHtml()">
+              <span>📄 Notu HTML indir / paylaş</span>
+            </button>
 
-        <select class="tb-select hide-sm" id="fontSelect" aria-label="Yazı tipi seçin">
-          <option value="jakarta">Aa Jakarta</option>
-          <option value="inter">Aa Inter</option>
-          <option value="newsreader">Aa Newsreader</option>
-          <option value="lora">Aa Lora</option>
-          <option value="merriweather">Aa Merriweather</option>
-          <option value="atkinson">Aa Atkinson</option>
-          <option value="comic">Aa Comic Neue</option>
-          <option value="mono">Aa JetBrains</option>
-        </select>
+            <button class="reading-tool-row" onclick="openWordExportModal()">
+              <span>📘 Word / OMML Dışa Aktar (.docx)</span>
+            </button>
 
-        <button class="tb-btn show-tablet" type="button" data-action="ui.toggleRightbar" title="Denetçiyi aç">◫</button>
+            <button class="reading-tool-row" onclick="toggleGlobalPremises()">
+              <span id="lblGlobalPremises">🙈 Tüm öncülleri kapa</span>
+            </button>
+
+            <button class="reading-tool-row" onclick="toggleGlobalSideNotes()">
+              <span id="lblGlobalSideNotes">🙈 Tüm yan notları kapa</span>
+            </button>
+
+            <button class="reading-tool-row" onclick="createSummaryFromHighlights()">
+              <span>✨ Vurgulardan özet not yap</span>
+            </button>
+
+            <button class="reading-tool-row" id="btnA4ViewRow" onclick="toggleA4ViewMode()">
+              <span>📄 A4 Sayfa Görünümü</span>
+              <span id="a4ViewStateTag" style="font-size:11px;font-weight:700;">Kapalı</span>
+            </button>
+
+            <button class="reading-tool-row" onclick="openPrintOptimizerModal()">
+              <span>🖨️ Akıllı Sayfa Böl &amp; A4 PDF</span>
+            </button>
+
+            <!-- ÇALIŞMA OTURUMU ODAK SAYACI -->
+            <div style="border-top:1px solid var(--border-soft);margin-top:8px;padding-top:8px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;">
+                <span>⏳ Çalışma Sayacı</span>
+                <strong id="studyTimerDisplay" style="font-family:var(--font-mono);color:var(--accent);">00:00</strong>
+              </div>
+              <div style="display:flex;gap:5px;margin-top:6px;">
+                <button class="card-mini-btn" style="flex:1;justify-content:center;border:1px solid var(--border-soft);" onclick="toggleStudyTimer()" id="studyTimerBtn">▶ Başlat</button>
+                <button class="card-mini-btn" style="border:1px solid var(--border-soft);" onclick="resetStudyTimer()">↺ Sıfırla</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. ALT BÖLÜM: GÖRÜNÜM, YAZI TİPİ VE TEMA AYARLARI -->
+          <div class="right-panel-section">
+            <div class="right-sec-title">
+              <span>🎨 Tema ve yazı tipi</span>
+            </div>
+
+            <div class="font-stepper-box">
+              <button class="stepper-btn" onclick="stepFontSize(-1)" title="Yazıyı Küçült">A-</button>
+              <span id="fontSizeValueLabel" style="font-size:12.5px;font-weight:700;">16 px</span>
+              <button class="stepper-btn" onclick="stepFontSize(1)" title="Yazıyı Büyüt">A+</button>
+            </div>
+
+            <div class="font-stepper-box" title="Kart ve tablo görünüm yakınlaştırma ölçeği">
+              <button class="stepper-btn" onclick="stepZoomPct(-10)" title="Uzaklaştır">🔍-</button>
+              <span id="zoomPctValueLabel" style="font-size:12.5px;font-weight:700;">%100</span>
+              <button class="stepper-btn" onclick="stepZoomPct(10)" title="Yakınlaştır">🔍+</button>
+            </div>
+
+            <div class="font-stepper-box" title="Normal metni bozmadan yalnızca KaTeX formülleri ve fx çözüm bloklarını büyütür">
+              <button class="stepper-btn" onclick="stepMathScale(-10)" title="Formülleri Küçült">fx-</button>
+              <span id="mathScaleValueLabel" style="font-size:12.5px;font-weight:700;">fx %100</span>
+              <button class="stepper-btn" onclick="stepMathScale(10)" title="Formülleri Büyüt">fx+</button>
+            </div>
+
+            <button class="reading-tool-row" id="btnFitScreenRow" onclick="toggleFitToScreen()">
+              <span>📐 Tablo & formülleri sığdır</span>
+              <span id="fitScreenStateTag" style="font-size:11px;font-weight:700;">Açık ✓</span>
+            </button>
+
+            <select id="fontSelect" class="right-select" onchange="setFont(this.value)">
+              <option value="jakarta">Aa Plus Jakarta Sans</option>
+              <option value="inter">Aa Inter (Net)</option>
+              <option value="newsreader">Aa Newsreader (Akademik)</option>
+              <option value="lora">Aa Lora (Kitap Serif)</option>
+              <option value="merriweather">Aa Merriweather (Klasik)</option>
+              <option value="atkinson">Aa Atkinson Hyperlegible</option>
+              <option value="comic">Aa Comic Neue (El Yazısı)</option>
+              <option value="mono">Aa JetBrains Mono (Teknik)</option>
+            </select>
+
+            <select id="themeSelect" class="right-select" onchange="setTheme(this.value)">
+              <option value="kenar">🌲 Orman Stüdyo (Kenar)</option>
+              <option value="warm">📜 Sıcak Kağıt (Warm)</option>
+              <option value="sage">🌿 Adaçayı Odak (Sage)</option>
+              <option value="nordic">❄️ İskandinav Günü (Nordic)</option>
+              <option value="sand">🏜️ Kum & Kehribar (Sand)</option>
+              <option value="lavender">🪻 Lavanta Sakinliği</option>
+              <option value="sepia">☕ Klasik Kitap (Sepia)</option>
+              <option value="midnight">🌙 Gece Çalışması (Koyu)</option>
+            </select>
+
+            <div style="display:flex;gap:5px;margin-bottom:7px;">
+              <select id="dynamicThemeSelect" class="right-select" style="margin-bottom:0;" onchange="setDynamicThemeInterval(this.value)">
+                <option value="0">⏱️ Dinamik Tema: Kapalı</option>
+                <option value="1">⏱️ 1 dk'da bir değiştir</option>
+                <option value="30">⏱️ 30 dk'da bir değiştir</option>
+                <option value="60">⏱️ 60 dk'da bir değiştir</option>
+              </select>
+              <button class="tool-btn" style="padding:0 10px;" onclick="cycleThemeNow()" title="Sonraki Temaya Geç">✨</button>
+            </div>
+
+            <select id="viewportModeSelect" class="right-select" style="margin-bottom:0;" onchange="setViewportMode(this.value)">
+              <option value="auto">📱 Görünüm: Otomatik (Cihaza Göre)</option>
+              <option value="mobile">📱 Görünüm: Mobil Arayüz</option>
+              <option value="desktop">🖥️ Görünüm: Masaüstü (PC)</option>
+            </select>
+          </div>
+        </aside>
       </div>
-    </header>
-
-    <main class="main-scroll" id="mainScroll">
-      <div class="in-note-search" id="inNoteSearchBar" role="search" aria-label="Not içinde ara">
-        <span>🔍</span>
-        <input class="in-note-search-input" id="inNoteSearchInput" type="search" placeholder="Bu notta ara..." autocomplete="off" />
-        <span class="in-note-search-count" id="inNoteSearchCount">0/0</span>
-        <button class="tb-btn" type="button" data-action="search.prev" title="Önceki eşleşme (Shift+Enter)">↑</button>
-        <button class="tb-btn" type="button" data-action="search.next" title="Sonraki eşleşme (Enter)">↓</button>
-        <button class="tb-btn" type="button" data-action="search.closeInNote" title="Aramayı kapat (Esc)">✕</button>
-      </div>
-      <article class="note-column" id="noteColumn" aria-live="polite"></article>
     </main>
-
-    <aside class="rightbar" aria-label="Not Denetçisi">
-      <div class="rb-tabs" role="tablist">
-        <button class="rb-tab is-active" type="button" role="tab" aria-selected="true" data-action="inspector.tab" data-tab="outline">Ana hat</button>
-        <button class="rb-tab" type="button" role="tab" aria-selected="false" data-action="inspector.tab" data-tab="pins">Pinler</button>
-        <button class="rb-tab" type="button" role="tab" aria-selected="false" data-action="inspector.tab" data-tab="track">Parkur</button>
-      </div>
-      <div class="rb-body" id="inspectorBody"></div>
-    </aside>
   </div>
 
-  <nav class="mobile-nav" aria-label="Mobil Gezinti">
-    <button class="mob-tab-btn" type="button" data-action="mobile.sheet" data-sheet="sidebar">
-      <span>📚</span><span>Kütüphane</span>
-    </button>
-    <button class="mob-tab-btn is-active" type="button" data-action="mobile.sheet" data-sheet="none">
-      <span>📄</span><span>Not</span>
-    </button>
-    <button class="mob-tab-btn" type="button" data-action="palette.open">
-      <span>⌘</span><span>Ara</span>
-    </button>
-    <button class="mob-tab-btn" type="button" data-action="mobile.sheet" data-sheet="right">
-      <span>◫</span><span>Denetçi</span>
-    </button>
-    <button class="mob-tab-btn" type="button" data-action="block.create">
-      <span>＋</span><span>Kart</span>
-    </button>
+  <!-- METİN SEÇİM ÇUBUĞU: KALIN, İTALİK, ALTI ÇİZİLİ + FOSFORLU VURGU + TEK KART NOKTASAL ARAÇLAR -->
+  <div class="selection-popover" id="selectionPopover" onmousedown="event.preventDefault()" ontouchstart="event.stopPropagation()">
+    <div class="sel-pop-row">
+      <button class="hl-swatch" style="background:#fde047;" onpointerdown="event.preventDefault();applyHighlight('hl-yellow')" title="Sarı Vurgu"></button>
+      <button class="hl-swatch" style="background:#86efac;" onpointerdown="event.preventDefault();applyHighlight('hl-green')" title="Yeşil Vurgu"></button>
+      <button class="hl-swatch" style="background:#f9a8d4;" onpointerdown="event.preventDefault();applyHighlight('hl-pink')" title="Pembe Vurgu"></button>
+      <button class="mini-icon-btn" style="color:#fff;font-size:13px;padding:4px 7px;" onpointerdown="event.preventDefault();removeHighlight()" title="Vurguyu Temizle">✕</button>
+      <span style="width:1px;height:18px;background:rgba(255,255,255,0.25);margin:0 1px;"></span>
+      <button class="fmt-btn" onpointerdown="event.preventDefault();applyTextStyle('bold')" title="Kalın (Ctrl+B)"><strong>B</strong></button>
+      <button class="fmt-btn" onpointerdown="event.preventDefault();applyTextStyle('italic')" title="İtalik (Ctrl+I)"><em>I</em></button>
+      <button class="fmt-btn" onpointerdown="event.preventDefault();applyTextStyle('underline')" title="Altı Çizili (Ctrl+U)"><u>U</u></button>
+      <button class="fmt-btn" onpointerdown="event.preventDefault();toggleMathFocusSelection()" title="Formül / Çözüm Olarak Büyüt (fx)"><strong>fx</strong></button>
+      <button class="fmt-btn" onpointerdown="event.preventDefault();placeProgressMarkerAtSelection()" title="Buraya Geldim İşaretçisi (Marker) Koy">🚩</button>
+      <button class="fmt-pill-btn" onpointerdown="event.preventDefault();splitCardAtSelection()" title="Kartı Buradan Kes (İkiye Böl)">✂️ Kes</button>
+    </div>
+    <div class="sel-pop-row sub-tools" id="selPopCardSubTools">
+      <button class="fmt-pill-btn" style="border-color:rgba(248,113,113,0.5);background:rgba(239,68,68,0.22);color:#fecaca;" onpointerdown="event.preventDefault();applyInlinePinAtSelection('red')" title="Seçili noktayı Anlamadım olarak işaretle">🔴 Anlamadım</button>
+      <button class="fmt-pill-btn" style="border-color:rgba(250,204,21,0.5);background:rgba(234,179,8,0.22);color:#fef08a;" onpointerdown="event.preventDefault();applyInlinePinAtSelection('yellow')" title="Seçili noktayı Tekrar Bak olarak işaretle">🟡 Tekrar</button>
+      <button class="fmt-pill-btn" style="border-color:rgba(192,132,252,0.5);background:rgba(168,85,247,0.22);color:#e9d5ff;" onpointerdown="event.preventDefault();applyInlinePinAtSelection('purple')" title="Seçili noktayı Önemli olarak işaretle">🟣 Önemli</button>
+      <button class="fmt-pill-btn" style="border-color:rgba(148,163,184,0.45);background:rgba(255,255,255,0.12);color:#f1f5f9;" onpointerdown="event.preventDefault();insertInlinePremiseAtSelection()" title="Tam bu noktaya Öncül / Ara Not kutusu ekle">📌 Öncül</button>
+      <button class="fmt-pill-btn" style="border-color:rgba(148,163,184,0.45);background:rgba(255,255,255,0.12);color:#f1f5f9;" onpointerdown="event.preventDefault();triggerInlineImageAtSelection()" title="Tam bu noktaya Görsel / Fotoğraf ekle">📷 Görsel</button>
+    </div>
+  </div>
+  <input type="file" id="inlineSelectionImageInput" accept="image/*" hidden onchange="handleInlineSelectionImageUpload(event)" />
+
+  <!-- TIKLANAN YERDE AÇILAN YEREL ONAY / BİLDİRİM / GİRDİ KUTUSU -->
+  <div class="contextual-popover" id="contextualPopover" onclick="event.stopPropagation()"></div>
+
+  <!-- Yukarı Çık Butonu (Mobilde Aşağı Kaydırınca Görünür) -->
+  <button class="scroll-top-fab" id="scrollTopFab" onclick="document.getElementById('editorScroll').scrollTo({top:0,behavior:'smooth'})">↑ Başa Dön</button>
+
+  <!-- Hızlı Erişim Paneli & Acil Hızlı Not (PC) -->
+  <div class="quick-dock-wrap">
+    <div class="quick-panel" id="quickPanel">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <strong style="font-size:13px;">⚡ Hızlı Erişim</strong>
+        <div style="display:flex;gap:4px;">
+          <button class="card-mini-btn" onclick="toggleQuickEditMode()">⚙️ Düzenle</button>
+          <button class="card-mini-btn" onclick="toggleQuickPanel()">✕</button>
+        </div>
+      </div>
+      <div style="margin-top:8px;padding:8px;border-radius:10px;background:var(--bg-subtle);">
+        <textarea id="instantQuickMemoInput" rows="2" class="code-box" style="font-family:inherit;font-size:12px;background:var(--bg-paper);" placeholder="O an aklınıza gelen acil notu yazın..."></textarea>
+        <div style="display:flex;justify-content:flex-end;margin-top:6px;">
+          <button class="tool-btn active" style="height:30px;font-size:11.5px;padding:0 10px;" onclick="saveInstantQuickMemo()">⚡ Hızlı Notlara At</button>
+        </div>
+      </div>
+      <div id="quickPanelNormal" class="quick-grid"></div>
+      <div id="quickPanelEditor" style="display:none;margin-top:8px;font-size:12px;"></div>
+    </div>
+    <button class="quick-fab" onclick="toggleQuickPanel()">⚡ Hızlı Araçlar</button>
+  </div>
+
+  <!-- Mobil Alt Gezinme Çubuğu (Notlar, Kart, Vurgu, Dikte, Sağ Köşe Ayarlar) -->
+  <nav class="mobile-bottom-nav">
+    <button class="mob-nav-btn" onclick="toggleSidebar()"><span>📚</span><span>Notlar</span></button>
+    <button class="mob-nav-btn" onclick="addCardAtEnd()"><span>➕</span><span>Kart</span></button>
+    <button class="mob-nav-btn" onpointerdown="event.preventDefault();triggerMobileHighlightAction()"><span>🖍️</span><span>Vurgu</span></button>
+    <button class="mob-nav-btn" onclick="startSmartDictation(true)"><span>🎙️</span><span>Dikte</span></button>
+    <button class="mob-nav-btn" onclick="toggleRightDrawer()"><span>⚙️</span><span>Ayarlar</span></button>
   </nav>
 
-  <div class="palette-backdrop" id="cmdPalette" role="dialog" aria-modal="true" aria-label="Komut Paleti">
-    <div class="palette-dialog">
-      <div class="palette-input-wrap">
-        <span>⌘</span>
-        <input class="palette-input" id="paletteInput" type="text" placeholder="Not ara veya komut çalıştır... (Esc kapatır)" autocomplete="off" />
+  <!-- MODALLAR -->
+  <div class="modal-backdrop" id="transferModal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong>📥 Sohbet Yakalama & Aktarım Merkezi</strong>
+        <button class="card-mini-btn" onclick="closeModal('transferModal')">✕ Kapat</button>
       </div>
-      <div class="palette-list" id="paletteList"></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+        <button class="tool-btn active" id="tabBtnPaste" onclick="showTransferTab('paste')">📋 Akıllı Yapıştır</button>
+        <button class="tool-btn" id="tabBtnFiles" onclick="showTransferTab('files')">📂 Çoklu Dosya Aç</button>
+        <button class="tool-btn" id="tabBtnBookmarklet" onclick="showTransferTab('bookmarklet')">📱 Mobil Aktarım Kodu</button>
+        <button class="tool-btn" onclick="exportActiveNoteHtml()">📄 HTML Dışa Aktar</button>
+        <button class="tool-btn" id="tabBtnGuide" onclick="showTransferTab('guide')">📖 Kullanım Rehberi</button>
+      </div>
+      <div id="transferTabContent"></div>
     </div>
   </div>
 
-  <div class="ctx-popover" id="ctxPopover" role="dialog" aria-modal="true" aria-label="Bağlamsal İşlem"></div>
-
-  <div class="sel-popover" id="selectionPopover" role="toolbar" aria-label="Metin Biçimlendirme">
-    <button class="sel-btn" type="button" data-action="selection.format" data-fmt="bold" title="Kalın"><strong>B</strong></button>
-    <button class="sel-btn" type="button" data-action="selection.format" data-fmt="italic" title="İtalik"><em>I</em></button>
-    <button class="sel-btn" type="button" data-action="selection.format" data-fmt="underline" title="Altı çizili"><u>U</u></button>
-    <span class="sel-sep" aria-hidden="true"></span>
-    <button class="sel-btn" type="button" data-action="selection.highlight" data-color="yellow" title="Sarı fosforlu"><span class="sel-dot hl-yellow"></span></button>
-    <button class="sel-btn" type="button" data-action="selection.highlight" data-color="green" title="Yeşil fosforlu"><span class="sel-dot hl-green"></span></button>
-    <button class="sel-btn" type="button" data-action="selection.highlight" data-color="pink" title="Pembe fosforlu"><span class="sel-dot hl-pink"></span></button>
-    <button class="sel-btn" type="button" data-action="selection.clearHighlight" title="Vurguyu temizle">✕</button>
-    <span class="sel-sep" aria-hidden="true"></span>
-    <button class="sel-btn sel-fx" type="button" data-action="selection.fx" title="Formül vurgusu (fx)">fx</button>
-    <button class="sel-btn" type="button" data-action="selection.inlinePinMenu" title="Satır içi pin kutusu">📌</button>
-    <button class="sel-btn" type="button" data-action="selection.inlinePremise" title="Satır içi ara öncül">💡</button>
-    <button class="sel-btn" type="button" data-action="selection.inlineImage" title="Altına görsel ekle">🖼️</button>
-    <button class="sel-btn" type="button" data-action="selection.splitHere" title="Bu noktadan kartı böl">✂️</button>
+  <div class="modal-backdrop" id="cropModal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong>✂️ Fotoğraf Kırp & Sıkıştır (~50 KB)</strong>
+        <button class="card-mini-btn" onclick="closeModal('cropModal')">✕</button>
+      </div>
+      <div style="text-align:center;background:#111;border-radius:10px;padding:8px;overflow:auto;">
+        <canvas id="cropCanvas" style="max-width:100%;cursor:crosshair;touch-action:none;"></canvas>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
+        <span id="cropSizeInfo" style="font-size:12px;color:var(--text-muted);">Hazır</span>
+        <div style="display:flex;gap:8px;">
+          <button class="tool-btn" onclick="closeModal('cropModal')">İptal</button>
+          <button class="tool-btn active" onclick="applyCanvasCrop()">✂️ Kırp ve Kaydet</button>
+        </div>
+      </div>
+    </div>
   </div>
 
-  <div class="bulk-bar" id="bulkActionBar" role="toolbar" aria-label="Toplu Kart İşlemleri">
-    <span class="bulk-count" id="bulkSelectedCount">0 kart seçili</span>
-    <button class="tb-btn" type="button" data-action="transfer.bulkCopy">📋 Kopyala</button>
-    <button class="tb-btn" type="button" data-action="transfer.bulkSend">📤 Gönder / Taşı</button>
-    <button class="tb-btn" type="button" data-action="transfer.bulkPin">📌 Pin</button>
-    <button class="tb-btn" type="button" data-action="transfer.bulkPassed">✓ Geçildi</button>
-    <button class="tb-btn is-danger" type="button" data-action="transfer.bulkDelete">🗑 Sil</button>
-    <button class="tb-btn" type="button" data-action="transfer.clearSelection" title="Seçimi temizle">✕</button>
+  <div class="modal-backdrop" id="searchModal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong>🔍 Tüm Notlar, Öncüller ve Yan Notlarda Ara (Ctrl+K)</strong>
+        <button class="card-mini-btn" onclick="closeModal('searchModal')">✕</button>
+      </div>
+      <input type="text" id="globalSearchInput" class="code-box" style="font-family:inherit;font-size:14px;" placeholder="Kavram, formül, soru veya yan not ara..." oninput="runGlobalSearch(this.value)" />
+      <div id="globalSearchResults" style="margin-top:12px;max-height:52vh;overflow-y:auto;"></div>
+    </div>
   </div>
 
-  <button class="focus-exit-btn" id="focusExitBtn" type="button" data-action="mode.focus" title="Odak modundan çık">✕ Odaktan Çık</button>
+  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.10.0) -->
+  <div class="modal-backdrop" id="backupModal">
+    <div class="modal-box" style="max-width:680px;">
+      <div class="modal-head">
+        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.10.0)</strong>
+        <button class="card-mini-btn" onclick="closeModal('backupModal')">✕ Kapat</button>
+      </div>
 
-  <div class="toast" id="neToast" role="status" aria-live="polite">
-    <span id="neToastMsg">Hazır</span>
-    <button class="toast-undo" id="neToastUndo" type="button" hidden>↩ Geri Al</button>
+      <div class="backup-section-card">
+        <div class="backup-section-title">
+          <span>📦 Yerel Dosya &amp; Bulut Kurtarma İşlemleri</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="tool-btn active" onclick="exportActiveNoteHtml()">📄 Aktif Notu HTML İndir</button>
+          <button class="tool-btn" onclick="exportZipBackup()">📦 Tarihli ZIP Yedek İndir</button>
+          <button class="tool-btn" onclick="exportJsonBackup()">🗂️ JSON Yedek İndir</button>
+          <label class="tool-btn" style="cursor:pointer;">📂 Yedek Yükle (.zip/.json)<input type="file" accept=".zip,.json" hidden onchange="importBackupFile(event)" /></label>
+          <button class="tool-btn" onclick="compressBloatedNotesAndSync({ force: true, silent: false })" title="Doğrudan yapıştırılmış büyük SS/görselleri sıkıştırıp buluta eşitler">🗜️ Görselleri Sıkıştır &amp; Eşitle</button>
+          <button class="tool-btn active" onclick="triggerCloudRecovery()">🛟 Buluttan Kayıp Notları Kurtar</button>
+        </div>
+      </div>
+
+      <div class="backup-section-card">
+        <div class="backup-section-title">
+          <span>☁️ Tarihli Bulut Yedekleri (İstediğin Tarihe Dön)</span>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <input id="snapshotLabelInput" type="text" placeholder="Etiket (isteğe bağlı)..." style="height:30px;padding:0 9px;border-radius:8px;border:1px solid var(--border-soft);background:var(--bg-paper);color:var(--text-main);font-size:12px;width:165px;" />
+            <button class="tool-btn active" id="btnManualCloudSnapshot" style="height:30px;padding:0 11px;font-size:12px;" onclick="handleCreateManualCloudSnapshot()">☁️ Buluta Yedekle</button>
+          </div>
+        </div>
+        <div class="snapshot-list" id="cloudSnapshotsList">
+          <div style="color:var(--text-muted);font-size:12px;">Google ile bağlandığınızda tarihli bulut yedekleriniz burada listelenir.</div>
+        </div>
+      </div>
+
+      <div class="backup-section-card" id="ownerTrashSection" style="display:none;">
+        <div class="backup-section-title">
+          <span>🗑️ Silinen Notlar · Çöp Kutusu (Yalnızca Size Özel)</span>
+          <button class="card-mini-btn" onclick="refreshOwnerCloudTrashUI()">↻ Yenile</button>
+        </div>
+        <div class="snapshot-list" id="ownerTrashList">
+          <div style="color:var(--text-muted);font-size:12px;">Silinen notlar bulut kapasitesi sınıra yaklaşana kadar burada saklanır.</div>
+        </div>
+      </div>
+
+      <div style="border-top:1px solid var(--border-soft);padding-top:12px;">
+        <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📜 Sürüm Notları (Son 3 Güncelleme)</div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.10.0 — Humanize Word &amp; Bilimsel Denklem (OMML) Dışa Aktarma Modülü (Güncel)</span>
+          İzole <code>word-export/</code> Vanilla ES modülleriyle %100 istemci taraflı, sunucusuz Word çıktısı eklendi: AI izleri (<code>—</code> uzun tire, PDF/kaynak rozetleri, görünmez karakterler) temizlenir; sayı+birim ifadeleri düz gövde metnine, bilimsel gösterimler (<code>10⁻²</code>, <code>R²</code>) gerçek Word üst simgesine, formüller ise düzenlenebilir Office Math (<code>&lt;m:oMath&gt;</code> / <code>&lt;m:oMathPara&gt;</code>) ve saf MathML panosuna çevrilerek <code>.docx</code> veya <code>Ctrl+V</code> olarak aktarılır.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.9.2 — Modüler Kart Aktarım Ayrımı, Otomatik Denetim &amp; Tek Klasör GitHub Yayın Altyapısı</span>
+          Orijinal kart kopyala/yapıştır, başka nota gönder/taşı ve akıllı HTML temizleyici <code>js/card-transfer.js</code> modülüne ayrıldı; <code>sw.js</code> önbelleği ve <code>kontrol_et.ps1</code> şablon kaçış denetimi güçlendirildi; her güncellemede otomatik tazelenen temiz <code>UPLOAD_EDILECEK/</code> yayın klasörü kuruldu.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.9.1 — Bütünlük Denetimi, Simetrik Sürükle-Bırak, Tazelik Koruması &amp; Paylaşım Noktasal Araçları</span>
+          Hızlı yenilemelerde <code>IndexedDB</code> / <code>localStorage</code> zaman damgası karşılaştırması eklendi; klasör ve notların sabitli/sabitsiz sınırlar arasında çift yönlü sürüklenmesi ve çoklu cihaz sıra damgası düzeltildi; not içi arama vurgularının (<code>mark.search-hit</code>) kayda sızması önlendi; kopyalanan satır içi kutuların buton onarımı, <strong>⛶ Odak</strong> modunun satır içi pin desteği ve bağımsız HTML çıktısının noktasal pin/öncül araçları tamamlandı.
+        </div>
+
+        <details style="margin-top:8px;">
+          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.9.0 → v1.0.0)</summary>
+          <div style="margin-top:8px;">
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.9.0 — Modüler Dosya Mimarisi &amp; Hızlı Önbellek Yapısı</span>
+          11.491 satırlık tekil yapı hiçbir özellik kaybedilmeden <code>styles.css</code> ve <code>js/</code> altındaki odaklı modüllere ayrıldı; bağımsız HTML çıktısı için canlı CSS köprüsü (<code>getLiveAppCssText</code>) ve PWA modül önbelleği güncellendi.
+        </div>
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.8.1 — Template String Kaçış (Octal Escape) Sözdizimi Düzeltmesi</span>
+          Bağımsız HTML çıktısı (<code>buildStandaloneNoteHtml</code>) içindeki <code>stripHtml()</code> şablon metninde yer alan <code>\1</code>, <code>\b</code>, <code>\s</code> kaçış karakterlerinin ana betikte <code>SyntaxError</code> üretmesine yol açan hata giderildi; uygulama açılışı ve Service Worker önbelleği yenilendi.
+        </div>
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.8.0 — Sıfır Takılma Performans Motoru, Atomik Silme, Yerinde Uyarılar, Orijinal Kart Gönder/Kopyala &amp; Noktasal Kart Araçları</span>
+          Kart bölmede <code>onblur</code> kaynaklı kopyalama hatası, silinen notun buluttan geri gelmesi (<code>deletedNoteIds</code> + atomik silme) ve klasörleri yukarı sürükleyememe (<code>dragleave</code> alt düğüm hatası) kökünden giderildi; <code>JSON.stringify</code> / DOM tabanlı gecikmeler sıfır-kopya <code>cloneNoteFast</code> ve <code>estimateDbBytesFast</code> ile kaldırılarak yağ gibi akıcı PC/iPad/Android hızı sağlandı; tarayıcı tepe uyarıları tıklanan yerde açılan <code>#contextualPopover</code> ile değiştirildi; kartlara <strong>📋 Orijinal Kart Kopyala / 📥 Yapıştır</strong>, <strong>📤 Başka Nota Gönder/Taşı</strong>, hızlı <strong>↑/↓</strong> ve tek kartlık uzun notlar için seçili noktaya <strong>🔴 Anlamadım / 🟡 Tekrar / 🟣 Önemli</strong>, <strong>📌 Öncül Kutusu</strong> ve <strong>📷 Görsel Ekle</strong> araçları eklendi.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.7.5 — Yapıştırılan Ekran Görüntüsü Otomatik Sıkıştırma &amp; 1 MB Üstü Notları Küçültüp Eşitleme</span>
+          Doğrudan karta, öncüle, yan nota veya akıllı yapıştır kutusuna yapıştırılan ekran görüntüsü (<code>Ctrl+V</code> / pano görseli) ve HTML içi büyük resimler artık otomatik olarak hedef boyuta (JPEG + beyaz arka plan korumalı) sıkıştırılır; güncelleme sonrasında daha önce yüksek görsel boyutu yüzünden 1 MB bulut sınırına takılıp yalnızca yerelde kalan notlar otomatik taranarak adaptif bütçeyle sıkıştırılır ve buluta yedeklenir (ayrıca Yedekleme ekranına <strong>🗜️ Görselleri Sıkıştır &amp; Eşitle</strong> butonu eklendi).
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.7.4.1 — Uzun Kartları Marker Menüsünden İkiye Kesme ("✂️ Kes")</span>
+          Tek kartta birleşen uzun notları bölebilmek için metin seçim/marker çubuğuna (<code>#selectionPopover</code>) <strong>✂️ Kes</strong> ve uzun kart bölüm seçicisine (<code>openCardSectionMarkerPicker</code>) bölüm başından <strong>✂️ Kes</strong> düğmesi eklendi; KaTeX formülleri ve vurgular korunarak kart seçili noktadan iki bağımsız karta ayrılır ve <code>↩ Geri Al</code> ile birleştirilebilir.
+        </div>
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.7.4 — Çoklu Cihaz Klasör Ağacı / Sıralama Eşitlemesi, Adlandırma Kararlılığı &amp; Sabit Çubuk Kaldırımı</span>
+          Android telefon, iPad ve Windows PC arasında alt klasörlerin (<code>parentId</code>) ana klasör gibi açılması ve sıranın kaybolması sorunu <code>cloud.js</code> zaman damgalı birleştirme, <code>deletedFolderIds</code> silme koruması ve <code>sortMode</code> kalıcılığı ile giderildi; her klasörün <code>•••</code> menüsüne dokunmatik cihazlar için <strong>⬆ Yukarı / ⬇ Aşağı Taşı</strong> ve <strong>⇄ Üst Klasör Seç (Ana Düzey dahil)</strong> kontrolleri eklendi; satır içi yeniden adlandırmada <code>draggable</code>/bulut-yenileme/sanal-klavye odak kopması düzeltildi (iOS otomatik zoom engellendi + <code>✓/✕</code> butonları eklendi); notu kaydırırken üstünü örten yapışkan gezinti/ilerleme çubuğu sabitlemesi kaldırıldı.
+        </div>
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.7.3.1 — Başlık + Paragraf Çoklu Vurgu (Marker) Düzeltmesi</span>
+          Başlık (<code>H1–H4</code>) ve altındaki paragraf/liste birlikte seçilip fosforlu kalemle (marker) boyandığında <code>range.extractContents()</code> nedeniyle blokların bölünmesi ve üst/altta boş renk lekesi kalması sorunu giderildi; <code>applyHighlight()</code> yalnızca seçili metin düğümlerini boyar, <code>removeHighlight()</code> çoklu vurguları biçimi bozmadan temizler.
+        </div>
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.7.3 — Bölüm Bazlı Konum İşaretçisi (Marker) &amp; Klasör Aç/Kapa Düzeltmesi</span>
+          Tek karttan oluşan uzun notlarda da çalışabilmesi için <strong>🚩 Buraya geldim</strong> butonu akıllı bölüm seçicisiyle (<code>openCardSectionMarkerPicker</code>) birleştirildi ve metin seçim çubuğuna doğrudan kart içi <code>📍 Buraya Kadar Geldim</code> işaretçisi (<code>.so-progress-marker</code>, <code>placeProgressMarkerAtSelection</code>) eklendi (çok kartlı notlarda eski kartlar <code>✓ Geçildi</code> kalırken işaretli kart içi yüzdeyle birlikte hesaplanır); <code>ensureNotesHaveValidFolders()</code> ve <code>cloud.js</code> içinde <code>Kurtarılan Klasör</code> daraltma (<code>collapsed</code>) durumunun sıfırlanmasına yol açan hata giderildi.
+        </div>
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.7.2 — Windows PC / iOS / Android Sıfır Takılma Optimizasyonu &amp; İç İçe Klasör Yedekleme</span>
+          PC'de sol panel adlandırma ve buton tepkilerindeki hantallık giderildi: adlandırma/sıralama/klasör işlemlerinde editörü ve KaTeX formüllerini baştan çizen gereksiz <code>renderAll()</code> çağrıları kaldırıldı; IndexedDB bağlantısı önbelleğe alındı ve <code>localStorage</code> 5 MB senkron takılma eşiği devreden çıkarılarak <code>JSON.stringify</code> tamamen bekleme süresine taşındı; PC Chrome'da yazım alanını yavaşlatan <code>content-visibility: auto</code> kaldırıldı; tam ZIP ve JSON yedekleri artık tüm alt klasör ağacını ve gruplamaları iç içe korur.
+        </div>
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.7.1 — Engelli Çalışma Parkuru &amp; İlerleme İşaretçisi ("Buraya Geldim")</span>
+          Her kartın üst araç çubuğuna <strong>🚩 Buraya geldim</strong> (<code>toggleNoteProgressCheckpoint</code>) butonu ve not tepesindeki sabit gezinti çubuğuna animasyonlu kıvrımlı engel rotası (🚩 → 🪨 → 🌉 → ⚡ → 🏆), <code>%</code> tamamlama sayacı, doğrudan konuma atlama (<code>📍 Git</code>) ve aşama kutlama mesajları eklendi; ilerleme bilgisi (<code>progressBlockId</code>) buluta ve bağımsız HTML çıktısına da kaydedilir.
+        </div>
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.7.0 — iPad/WebKit Performans Optimizasyonu, Tarihli Bulut Yedekleri, Yönetici Çöp Kutusu &amp; Sol Panel İçi Düzenleme</span>
+          iPad Chrome/WebKit takılmalarını gidermek için tekil JSON serileştirme, geciktirmeli IndexedDB yazımı, aktif-not kapsamlı hafif <code>pushUndo()</code>, <code>content-visibility: auto</code> ve dokunmatik ekranlarda hafifletilmiş katmanlar eklendi; <strong>☁️ Buluta Yedekle</strong> (parçalı snapshot) + <strong>tarihli bulut yedek seçicisi</strong> eklendi; yalnızca sahip hesabına özel otomatik kapasite korumalı <strong>🗑️ Çöp Kutusu</strong> eklendi; aynı klasör içinde sürükle-bırak/oklarla özel not sıralama ve sol panelden doğrudan <strong>satır içi klasör/not adı değiştirme</strong> eklendi.
+        </div>
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.6.4 — Klasör Yapısı / İsim Gömme &amp; Yedekleme Penceresi Sadeleştirme</span>
+          Her nota klasör yolu (<code>folderTrail</code>) işlenerek gelecekte yalnızca not belgelerinden bile tüm klasör adlarının ve alt klasör ağacının eksiksiz geri kurulması sağlandı; bulut kurtarmada eski <code>main.folders</code> adlarının <code>Kurtarılan Klasör</code> tarafından ezilmesi hatası giderildi ve Yedekleme penceresindeki ilgisiz yazdırma butonu kaldırılıp sürüm notları açılır-kapanır hale getirildi.
+        </div>
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.6.3 — Tek Tıkla Bulut Kurtarma &amp; Öksüz Klasör Onarımı</span>
+          Yedekleme penceresine Firestore'daki tüm <code>note_*</code> ve eski <code>main</code> belgelerini tarayıp geri getiren <strong>🛟 Buluttan Kayıp Notları Kurtar</strong> (<code>recoverCloudNotes</code>) eklendi; klasör kaydı eksik kalan notların sol ağaçta gizlenmesini engelleyen <code>ensureNotesHaveValidFolders()</code> ve eski <code>main.folders</code> klasör adı kurtarma mekanizması devreye alındı.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.6.2 — Çoklu Cihaz (iPad/Mobil) Google Bulut Eşitleme Güvenliği &amp; Yarış Durumu Düzeltmesi</span>
+          Yeni bir cihazdan (ör. iPad) Google ile ilk girişte oluşan boş karşılama notunun gerçek bulut notlarını ezme veya <code>loadDatabase()</code> yüklenmesi bitmeden gelen ilk bulut anlık görüntüsünün kaçırılma riski giderildi (<code>waitForAppDbReady</code>, <code>fromCache</code> koruması, <code>hasInitialServerSnapshot</code> kilidi ve Safari/PWA <code>signInWithRedirect</code> yedeği eklendi).
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.6.1 — A4 Sayfa Görünümü &amp; Boşluksuz Akıllı A4 PDF Akışı</span>
+          Sağ ayarlar paneline ve bağımsız HTML çıktısına notu canlı A4 kâğıdı boyutunda ve sayfa sınır çizgileriyle görüntülemeyi sağlayan <strong>📄 A4 Sayfa Görünümü</strong> modu eklendi; yazdırma motorundaki sahte başlık (<code>&lt;p&gt;&lt;strong&gt;...&lt;/strong&gt;&lt;/p&gt;</code>) + uzun liste kaynaklı dev boşluk ve boş sayfa hatası semantik akışla (<code>print-keep-with-next</code>, ünite başlangıcı koruma eşiği ve <em>Boşluksuz Ders Notu Akışı</em>) tamamen giderildi.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.6.0 — Toplu Kart Silme (Geri Al), Mesajı Doğrudan Nota Ekleme, Antigravity Sohbet (.jsonl / Markdown) Desteği & Altyapı Bütünlüğü</span>
+          Çoklu seçili kartlar için <strong>Geri Al (Undo)</strong> destekli <strong>🗑 Seçilenleri Sil</strong> eklendi; <strong>Akıllı Yapıştır</strong> ve kart menüsüne (<code>••• → Altına Mesaj Yapıştır</code>) formül, tablo ve <code>A–E</code> şıklarını bozmadan doğrudan aktif nota kart ekleme akışı eklendi; Antigravity sohbet kayıtlarını (<code>transcript_full.jsonl</code> / <code>transcript.jsonl</code>) ve zengin Markdown (<code>.md</code> veya yapıştırılan Markdown: tablo, kod, başlık, liste, KaTeX) içeriklerini soru-cevap kartlarına dönüştüren motor eklendi; <code>?incoming=1</code> aktarım köprüsü <code>tid</code> eşleştirmesi, tekil el sıkışma, tekrar koruması ve <em>Aktif Nota Ekle / Yeni Not Oluştur</em> seçimiyle sıkılaştırıldı; mobil bookmarklet uzun sohbet yükleme + tekil mesaj seçimi kazandı; <code>manifest.json</code>, <code>sw.js</code> ve <code>cloud.js</code> uyumlu hale getirildi.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.5.0 — Not Bazlı Bulut Senkronizasyonu (Delta Sync · 1 GB Kapasite)</span>
+          Tüm kütüphaneyi tek bir 1 MB Firestore belgesine sıkıştıran eski yapı yerine, <strong>her notu bulutta ayrı belge</strong> (<code>note_{id}</code>) olarak saklayan hızlı <strong>Delta Sync</strong> motoruna geçildi; toplam bulut kapasitesi <strong>1 GB</strong>'a çıkarılırken <strong>1 MB sınırı yalnızca tek bir not</strong> için geçerli hale getirildi; yalnızca düzenlediğiniz not buluta gönderildiği için hem telefon hem PC'de senkronizasyon çok daha hızlı ve hafif hale geldi; eski tek parça bulut yedeğiniz ilk girişte veri kaybı olmadan otomatik aktarılır.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.4.0 — Gerçek 1 MB/5 MB Limit Göstergesi, Not İçi Arama, Akıllı Ekrana Sığdırma & Zoom İnceleyici (Güncel)</span>
+          Depolama göstergesi gerçek sınırları (<strong>Google Bulut için 1 MB Firestore belge limiti</strong>, <strong>Yerel Mod için 5 MB</strong>) gösterecek şekilde düzeltildi; hem masaüstünde hem mobilde çalışan <strong>Not İçi Canlı Arama (1/N eşleşme atlama)</strong> ve bağlam önizlemeli genel arama eklendi; geniş tablolar, formüller ve kod blokları için <strong>Akıllı Ekrana Sığdırma</strong> ile <strong>Tam Ekran Zoom & Kaydırma İnceleyicisi (%100–%250 + iki parmak zoom)</strong> eklendi; sol panelde <strong>Aktarım & Hesap</strong> bölümü açılır-kapanır hale getirildi; mobilde yanlışlıkla klavye açılmasını önleyen <strong>📖 Okuma / ✏️ Düzenle</strong> kilidi ve sıfır titremeli dikte motoru eklendi.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.3.0 — Özel Mobil Arayüz Modu, Sol Panel ••• Menüleri, Mobil Vurgu & Açılır Gezinti (Güncel)</span>
+          PC arayüzüne dokunmadan telefon ekranları için optimize edilmiş <strong>Mobil / Masaüstü Görünüm Geçişi</strong> eklendi; sol panelde <strong>Kütüphane</strong> bölümü daraltılabilir hale getirildi, klasör ve not işlemleri satır kalabalığını önlemek için ek <strong>•••</strong> menülerinde toplandı ve uzun not başlıkları 2 satır okunabilir yapıldı; mobilde <strong>Fosforlu Kalem Vurgusu</strong> dokunma korumalı alt palete ve alt gezinti çubuğuna eklendi; üst bardaki ağ/pil göstergeleri mobilde <strong>Ayarlar</strong> paneline taşınarak yerlerine tek tıkla <strong>📄 HTML Paylaş/İndir</strong> eklendi; üst gezinti/odak çubuğu mobilde sayfa başında açılıp kapanabilir hale getirildi.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.2.0 — Sabit Üst Gezinti Çubuğu, Güvenlik Kalkanı, Genişletilmiş Dosya Desteği & Mobil İyileştirmeler (Güncel)</span>
+          Kritik sözdizimi hatası düzeltildi; <strong>Hızlı Gezinti & Çoklu Süzgeç</strong> doğrudan not kartlarının tepesine sabitlendi; sağ panelde <strong>Tema ve Yazı Tipi</strong> ayarları alt bölüme alındı; XSS korumalı HTML temizleyici ve <code>postMessage</code> kaynak doğrulaması eklendi; <strong>.csv/.tsv, .ipynb, .py/.m/.sql, .epub ve görsel dosyaları</strong> ile <strong>Slayt-Slayt PDF/PPTX okuyucu</strong>, <strong>Fotoğraf Tam Ekran Büyütme (Lightbox)</strong>, <strong>Klasör Bazlı ZIP İndirme</strong> ve <strong>Offline Ses Kaydı Kurtarma</strong> eklendi.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.1.0 — Kesintisiz Dikte + Ekran Kilidi Koruması, Çoklu Gezinti Filtresi & Açılır Kart Menüsü (Güncel)</span>
+          <strong>İşaretlere odaklan</strong> modu kalıcı hale getirilip düzeltildi; kart üstündeki gereksiz rol etiketleri ve sayfa ortasındaki tekrarlayan filtre barı kaldırıldı; tarih, kart sayısı, pin ve vurgu sayıları küçük rozetlerle <strong>not başlığının hemen yanında</strong> birleştirildi; <strong>Gezinti</strong> paneline aynı anda birden fazla pin/vurgu seçebilen çoklu süzgeç eklendi; karttaki <strong>•••</strong> düğmesi ikon + metin açıklamalı açılır menüye dönüştürüldü; dikte ve ses kaydı sırasında <strong>ekran kapanmama kilidi</strong> ve kullanıcı durdurana kadar kesilmeyen otomatik yeniden bağlanma motoru eklendi.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.0.0 — Amiral Gemisi Stüdyo: IndexedDB Hibrit Bellek & Dokunmatik Tutamaçlar</span>
+          Görsellerde 5 MB tarayıcı sınırını aşmak için <strong>localStorage + IndexedDB</strong> çift katmanlı kayıt motoru; PC, iPad ve Android'de parmakla boyutlandırılabilen <strong>↘ dokunmatik köşe tutamacı</strong>; çoklu paragraf/kalın metin üzerinde hatasız çalışan fosforlu kalem motoru ve sağ panelde <strong>Çalışma Oturumu Sayacı</strong> eklendi.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v3.4.0 — Maksimum Kapasite Pili, Üst Bar Pinler & Tam Responsive Düğmeler</span>
+          Toplam depolama kullanımını gösteren görsel pil göstergesi; üst çubuğa tek tıkla pinli kartları süzen canlı sayaçlı <strong>📌 Pinler</strong> düğmesi; PC, iPad/Tablet ve Android dokunmatik ekranlara uyumlu buton yükseklikleri eklendi.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v3.3.0 — Editoryal 3 Sütunlu Stüdyo, Hızlı Gezinti & Gerçek Yazı Boyutu</span>
+          Kenar Stüdyosu yerleşimi; sağ sticky <strong>Bu notta · Hızlı Gezinti</strong> paneli; alt klasör oluşturma; sayfa ölçeğinden bağımsız gerçek yazı boyutu (<code>13px–24px</code>), 8 tema ve 8 yazı tipi eklendi.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v3.2.0 — GPT HTML Ölçekleme Kalkanı & Sürüklenebilir Öncül/Yan Notlar</span>
+          İçe aktarılan GPT <code>.html</code> dosyaları, uzun tablolar ve KaTeX formülleri için kart sınırı koruma kalkanı; uzun kartın yanında dikey hizalanabilen öncül ve yan not kutuları; Kalın (<strong>B</strong>), İtalik (<em>I</em>), Altı Çizili (<u>U</u>) metin seçim çubuğu eklendi.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v3.1.4 — Çoklu Kart Blok Taşıma, Tekil Yan Not Yönlendirme & Hızlı Not Havuzu</span>
+          Birden fazla kartı seçip sırayı bozmadan blok halinde yukarı/aşağı kaydırma; her yan notu tek tek sağa veya alta sürükleme; dikte kartını 30 saniye içinde Hızlı Notlara ayırma ve acil not kutusu eklendi.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v3.0.0 — Bağımsız Alt Alta Öncüller, Bulut Eşitleme & Ses/Fotoğraf Stüdyosu</span>
+          Romen rakamlı (I, II, III...) bağımsız öncül kutuları, her öncüle ayrı fotoğraf/dikte ekleme, <code>cloud.js</code> Firebase bulut senkronizasyonu, ~50 KB akıllı fotoğraf kırpma/sıkıştırma, çevrimdışı tek parça ses kaydı (<code>.m4a/.webm</code>) ve dinamik tema zamanlayıcısı eklendi.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v2.0.0 — KaTeX Matematik/Kimya Formülleri, Fosforlu Kalem & Çoklu Dosya İçe Aktarma</span>
+          <code>$...$</code>, <code>$$...$$</code> ve <code>\ce{...}</code> kimya denklemleri desteği; 3 renkli fosforlu kalem vurgulama ve vurgulardan otomatik özet çıkarma; <code>.pdf</code>, <code>.pptx</code>, <code>.docx</code> ve <code>.html</code> dosyalarını doğrudan ders kartlarına dönüştürme eklendi.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v1.0.0 — İlk Sürüm: Kart Tabanlı Ders Çalışma & Sohbet Düzenleyici</span>
+          Klasör ve not ağacı, kart bazlı soru-cevap düzenleme, kırmızı/sarı/mor pin işaretleme, odak modu, A4 PDF yazdırma ve JSON/ZIP yerel yedekleme altyapısı oluşturuldu.
+        </div>
+          </div>
+        </details>
+      </div>
+    </div>
   </div>
 
-  <input type="file" id="legacyJsonInput" accept=".json,application/json" hidden />
-  <input type="file" id="inlineImageInput" accept="image/*" hidden />
-  <input type="file" id="docImportInput" accept=".md,.txt,.jsonl,.docx,.pdf,.pptx,.epub,.html,.htm,.csv,.tsv,.ipynb,.json,.png,.jpg,.jpeg,.webp" multiple hidden />
+
+
+  <!-- Tam Ekran Zoom & Kaydırma İnceleme Penceresi (Tablo, Formül & Kart) -->
+  <div class="modal-backdrop" id="zoomInspectModal" onclick="closeModal('zoomInspectModal')">
+    <div class="modal-box" style="max-width:94vw;width:94vw;" onclick="event.stopPropagation()">
+      <div class="modal-head" style="flex-wrap:wrap;gap:8px;">
+        <strong id="zoomInspectTitle">🔍 Yakınlaştır & İncele</strong>
+        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+          <button class="tool-btn" style="height:30px;padding:0 9px;" onclick="setInspectZoom(inspectZoomScale - 0.25)">➖</button>
+          <span id="inspectZoomLabel" style="font-size:12px;font-weight:700;min-width:44px;text-align:center;">%100</span>
+          <button class="tool-btn" style="height:30px;padding:0 9px;" onclick="setInspectZoom(inspectZoomScale + 0.25)">➕</button>
+          <button class="tool-btn" style="height:30px;padding:0 9px;" onclick="setInspectZoom(1.5)">%150</button>
+          <button class="tool-btn" style="height:30px;padding:0 9px;" onclick="fitInspectStageToModal()">📐 Sığdır</button>
+          <button class="card-mini-btn" onclick="closeModal('zoomInspectModal')">✕ Kapat</button>
+        </div>
+      </div>
+      <div class="zoom-inspect-viewport" id="zoomInspectViewport">
+        <div class="zoom-inspect-stage" id="zoomInspectStage"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dokunmatik Klasör / Not Seçici Modalı (prompt() yerine) -->
+  <div class="modal-backdrop" id="pickerModal">
+    <div class="modal-box" style="max-width:460px;">
+      <div class="modal-head">
+        <strong id="pickerModalTitle">Hedef Seçin</strong>
+        <button class="card-mini-btn" onclick="closeModal('pickerModal')">✕ Kapat</button>
+      </div>
+      <div id="pickerModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Tam Ekran Tahta Fotoğrafı Büyütme (Lightbox) Modalı -->
+  <div class="modal-backdrop" id="photoLightboxModal" onclick="closeModal('photoLightboxModal')">
+    <div style="position:relative;max-width:95vw;max-height:92vh;display:flex;flex-direction:column;align-items:center;gap:8px;" onclick="event.stopPropagation()">
+      <img id="photoLightboxImg" src="" style="max-width:94vw;max-height:84vh;border-radius:12px;box-shadow:0 20px 50px rgba(0,0,0,0.65);background:#111;" alt="Tam ekran görsel" />
+      <button class="tool-btn active" onclick="closeModal('photoLightboxModal')">✕ Kapat</button>
+    </div>
+  </div>
+
+  <!-- Dışarıdan Gelen Sohbet / Mesaj Hedef Seçici Modalı -->
+  <div class="modal-backdrop" id="incomingBridgeModal">
+    <div class="modal-box" style="max-width:500px;">
+      <div class="modal-head">
+        <strong>📥 Dışarıdan Sohbet / Mesaj Geldi</strong>
+        <button class="card-mini-btn" onclick="dismissIncomingBridgeModal()">✕ İptal</button>
+      </div>
+      <div id="incomingBridgeInfo" style="font-size:13px;line-height:1.55;margin-bottom:14px;"></div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button class="tool-btn active" style="justify-content:center;height:40px;" id="btnIncomingAppendActive" onclick="applyPendingIncoming('active')">➕ Aktif Nota Kart Olarak Ekle</button>
+        <button class="tool-btn" style="justify-content:center;height:40px;" onclick="applyPendingIncoming('new')">📄 Aktif Klasöre Yeni Not Oluştur</button>
+        <button class="tool-btn" style="justify-content:center;height:40px;" onclick="applyPendingIncoming('quick')">⚡ Hızlı Notlara Aktar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Geri Al / Bilgi Bildirim Çubuğu -->
+  <div class="studio-toast" id="studioToast" role="status" aria-live="polite">
+    <span id="studioToastMsg"></span>
+    <button class="studio-toast-btn" id="studioToastAction" style="display:none;"></button>
+    <button class="mini-icon-btn" style="color:#fff;" onclick="hideStudioToast()" title="Kapat">✕</button>
+  </div>
+
+  <!-- Tablo Üzeri Yüzen Düzenleme Düğmesi -->
+  <button type="button" class="table-action-pill" id="tableActionPill" onclick="openTableEditorForCurrent()">⊞ Tablo Düzenle</button>
+
+  <!-- Tablo Sütun, Satır ve Çizgi Düzenleyici Modalı -->
+  <div class="modal-backdrop" id="tableEditorModal">
+    <div class="modal-box" style="max-width:540px;">
+      <div class="modal-head">
+        <strong>⊞ Tablo Sütun, Satır &amp; Çizgi Düzenleyici</strong>
+        <button class="card-mini-btn" onclick="closeModal('tableEditorModal')">✕ Kapat</button>
+      </div>
+      <div id="tableEditorBody" style="display:flex;flex-direction:column;gap:12px;font-size:13px;"></div>
+    </div>
+  </div>
+
+  <!-- Akıllı A4 Sayfa Bölme & Baskı Optimizasyonu Modalı -->
+  <div class="modal-backdrop" id="printOptimizerModal">
+    <div class="modal-box" style="max-width:520px;">
+      <div class="modal-head">
+        <strong>🖨️ Akıllı A4 Sayfa Böl &amp; PDF Çıktısı</strong>
+        <button class="card-mini-btn" onclick="closeModal('printOptimizerModal')">✕ Kapat</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px;font-size:13px;">
+        <div style="padding:10px 12px;border-radius:11px;background:var(--bg-subtle);line-height:1.55;" id="printSummaryBox">
+          Sayfa düzeni analiz ediliyor...
+        </div>
+        <label style="display:flex;flex-direction:column;gap:5px;font-weight:600;">
+          <span>Baskı Düzeni &amp; Sayfalama Stratejisi:</span>
+          <select id="printStrategySelect" class="right-select" style="margin-bottom:0;" onchange="refreshPrintOptimizerSummary()">
+            <option value="smart-book">✨ Boşluksuz Ders Notu Akışı (Önerilen · Sıfır Boş Sayfa)</option>
+            <option value="smart-cards">🗂️ Kart Çerçeveli Akış (Başlık &amp; Tablo Korumalı)</option>
+            <option value="manual">📄 Yalnızca Manuel Sayfa Kesmeleri</option>
+          </select>
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" id="printUnitBreakChk" onchange="refreshPrintOptimizerSummary()" />
+          <span>Ana ünite / bölüm başlıklarında (<code>H1–H2</code>, <code>ÜNİTE</code>) yeni sayfa başlat</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" id="printFitTablesChk" checked onchange="refreshPrintOptimizerSummary()" />
+          <span>Tabloları A4 genişliğine otomatik sığdır ve başlık satırını her sayfada tekrarla</span>
+        </label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:4px;">
+          <button class="tool-btn" id="btnTogglePrintPreviewBadges" onclick="togglePrintPreviewBadges()">👁️ Sayfa Sınırlarını Göster</button>
+          <button class="tool-btn active" onclick="executeSmartPrint()">🖨️ PDF Al / Yazdır</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./cloud.js"></script>
+  <script type="module" src="./word-export/ui-modal.js"></script>
+  <script defer src="./js/core.js"></script>
+  <script defer src="./js/sidebar.js"></script>
+  <script defer src="./js/editor.js"></script>
+  <script defer src="./js/card-transfer.js"></script>
+  <script defer src="./js/layout-print.js"></script>
+  <script defer src="./js/media-tools.js"></script>
+  <script defer src="./js/standalone-export.js"></script>
+  <script defer src="./js/import-export.js"></script>
 </body>
 </html>
