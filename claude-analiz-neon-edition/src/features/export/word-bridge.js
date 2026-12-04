@@ -14,7 +14,8 @@ export async function openNeonWordExport({ selectedOnly = false, tab = 'note' } 
       : null;
 
     openWordExportModal({
-      tab: activeNote ? tab : 'paste',
+      edition: 'neon',
+      tab: activeNote || tab === 'audit' ? tab : 'paste',
       note: activeNote,
       selectedBlockIds: new Set(store.ui.selectedBlockIds || []),
       selectedOnly: Boolean(selectedOnly && store.ui.selectedBlockIds?.size),

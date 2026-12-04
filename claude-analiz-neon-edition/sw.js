@@ -1,4 +1,4 @@
-const CACHE_VERSION = '1.1.1';
+const CACHE_VERSION = '1.2.0';
 const CACHE_NAME = `ne-v${CACHE_VERSION}`;
 
 const CORE_ASSETS = [
@@ -72,6 +72,9 @@ const CORE_ASSETS = [
   '../word-export/docx-builder.js',
   '../word-export/clipboard-exporter.js',
   '../word-export/pipeline.js',
+  '../word-export/audit-gate.js',
+  '../word-export/docx-auditor.js',
+  '../word-export/word-studio.css',
   '../word-export/ui-modal.js',
   '../word-export/vendor/zip-esm.js',
   '../word-export/vendor/latex-to-mathml.js',
