@@ -13,21 +13,25 @@ function bookmarkletRunner(targetBaseUrl) {
   if (old) old.remove();
 
   const host = location.hostname;
-  const isNb = /notebook(lm)?\.google\.com/.test(host);
-  const isGpt = /chatgpt\.com|chat\.openai\.com/.test(host);
-  const isClaude = /claude\.ai/.test(host);
+  const isNb = /notebook(lm)?\.google\.com/i.test(host);
+  const isGpt = /(^|\.)chatgpt\.com$|chat\.openai\.com$/i.test(host);
+  const isClaude = /claude\.ai/i.test(host);
   const sels = isNb
     ? ['.from-user-message-card-content, .to-user-message-card-content', 'chat-message .message-text-content', 'chat-message', '.chat-message-pair', 'labs-tailwind-doc-viewer']
     : isGpt
-      ? ['[data-message-author-role]', 'article']
+      ? ['[data-message-author-role="user"], [data-message-author-role="assistant"]', 'article[data-testid^="conversation-turn-"]', '[data-testid^="conversation-turn-"]', 'article']
       : isClaude
-        ? ['[data-testid*="message"]', '.font-claude-message, .font-user-message']
+        ? ['[data-testid="user-message"], [data-testid*="message"]', '.font-claude-response, .font-claude-message, .font-user-message']
         : ['user-query, model-response', '.conversation-container', 'chat-message', '[class*="message-card"]', 'message-content'];
 
   function collectEls() {
     for (let i = 0; i < sels.length; i += 1) {
       const found = Array.prototype.slice.call(document.querySelectorAll(sels[i])).filter(function (e) {
-        return (e.innerText || '').trim().length > 0;
+        if (isGpt) {
+          const r = (e.getAttribute('data-message-author-role') || '').toLowerCase();
+          if (r === 'system' || r === 'tool') return false;
+        }
+        return (e.innerText || '').trim().length > 0 || Boolean(e.querySelector('table, .katex, math, img:not([alt="User"]):not([alt="ChatGPT"])'));
       });
       const top = found.filter(function (e) {
         return !found.some(function (o) {
@@ -42,7 +46,9 @@ function bookmarkletRunner(targetBaseUrl) {
   function getTitle() {
     const tSels = isNb
       ? ['input.notebook-title', '.notebook-title', '[data-test-id="notebook-title"]', '.project-title', 'header h1', 'header [role="heading"]']
-      : ['[data-test-id="conversation-title"]', '.conversation-title', '.chat-title', '[aria-current="page"]', 'nav [aria-selected="true"]', 'top-bar-actions .title'];
+      : isGpt
+        ? ['nav a[aria-current="page"]', 'nav [data-active="true"]', '[data-testid="conversation-title"]', 'header h1', 'main h1']
+        : ['[data-test-id="conversation-title"]', '.conversation-title', '.chat-title', '[aria-current="page"]', 'nav [aria-selected="true"]', 'top-bar-actions .title'];
     for (let i = 0; i < tSels.length; i += 1) {
       const el = document.querySelector(tSels[i]);
       const v = el ? (el.value || el.innerText || '').trim() : '';
@@ -50,7 +56,10 @@ function bookmarkletRunner(targetBaseUrl) {
         return v.slice(0, 60);
       }
     }
-    const dt = document.title.replace(/ - Google Gemini| - Notebook(LM)?| \| ChatGPT| - Claude/gi, '').trim();
+    const dt = document.title
+      .replace(/^ChatGPT\s*[-–—|·:]\s*|\s*[-–—|·:]\s*ChatGPT$/gi, '')
+      .replace(/ - Google Gemini| - Notebook(LM)?| \| ChatGPT| - Claude/gi, '')
+      .trim();
     if (dt && !/^(google\s*)?(gemini|notebook(lm)?|chatgpt|claude|yeni sohbet|new chat)$/i.test(dt)) {
       return dt.slice(0, 60);
     }
@@ -65,19 +74,42 @@ function bookmarkletRunner(targetBaseUrl) {
           const t = kd.querySelector('annotation[encoding="application/x-tex"]');
           if (!t) return;
           const d = document.createElement('div');
-          d.textContent = '$$' + t.textContent.trim() + '$$';
+          d.textContent = '$$' + t.textContent.replace(/\r\n/g, '\n').trim() + '$$';
           kd.replaceWith(d);
         });
         c.querySelectorAll('.katex').forEach(function (k) {
           const t = k.querySelector('annotation[encoding="application/x-tex"]');
           if (!t) return;
           const w = document.createElement('span');
-          w.textContent = '$' + t.textContent.trim() + '$';
+          w.textContent = '$' + t.textContent.replace(/\s+/g, ' ').trim() + '$';
           k.replaceWith(w);
         });
-        c.querySelectorAll('script,style,button,mat-icon,svg,[role="button"],.message-actions,.response-footer,.citation-marker,.citations-container,sup.citation,mat-chip').forEach(function (b) {
+        c.querySelectorAll('math').forEach(function (m) {
+          const t = m.querySelector('annotation[encoding="application/x-tex"]');
+          if (!t) return;
+          const blk = (m.getAttribute('display') || '').toLowerCase() === 'block';
+          const n = document.createElement(blk ? 'div' : 'span');
+          n.textContent = blk ? '$$' + t.textContent.replace(/\r\n/g, '\n').trim() + '$$' : '$' + t.textContent.replace(/\s+/g, ' ').trim() + '$';
+          m.replaceWith(n);
+        });
+        c.querySelectorAll('script,style,button,mat-icon,svg,[role="button"],.sr-only,.message-actions,.response-footer,.citation-marker,.citations-container,sup.citation,mat-chip,[data-testid*="citation"],[data-testid*="turn-action"],[data-testid*="action-button"],[data-testid="webpage-citation-pill"],[data-testid*="reasoning"],[data-testid*="thought"],img[alt="User"],img[alt="ChatGPT"],img[data-testid*="avatar"]').forEach(function (b) {
           b.remove();
         });
+        c.querySelectorAll('pre').forEach(function (pre) {
+          const code = pre.querySelector('code');
+          if (code && pre.firstElementChild !== code) {
+            const fc = code.cloneNode(true);
+            pre.innerHTML = '';
+            pre.appendChild(fc);
+          }
+        });
+        const tw = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+        let tn;
+        while ((tn = tw.nextNode())) {
+          if (tn.nodeValue && /[\uE200-\uE20F]|【[^】]+】/.test(tn.nodeValue)) {
+            tn.nodeValue = tn.nodeValue.replace(/\uE200[\s\S]*?\uE201/g, '').replace(/[\uE200-\uE20F]/g, '').replace(/【[^】]+】/g, '');
+          }
+        }
         c.querySelectorAll('*').forEach(function (n) {
           Array.prototype.slice.call(n.attributes).forEach(function (a) {
             if (['href', 'colspan', 'rowspan', 'src', 'alt'].indexOf(a.name) === -1) {
@@ -85,8 +117,11 @@ function bookmarkletRunner(targetBaseUrl) {
             }
           });
         });
-        const sig = (el.tagName + ' ' + el.className + ' ' + (el.getAttribute('data-message-author-role') || '')).toLowerCase();
-        const u = /user|query|human|from-user/.test(sig);
+        const ownRole = (el.getAttribute('data-message-author-role') || el.getAttribute('data-turn') || '').toLowerCase();
+        const nestedEl = !ownRole ? el.querySelector('[data-message-author-role]') : null;
+        const role = ownRole || (nestedEl ? (nestedEl.getAttribute('data-message-author-role') || '').toLowerCase() : '');
+        const sig = (el.tagName + ' ' + el.className + ' ' + role).toLowerCase();
+        const u = role === 'user' || (!role && /user|query|human|from-user/.test(sig));
         return { u: u, html: c.innerHTML.trim(), txt: (c.innerText || c.textContent || '').trim() };
       })
       .filter(function (x) {
@@ -450,7 +485,7 @@ export function openBridgePanel() {
   const extDesc = document.createElement('div');
   extDesc.className = 'cloud-item-meta';
   extDesc.textContent =
-    'Eklenti v4.7.0 ile üst çubuktan ⚡ Neon (varsayılan) veya 📘 Klasik hedefi seçilebilir. Eklenti yalnızca Gemini, NotebookLM, ChatGPT veya Claude sekmelerinde Chrome araç çubuğundaki Sohbet Okulu simgesine tıklayınca açılır. Güncelledikten sonra chrome://extensions sayfasından eklentiyi Yenile (↻) ile tazeleyin.';
+    'Eklenti v4.9.0 ile üst çubuktan ⚡ Neon (varsayılan) veya 📘 Klasik hedefi seçilebilir. Gemini, NotebookLM, ChatGPT (chatgpt.com / chat.openai.com) ve Claude sekmelerinde araç çubuğundaki Sohbet Okulu simgesine tıklayınca açılır. Ayrıca ChatGPT Ayarlar → Verileri Dışa Aktar çıktısını (.zip, conversations.json, chat.html) doğrudan İçe Aktar ile yükleyebilirsiniz. Eklenti güncellendikten sonra chrome://extensions üzerinden Yenile (↻) yapın.';
 
   const extActions = document.createElement('div');
   extActions.className = 'cloud-actions';

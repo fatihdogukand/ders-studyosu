@@ -21,6 +21,7 @@ const ALLOWED_ORIGINS = new Set([
   'https://notebook.google.com',
   'https://notebooklm.google.com',
   'https://chatgpt.com',
+  'https://www.chatgpt.com',
   'https://chat.openai.com',
   'https://claude.ai'
 ]);
@@ -75,14 +76,27 @@ async function parseIncomingToBlocks(rawHtml = '', rawText = '') {
     const rawEls = [...doc.querySelectorAll(TURN_SELECTOR)];
     const cardEls = rawEls.filter((el) => {
       if (el.parentElement && el.parentElement.closest(TURN_SELECTOR)) return false;
-      return (el.textContent || '').trim().length > 0 || el.querySelector('img, table, .katex');
+      const roleAttr = (el.getAttribute('data-message-author-role') || '').toLowerCase();
+      if (roleAttr === 'system' || roleAttr === 'tool') return false;
+      if (
+        !roleAttr &&
+        el.querySelector('[data-message-author-role="tool"], [data-message-author-role="system"]') &&
+        !el.querySelector('[data-message-author-role="user"], [data-message-author-role="assistant"]')
+      ) {
+        return false;
+      }
+      return (el.textContent || '').trim().length > 0 || el.querySelector('img, table, .katex, math');
     });
 
     if (cardEls.length >= 1) {
       for (const el of cardEls) {
-        const authorAttr = (el.getAttribute('data-message-author-role') || '').toLowerCase();
+        const ownRole = (el.getAttribute('data-message-author-role') || el.getAttribute('data-turn') || '').toLowerCase();
+        const nestedRole = !ownRole
+          ? (el.querySelector('[data-message-author-role]')?.getAttribute('data-message-author-role') || '').toLowerCase()
+          : '';
+        const authorAttr = ownRole || nestedRole;
         const sig = `${el.tagName} ${el.className || ''} ${authorAttr}`.toLowerCase();
-        const isUser = /\buser\b|user-query|role-user|from-user/.test(sig);
+        const isUser = authorAttr === 'user' || (!authorAttr && /\buser\b|user-query|role-user|from-user/.test(sig));
         const contentEl =
           el.querySelector('.content, .card-body, .card-content, .message-text-content, .markdown') || el;
 

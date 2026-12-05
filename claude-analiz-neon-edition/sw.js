@@ -1,4 +1,4 @@
-const CACHE_VERSION = '1.2.0';
+const CACHE_VERSION = '1.3.0';
 const CACHE_NAME = `ne-v${CACHE_VERSION}`;
 
 const CORE_ASSETS = [
@@ -56,6 +56,7 @@ const CORE_ASSETS = [
   './src/features/media/slide-viewer.js',
   './src/features/importers/lazy-cdn.js',
   './src/features/importers/text-formats.js',
+  './src/features/importers/chatgpt-import.js',
   './src/features/importers/office-formats.js',
   './src/features/importers/import-files.js',
   './src/features/importers/incoming-bridge.js',

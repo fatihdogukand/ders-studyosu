@@ -16,17 +16,33 @@ export function looksLikeMarkdown(text = '') {
     /^\s*\d+\.\s+/m.test(s) ||
     /^\s*>\s+/m.test(s) ||
     /\|.+\|\s*\n\s*\|[-:| ]+\|/m.test(s) ||
-    /\*\*[^*\n]+\*\*/.test(s)
+    /\*\*[^*\n]+\*\*/.test(s) ||
+    /\\\[[\s\S]+?\\\]/.test(s) ||
+    /\\\([^\n]+?\\\)/.test(s)
   );
+}
+
+function stripChatGptPuaArtifacts(raw = '') {
+  return String(raw || '')
+    .replace(/\uE200[\s\S]*?\uE201/g, '')
+    .replace(/[\uE200-\uE20F]/g, '')
+    .replace(/【\d+†[^】]+】/g, '')
+    .replace(/【[^】]*source[^】]*】/gi, '');
 }
 
 function formatInlineMarkdown(raw) {
   const mathTokens = [];
-  let text = String(raw || '').replace(
+  let text = stripChatGptPuaArtifacts(raw).replace(
     /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?:\\.|[^$\n])+\$)/g,
     (m) => {
       const idx = mathTokens.length;
-      mathTokens.push(m);
+      let normalized = m;
+      if (m.startsWith('\\[') && m.endsWith('\\]')) {
+        normalized = `$$${m.slice(2, -2).trim()}$$`;
+      } else if (m.startsWith('\\(') && m.endsWith('\\)')) {
+        normalized = `$${m.slice(2, -2).trim()}$`;
+      }
+      mathTokens.push(normalized);
       return `\uE000MATH${idx}\uE001`;
     }
   );
@@ -52,7 +68,7 @@ function formatInlineMarkdown(raw) {
 }
 
 export function markdownToStudyHtml(md = '') {
-  const lines = String(md || '').replace(/\r\n/g, '\n').split('\n');
+  const lines = stripChatGptPuaArtifacts(md).replace(/\r\n/g, '\n').split('\n');
   const out = [];
   let i = 0;
 
@@ -85,6 +101,29 @@ export function markdownToStudyHtml(md = '') {
         i += 1;
       }
       out.push(`<div class="math-block">${escapeHtml(mLines.join('\n'))}</div>`);
+      continue;
+    }
+
+    // Display math block \[...\] (ChatGPT standard LaTeX delimiters, multi-line or single-line)
+    if (/^\s*\\\[/.test(line)) {
+      const single = /^\s*\\\[([\s\S]+?)\\\]\s*$/.exec(line);
+      if (single) {
+        out.push(`<div class="math-block">$$${escapeHtml(single[1].trim())}$$</div>`);
+        i += 1;
+        continue;
+      }
+      const mLines = [line.replace(/^\s*\\\[/, '')];
+      i += 1;
+      while (i < lines.length) {
+        if (/\\\]\s*$/.test(lines[i])) {
+          mLines.push(lines[i].replace(/\\\]\s*$/, ''));
+          i += 1;
+          break;
+        }
+        mLines.push(lines[i]);
+        i += 1;
+      }
+      out.push(`<div class="math-block">$$${escapeHtml(mLines.join('\n').trim())}$$</div>`);
       continue;
     }
 
@@ -231,7 +270,8 @@ function isSafeMediaUrl(url = '', allowDataImage = false) {
 
 function cleanNodeInto(srcNode, outDoc, outParent) {
   if (srcNode.nodeType === Node.TEXT_NODE) {
-    outParent.appendChild(outDoc.createTextNode(srcNode.nodeValue || ''));
+    const cleanedText = stripChatGptPuaArtifacts(srcNode.nodeValue || '');
+    if (cleanedText) outParent.appendChild(outDoc.createTextNode(cleanedText));
     return;
   }
   if (srcNode.nodeType !== Node.ELEMENT_NODE) return;
@@ -239,18 +279,69 @@ function cleanNodeInto(srcNode, outDoc, outParent) {
   const tag = srcNode.tagName.toLowerCase();
   if (STRIP_WHOLE_TAGS.has(tag)) return;
 
-  // Restore rendered KaTeX back to TeX delimiters before sanitizing
+  // Skip ChatGPT / Gemini / Claude UI chrome, screen-reader prefixes, citations & avatars
+  const clsStr = (srcNode.getAttribute('class') || '').toLowerCase();
+  const testId = (srcNode.getAttribute('data-testid') || '').toLowerCase();
+  if (
+    /\b(sr-only|message-actions|response-footer|feedback-buttons|copy-btn|copy-button|citation-marker|citations-container)\b/.test(clsStr) ||
+    /(citation|turn-action|action-button|webpage-citation|footnote|reasoning|thought|\bcopy\b)/.test(testId) ||
+    srcNode.getAttribute('role') === 'button' ||
+    tag === 'mat-icon' ||
+    tag === 'mat-chip'
+  ) {
+    return;
+  }
+  if (tag === 'img') {
+    const alt = (srcNode.getAttribute('alt') || '').trim();
+    const imgSrc = (srcNode.getAttribute('src') || '').toLowerCase();
+    if (/^(user|chatgpt)$/i.test(alt) || /avatar/.test(testId) || imgSrc.includes('gravatar.com')) {
+      return;
+    }
+  }
+
+  // Restore rendered KaTeX / MathML back to TeX delimiters before sanitizing
   if (srcNode.classList?.contains('katex-display')) {
     const ann = srcNode.querySelector('annotation[encoding="application/x-tex"]');
     if (ann) {
-      outParent.appendChild(outDoc.createTextNode(`$$${(ann.textContent || '').trim()}$$`));
+      const div = outDoc.createElement('div');
+      div.className = 'math-block';
+      div.textContent = `$$${(ann.textContent || '').replace(/\r\n/g, '\n').trim()}$$`;
+      outParent.appendChild(div);
       return;
     }
   }
   if (srcNode.classList?.contains('katex')) {
     const ann = srcNode.querySelector('annotation[encoding="application/x-tex"]');
     if (ann) {
-      outParent.appendChild(outDoc.createTextNode(`$${(ann.textContent || '').trim()}$`));
+      outParent.appendChild(outDoc.createTextNode(`$${(ann.textContent || '').replace(/\s+/g, ' ').trim()}$`));
+      return;
+    }
+  }
+  if (tag === 'math') {
+    const ann = srcNode.querySelector('annotation[encoding="application/x-tex"]');
+    if (ann) {
+      const isBlock = (srcNode.getAttribute('display') || '').toLowerCase() === 'block';
+      if (isBlock) {
+        const div = outDoc.createElement('div');
+        div.className = 'math-block';
+        div.textContent = `$$${(ann.textContent || '').replace(/\r\n/g, '\n').trim()}$$`;
+        outParent.appendChild(div);
+      } else {
+        outParent.appendChild(outDoc.createTextNode(`$${(ann.textContent || '').replace(/\s+/g, ' ').trim()}$`));
+      }
+      return;
+    }
+  }
+
+  // Normalize ChatGPT / Claude code blocks that wrap <code> with a header bar inside <pre>
+  if (tag === 'pre') {
+    const innerCode = srcNode.querySelector('code');
+    if (innerCode && srcNode.firstElementChild !== innerCode) {
+      const preEl = outDoc.createElement('pre');
+      const codeEl = outDoc.createElement('code');
+      codeEl.textContent = innerCode.textContent || '';
+      preEl.appendChild(codeEl);
+      outParent.appendChild(preEl);
       return;
     }
   }

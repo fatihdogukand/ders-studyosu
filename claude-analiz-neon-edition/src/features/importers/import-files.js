@@ -13,6 +13,12 @@ import {
   parseJsonlTranscript,
   parseMarkdownToBlocks
 } from './text-formats.js';
+import {
+  extractChatGptConversationsFromJson,
+  extractChatGptJsonFromHtml,
+  openChatGptImportDialog,
+  readZipFileGeneric
+} from './chatgpt-import.js';
 
 async function convertInlineDataImagesInHtml(html = '') {
   if (!html || !html.includes('data:image')) return html || '<p></p>';
@@ -120,6 +126,14 @@ export async function importDocumentsFromFiles(fileList) {
       if (ext === 'json') {
         const raw = JSON.parse(await file.text());
         const payload = raw?.db ? raw.db : raw;
+        const isLegacyBackup = Boolean(payload && typeof payload === 'object' && Array.isArray(payload.notes) && Array.isArray(payload.folders));
+        if (!isLegacyBackup) {
+          const gptConvs = extractChatGptConversationsFromJson(raw, name);
+          if (gptConvs.length) {
+            openChatGptImportDialog(gptConvs, name);
+            continue;
+          }
+        }
         const { convertLegacyPayload, persistMigratedData } = await import('../../data/migrate-legacy.js');
         const converted = await convertLegacyPayload(payload);
         for (const f of converted.folders) store.putFolder(f);
@@ -130,6 +144,40 @@ export async function importDocumentsFromFiles(fileList) {
         lastNoteId = converted.notes[0]?.id || lastNoteId;
         bus.emit('folder:changed', {});
         bus.emit('note:changed', { noteIds: converted.notes.map((n) => n.id) });
+        continue;
+      }
+
+      if (ext === 'zip') {
+        showToast(`ZIP arşivi açılıyor: ${name}...`, { duration: 2200 });
+        const zip = await readZipFileGeneric(file);
+        const names = Object.keys(zip.files || {});
+        const backupEntry = names.find((k) => /(^|\/)sohbet_okulu_tam_yedek\.json$/i.test(k));
+        const convEntry = names.find((k) => /(^|\/)conversations\.json$/i.test(k));
+        const chatHtmlEntry = names.find((k) => /(^|\/)chat\.html$/i.test(k));
+        if (backupEntry) {
+          const raw = JSON.parse(await zip.files[backupEntry].async('string'));
+          const payload = raw?.db ? raw.db : raw;
+          const { convertLegacyPayload, persistMigratedData } = await import('../../data/migrate-legacy.js');
+          const converted = await convertLegacyPayload(payload);
+          for (const f of converted.folders) store.putFolder(f);
+          for (const n of converted.notes) store.putNote(n);
+          for (const b of converted.blocks) store.putBlock(b);
+          await persistMigratedData(converted);
+          importedNotes += converted.notes.length;
+          lastNoteId = converted.notes[0]?.id || lastNoteId;
+          bus.emit('folder:changed', {});
+          bus.emit('note:changed', { noteIds: converted.notes.map((n) => n.id) });
+        } else if (convEntry) {
+          const parsed = JSON.parse(await zip.files[convEntry].async('string'));
+          const gptConvs = extractChatGptConversationsFromJson(parsed, name);
+          openChatGptImportDialog(gptConvs, name);
+        } else if (chatHtmlEntry) {
+          const htmlStr = await zip.files[chatHtmlEntry].async('string');
+          const gptConvs = extractChatGptJsonFromHtml(htmlStr) || [];
+          openChatGptImportDialog(gptConvs, name);
+        } else {
+          showToast(`"${name}" içinde ChatGPT (conversations.json / chat.html) veya Sohbet Okulu yedeği bulunamadı.`, { duration: 4000 });
+        }
         continue;
       }
 
@@ -147,7 +195,15 @@ export async function importDocumentsFromFiles(fileList) {
       } else if (ext === 'ipynb') {
         rawBlocks = parseIpynbToBlocks(await file.text());
       } else if (ext === 'html' || ext === 'htm') {
-        const res = parseHtmlDocument(await file.text(), name);
+        const htmlRaw = await file.text();
+        const res = parseHtmlDocument(htmlRaw, name);
+        if (!res.isStandaloneRestore) {
+          const gptConvs = extractChatGptJsonFromHtml(htmlRaw);
+          if (gptConvs && gptConvs.length) {
+            openChatGptImportDialog(gptConvs, name);
+            continue;
+          }
+        }
         title = res.title || baseTitle;
         tags = res.tags.length ? res.tags : ['html'];
         rawBlocks = res.blocks;
