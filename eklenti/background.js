@@ -3,6 +3,7 @@ const ALLOWED_HOSTS = new Set([
   "notebook.google.com",
   "notebooklm.google.com",
   "chatgpt.com",
+  "www.chatgpt.com",
   "chat.openai.com",
   "claude.ai"
 ]);

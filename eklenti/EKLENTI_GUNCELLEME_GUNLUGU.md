@@ -9,6 +9,13 @@
 
 ## Güncelleme Kayıtları
 
+### [Kayıt 3 — Güçlendirilmiş ChatGPT Sohbet Yakalama & Temizliği (`v4.9.0`)] — 2026-12-05
+* **Tarih / Sürüm:** 2026-12-05 · Eklenti `v4.9.0`
+* **ChatGPT DOM & Temizlik (`eklenti/export.js`, `eklenti/background.js`, `eklenti/manifest.json`):**
+  * `www.chatgpt.com` alan adı izinli listeye eklendi; `[data-message-author-role="user|assistant"]` ve `article[data-testid^="conversation-turn-"]` seçicileriyle `tool`/`system` gürültüsü dışlandı.
+  * ChatGPT ekran okuyucu başlıkları (`.sr-only` — "You said:" / "ChatGPT said:"), web arama atıf hapları (`webpage-citation-pill`, PUA `\uE200..\uE201`), `<pre>` dil başlık çubukları ve avatar ikonları temizlendi.
+  * `findScrollContainer` önce gerçek iç scroll kapsayıcısını bulacak şekilde iyileştirildi; `ChatGPT - ...` ve `... | ChatGPT` başlık kalıpları ile `article` fallback'inde kullanıcı/asistan rol tespiti düzeltildi.
+
 ### [Kayıt 2 — Neon Edition Hedef Desteği (`⚡ Neon` / `📘 Klasik`) & Claude Seçici Güncellemesi] — 2026-12-04
 * **Tarih / Sürüm:** 2026-12-04 · Eklenti `v4.7.0`
 * **Neon Edition Uyumluluğu (`eklenti/export.js`, `eklenti/manifest.json`):**

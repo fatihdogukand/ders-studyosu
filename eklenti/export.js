@@ -43,9 +43,9 @@
 
   const getHostType = () => {
     const h = location.hostname;
-    if (/notebook(lm)?\.google\.com/.test(h)) return 'notebooklm';
-    if (/chatgpt\.com|chat\.openai\.com/.test(h)) return 'chatgpt';
-    if (/claude\.ai/.test(h)) return 'claude';
+    if (/notebook(lm)?\.google\.com/i.test(h)) return 'notebooklm';
+    if (/(^|\.)chatgpt\.com$|chat\.openai\.com$/i.test(h)) return 'chatgpt';
+    if (/claude\.ai/i.test(h)) return 'claude';
     return 'gemini';
   };
 
@@ -62,7 +62,12 @@
       ];
     }
     if (kind === 'chatgpt') {
-      return ['[data-message-author-role]', 'article'];
+      return [
+        '[data-message-author-role="user"], [data-message-author-role="assistant"]',
+        'article[data-testid^="conversation-turn-"]',
+        '[data-testid^="conversation-turn-"]',
+        'article'
+      ];
     }
     if (kind === 'claude') {
       return [
@@ -81,11 +86,20 @@
 
   const getTurnElements = () => {
     const selectors = getTurnSelectors();
+    const isChatGpt = getHostType() === 'chatgpt';
     for (const sel of selectors) {
       const raw = [...document.querySelectorAll(sel)].filter(el => {
         if (el.closest('#sohbet-okulu-ext-bar, [data-sohbet-okulu-ui="1"]')) return false;
+        if (isChatGpt) {
+          const role = (el.getAttribute('data-message-author-role') || '').toLowerCase();
+          if (role === 'system' || role === 'tool') return false;
+          if (!role && el.querySelector('[data-message-author-role="tool"], [data-message-author-role="system"]') && !el.querySelector('[data-message-author-role="user"], [data-message-author-role="assistant"]')) {
+            return false;
+          }
+        }
         const txt = (el.innerText || el.textContent || '').trim();
-        return txt.length > 0 || Boolean(el.querySelector('img, table, .katex'));
+        const hasRealMedia = Boolean(el.querySelector('table, .katex, math, img:not([alt="User"]):not([alt="ChatGPT"]):not([data-testid*="avatar"])'));
+        return txt.length > 0 || hasRealMedia;
       });
       const topLevel = raw.filter(el => !raw.some(other => other !== el && other.contains(el)));
       if (topLevel.length > 0) return topLevel;
@@ -94,8 +108,6 @@
   };
 
   const findScrollContainer = (sampleEl) => {
-    const direct = document.querySelector('infinite-scroller, [data-test-id*="chat-history"], .chat-history, main');
-    if (direct && direct.scrollHeight > direct.clientHeight + 40) return direct;
     let cur = sampleEl ? sampleEl.parentElement : null;
     while (cur && cur !== document.body && cur !== document.documentElement) {
       const st = getComputedStyle(cur);
@@ -104,6 +116,8 @@
       }
       cur = cur.parentElement;
     }
+    const direct = document.querySelector('infinite-scroller, [data-test-id*="chat-history"], .chat-history, [data-scroll-root], main');
+    if (direct && direct.scrollHeight > direct.clientHeight + 40) return direct;
     return document.scrollingElement || document.documentElement;
   };
 
@@ -118,16 +132,25 @@
           'header h1',
           'header [role="heading"]'
         ]
-      : kind === 'chatgpt' || kind === 'claude'
-        ? ['nav [aria-current="page"]', 'header h1', 'main h1', '[data-testid="conversation-title"]']
-        : [
-            '[data-test-id="conversation-title"]',
-            '.conversation-title',
-            '.chat-title',
-            '[aria-current="page"]',
-            'nav [aria-selected="true"]',
-            'top-bar-actions .title'
-          ];
+      : kind === 'chatgpt'
+        ? [
+            'nav a[aria-current="page"]',
+            'nav [data-active="true"]',
+            'nav [aria-current="page"]',
+            '[data-testid="conversation-title"]',
+            'header h1',
+            'main h1'
+          ]
+        : kind === 'claude'
+          ? ['nav [aria-current="page"]', 'header h1', 'main h1', '[data-testid="conversation-title"]']
+          : [
+              '[data-test-id="conversation-title"]',
+              '.conversation-title',
+              '.chat-title',
+              '[aria-current="page"]',
+              'nav [aria-selected="true"]',
+              'top-bar-actions .title'
+            ];
 
     let raw = '';
     for (const s of titleSels) {
@@ -139,7 +162,10 @@
       }
     }
     if (!raw) {
-      const dt = document.title.replace(/ - Google Gemini| - Notebook(LM)?| \| ChatGPT| - Claude/gi, '').trim();
+      const dt = document.title
+        .replace(/^ChatGPT\s*[-–—|·:]\s*|\s*[-–—|·:]\s*ChatGPT$/gi, '')
+        .replace(/ - Google Gemini| - Notebook(LM)?| \| ChatGPT| - Claude/gi, '')
+        .trim();
       if (dt && !/^(google\s*)?(gemini|notebook(lm)?|chatgpt|claude|yeni sohbet|new chat)$/i.test(dt)) {
         raw = dt;
       }
@@ -174,7 +200,7 @@
     origNodes.forEach((orig, i) => {
       const cNode = cloneNodes[i];
       if (!cNode) return;
-      if (orig.closest('.katex, mjx-container, math, [class*="math"]')) return;
+      if (orig.closest('.katex, mjx-container, math, [class*="math"], .sr-only, pre, code, button, svg')) return;
       const st = getComputedStyle(orig);
       const fs = parseFloat(st.fontSize);
       const fw = parseInt(st.fontWeight, 10) || 400;
@@ -190,7 +216,7 @@
     clone.querySelectorAll('.katex-display').forEach(kd => {
       const tex = kd.querySelector('annotation[encoding="application/x-tex"]');
       if (!tex) return;
-      const cleanTex = tex.textContent.replace(/\s+/g, ' ').trim();
+      const cleanTex = tex.textContent.replace(/\r\n/g, '\n').trim();
       const wrapper = document.createElement('div');
       wrapper.textContent = `$$${cleanTex}$$`;
       kd.replaceWith(wrapper);
@@ -208,18 +234,47 @@
     clone.querySelectorAll('math').forEach(m => {
       const tex = m.querySelector('annotation[encoding="application/x-tex"]');
       if (!tex) return;
-      const cleanTex = tex.textContent.replace(/\s+/g, ' ').trim();
-      const wrapper = document.createElement('span');
-      wrapper.textContent = `$${cleanTex}$`;
+      const isBlock = (m.getAttribute('display') || '').toLowerCase() === 'block';
+      const cleanTex = isBlock
+        ? tex.textContent.replace(/\r\n/g, '\n').trim()
+        : tex.textContent.replace(/\s+/g, ' ').trim();
+      const wrapper = document.createElement(isBlock ? 'div' : 'span');
+      wrapper.textContent = isBlock ? `$$${cleanTex}$$` : `$${cleanTex}$`;
       m.replaceWith(wrapper);
     });
 
-    // 2. Eklenti arayüzü, platform butonları, SVG ve atıf rozetlerini temizle
+    // 2. Eklenti arayüzü, platform butonları, ekran okuyucu başlıkları, SVG ve atıf rozetlerini temizle
     clone.querySelectorAll(
       '[data-sohbet-okulu-ui], script, style, button, mat-icon, svg, [role="button"], ' +
-      '.message-actions, .response-footer, .feedback-buttons, .copy-button, .copy-btn, ' +
-      '.citation-marker, .citations-container, sup.citation, mat-chip, [data-testid*="copy"]'
+      '.sr-only, .message-actions, .response-footer, .feedback-buttons, .copy-button, .copy-btn, ' +
+      '.citation-marker, .citations-container, sup.citation, mat-chip, ' +
+      '[data-testid*="copy"], [data-testid*="citation"], [data-testid="webpage-citation-pill"], ' +
+      '[data-testid*="turn-action"], [data-testid*="action-button"], [data-testid*="footnote"], ' +
+      '[data-testid*="reasoning"], [data-testid*="thought"], ' +
+      'img[alt="User"], img[alt="ChatGPT"], img[data-testid*="avatar"], img[src*="gravatar.com"]'
     ).forEach(b => b.remove());
+
+    // 2b. ChatGPT / Claude / Gemini kod bloklarındaki üst dil başlığı çubuğunu ayıkla
+    clone.querySelectorAll('pre').forEach(pre => {
+      const code = pre.querySelector('code');
+      if (code && pre.firstElementChild !== code) {
+        const freshCode = code.cloneNode(true);
+        pre.innerHTML = '';
+        pre.appendChild(freshCode);
+      }
+    });
+
+    // 2c. OpenAI PUA gizli kaynak işaretlerini (\uE200...\uE201, 【1†source】) temizle
+    const tw = document.createTreeWalker(clone, NodeFilter.SHOW_TEXT);
+    let tn;
+    while ((tn = tw.nextNode())) {
+      if (tn.nodeValue && /[\uE200-\uE20F]|【[^】]+】/.test(tn.nodeValue)) {
+        tn.nodeValue = tn.nodeValue
+          .replace(/\uE200[\s\S]*?\uE201/g, '')
+          .replace(/[\uE200-\uE20F]/g, '')
+          .replace(/【[^】]+】/g, '');
+      }
+    }
 
     // 3. Semantik başlık / kalın dönüşümü + masaüstü width/stil sızıntı temizliği
     clone.querySelectorAll('[data-so-heading="1"]').forEach(n => {
@@ -267,11 +322,14 @@
 
     html = formatChoicesInHtml(html);
 
-    const authorAttr = (el.getAttribute('data-message-author-role') || '').toLowerCase();
+    const ownRole = (el.getAttribute('data-message-author-role') || el.getAttribute('data-turn') || '').toLowerCase();
+    const nestedRoleEl = !ownRole ? el.querySelector('[data-message-author-role]') : null;
+    const authorAttr = ownRole || (nestedRoleEl?.getAttribute('data-message-author-role') || '').toLowerCase();
     const sig = `${el.tagName} ${el.className || ''} ${authorAttr}`.toLowerCase();
-    const isUser = /\buser\b|user-query|role-user|from-user|human/.test(sig);
+    const isUser = authorAttr === 'user' || (!authorAttr && /\buser\b|user-query|role-user|from-user|human/.test(sig));
     const turnKey = el.getAttribute('data-message-id')
       || el.getAttribute('data-turn-id')
+      || el.getAttribute('data-testid')
       || el.id
       || `${isUser ? 'u' : 'a'}:${rawTxt.slice(0, 90)}:${rawTxt.length}`;
 

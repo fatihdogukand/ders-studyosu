@@ -240,29 +240,60 @@
 
     function sanitizeImportedHtml(rawHtml) {
       const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
-      doc.querySelectorAll('script, style, iframe, object, embed, applet, form, input, textarea, select, button, meta, link, base, mat-icon, svg, nav, header, footer, .toolbar, .card-top, .no-print, .copy-btn, .message-actions, .response-footer, .citation-marker, .citations-container, sup.citation, [data-testid*="copy"]').forEach(el => el.remove());
+      doc.querySelectorAll(
+        'script, style, iframe, object, embed, applet, form, input, textarea, select, button, meta, link, base, mat-icon, svg, nav, header, footer, ' +
+        '.toolbar, .card-top, .no-print, .copy-btn, .copy-button, .sr-only, .message-actions, .response-footer, .feedback-buttons, ' +
+        '.citation-marker, .citations-container, sup.citation, mat-chip, ' +
+        '[data-testid*="copy"], [data-testid*="citation"], [data-testid="webpage-citation-pill"], ' +
+        '[data-testid*="turn-action"], [data-testid*="action-button"], [data-testid*="footnote"], ' +
+        '[data-testid*="reasoning"], [data-testid*="thought"], ' +
+        'img[alt="User"], img[alt="ChatGPT"], img[data-testid*="avatar"], img[src*="gravatar.com"]'
+      ).forEach(el => el.remove());
       // Display formülleri ($$...$$) önce dönüştür ki satır içi .katex ile bölünmesin
       doc.querySelectorAll('.katex-display').forEach(kd => {
         const tex = kd.querySelector('annotation[encoding="application/x-tex"]');
         if (!tex) return;
         const div = doc.createElement('div');
-        div.textContent = '$$' + tex.textContent.trim() + '$$';
+        div.textContent = '$$' + tex.textContent.replace(/\r\n/g, '\n').trim() + '$$';
         kd.replaceWith(div);
       });
       doc.querySelectorAll('.katex').forEach(k => {
         const tex = k.querySelector('annotation[encoding="application/x-tex"]');
         if (!tex) return;
         const span = doc.createElement('span');
-        span.textContent = '$' + tex.textContent.trim() + '$';
+        span.textContent = '$' + tex.textContent.replace(/\s+/g, ' ').trim() + '$';
         k.replaceWith(span);
       });
       doc.querySelectorAll('math').forEach(m => {
         const tex = m.querySelector('annotation[encoding="application/x-tex"]');
         if (!tex) return;
-        const span = doc.createElement('span');
-        span.textContent = '$' + tex.textContent.trim() + '$';
-        m.replaceWith(span);
+        const isBlock = (m.getAttribute('display') || '').toLowerCase() === 'block';
+        const node = doc.createElement(isBlock ? 'div' : 'span');
+        node.textContent = isBlock
+          ? '$$' + tex.textContent.replace(/\r\n/g, '\n').trim() + '$$'
+          : '$' + tex.textContent.replace(/\s+/g, ' ').trim() + '$';
+        m.replaceWith(node);
       });
+      // ChatGPT / Claude / Gemini kod bloklarındaki üst dil başlığı çubuğunu ayıkla
+      doc.querySelectorAll('pre').forEach(pre => {
+        const code = pre.querySelector('code');
+        if (code && pre.firstElementChild !== code) {
+          const freshCode = code.cloneNode(true);
+          pre.innerHTML = '';
+          pre.appendChild(freshCode);
+        }
+      });
+      // OpenAI PUA gizli atıf belirteçlerini temizle
+      const tw = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+      let tn;
+      while ((tn = tw.nextNode())) {
+        if (tn.nodeValue && /[\uE200-\uE20F]|【[^】]+】/.test(tn.nodeValue)) {
+          tn.nodeValue = tn.nodeValue
+            .replace(/\uE200[\s\S]*?\uE201/g, '')
+            .replace(/[\uE200-\uE20F]/g, '')
+            .replace(/【[^】]+】/g, '');
+        }
+      }
       doc.querySelectorAll('*').forEach(el => {
         const cls = (el.className || '').toString();
         const keepClasses = [];
@@ -376,13 +407,24 @@
       const cardEls = rawEls.filter(el => {
         const hasAncestor = el.parentElement && el.parentElement.closest(turnSelector);
         if (hasAncestor) return false;
-        return (el.textContent || '').trim().length > 0 || el.querySelector('img, table, .katex');
+        const roleAttr = (el.getAttribute('data-message-author-role') || '').toLowerCase();
+        if (roleAttr === 'system' || roleAttr === 'tool') return false;
+        if (
+          !roleAttr &&
+          el.querySelector('[data-message-author-role="tool"], [data-message-author-role="system"]') &&
+          !el.querySelector('[data-message-author-role="user"], [data-message-author-role="assistant"]')
+        ) {
+          return false;
+        }
+        return (el.textContent || '').trim().length > 0 || el.querySelector('img, table, .katex, math');
       });
       if (cardEls.length >= 1) {
         return cardEls.map((el, i) => {
-          const authorAttr = (el.getAttribute('data-message-author-role') || '').toLowerCase();
+          const ownRole = (el.getAttribute('data-message-author-role') || el.getAttribute('data-turn') || '').toLowerCase();
+          const nestedRole = !ownRole ? (el.querySelector('[data-message-author-role]')?.getAttribute('data-message-author-role') || '').toLowerCase() : '';
+          const authorAttr = ownRole || nestedRole;
           const sig = (el.tagName + ' ' + (el.className || '') + ' ' + authorAttr).toLowerCase();
-          const isUser = /\buser\b|user-query|role-user|from-user/.test(sig);
+          const isUser = authorAttr === 'user' || (!authorAttr && /\buser\b|user-query|role-user|from-user/.test(sig));
           const isCustomNote = el.classList.contains('custom-note');
           const contentEl = el.querySelector('.content, .card-body, .card-content, .message-text-content, .markdown') || el;
           return {

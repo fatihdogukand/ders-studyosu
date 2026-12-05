@@ -67,19 +67,25 @@
       const old = document.getElementById('ds-mob-bar');
       if (old) old.remove();
       const host = location.hostname;
-      const isNb = /notebook(lm)?\.google\.com/.test(host);
-      const isGpt = /chatgpt\.com|chat\.openai\.com/.test(host);
-      const isClaude = /claude\.ai/.test(host);
+      const isNb = /notebook(lm)?\.google\.com/i.test(host);
+      const isGpt = /(^|\.)chatgpt\.com$|chat\.openai\.com$/i.test(host);
+      const isClaude = /claude\.ai/i.test(host);
       const sels = isNb
         ? ['.from-user-message-card-content, .to-user-message-card-content', 'chat-message .message-text-content', 'chat-message', '.chat-message-pair', 'labs-tailwind-doc-viewer']
         : isGpt
-          ? ['[data-message-author-role]', 'article']
+          ? ['[data-message-author-role="user"], [data-message-author-role="assistant"]', 'article[data-testid^="conversation-turn-"]', '[data-testid^="conversation-turn-"]', 'article']
           : isClaude
-            ? ['[data-testid*="message"]', '.font-claude-message, .font-user-message']
+            ? ['[data-testid="user-message"], [data-testid*="message"]', '.font-claude-response, .font-claude-message, .font-user-message']
             : ['user-query, model-response', '.conversation-container', 'chat-message', '[class*="message-card"]', 'message-content'];
       function collectEls() {
         for (const s of sels) {
-          const found = [...document.querySelectorAll(s)].filter(e => (e.innerText || '').trim().length > 0);
+          const found = [...document.querySelectorAll(s)].filter(e => {
+            if (isGpt) {
+              const r = (e.getAttribute('data-message-author-role') || '').toLowerCase();
+              if (r === 'system' || r === 'tool') return false;
+            }
+            return (e.innerText || '').trim().length > 0 || Boolean(e.querySelector('table, .katex, math, img:not([alt="User"]):not([alt="ChatGPT"])'));
+          });
           const top = found.filter(e => !found.some(o => o !== e && o.contains(e)));
           if (top.length) return top;
         }
@@ -88,13 +94,18 @@
       function getTitle() {
         const tSels = isNb
           ? ['input.notebook-title', '.notebook-title', '[data-test-id="notebook-title"]', '.project-title', 'header h1', 'header [role="heading"]']
-          : ['[data-test-id="conversation-title"]', '.conversation-title', '.chat-title', '[aria-current="page"]', 'nav [aria-selected="true"]', 'top-bar-actions .title'];
+          : isGpt
+            ? ['nav a[aria-current="page"]', 'nav [data-active="true"]', '[data-testid="conversation-title"]', 'header h1', 'main h1']
+            : ['[data-test-id="conversation-title"]', '.conversation-title', '.chat-title', '[aria-current="page"]', 'nav [aria-selected="true"]', 'top-bar-actions .title'];
         for (const s of tSels) {
           const el = document.querySelector(s);
           const v = el ? (el.value || el.innerText || '').trim() : '';
           if (v && v.length > 1 && !/^(google\s*)?(gemini|notebook(lm)?|chatgpt|claude|yeni sohbet|new chat)$/i.test(v)) return v.slice(0, 60);
         }
-        const dt = document.title.replace(/ - Google Gemini| - Notebook(LM)?| \| ChatGPT| - Claude/gi, '').trim();
+        const dt = document.title
+          .replace(/^ChatGPT\s*[-–—|·:]\s*|\s*[-–—|·:]\s*ChatGPT$/gi, '')
+          .replace(/ - Google Gemini| - Notebook(LM)?| \| ChatGPT| - Claude/gi, '')
+          .trim();
         if (dt && !/^(google\s*)?(gemini|notebook(lm)?|chatgpt|claude|yeni sohbet|new chat)$/i.test(dt)) return dt.slice(0, 60);
         return 'Sohbet Notu';
       }
@@ -105,24 +116,50 @@
             const t = kd.querySelector('annotation[encoding="application/x-tex"]');
             if (!t) return;
             const d = document.createElement('div');
-            d.textContent = '$$' + t.textContent.trim() + '$$';
+            d.textContent = '$$' + t.textContent.replace(/\r\n/g, '\n').trim() + '$$';
             kd.replaceWith(d);
           });
           c.querySelectorAll('.katex').forEach(k => {
             const t = k.querySelector('annotation[encoding="application/x-tex"]');
             if (!t) return;
             const w = document.createElement('span');
-            w.textContent = '$' + t.textContent.trim() + '$';
+            w.textContent = '$' + t.textContent.replace(/\s+/g, ' ').trim() + '$';
             k.replaceWith(w);
           });
-          c.querySelectorAll('script,style,button,mat-icon,svg,[role="button"],.message-actions,.response-footer,.citation-marker,.citations-container,sup.citation,mat-chip').forEach(b => b.remove());
+          c.querySelectorAll('math').forEach(m => {
+            const t = m.querySelector('annotation[encoding="application/x-tex"]');
+            if (!t) return;
+            const blk = (m.getAttribute('display') || '').toLowerCase() === 'block';
+            const n = document.createElement(blk ? 'div' : 'span');
+            n.textContent = blk ? '$$' + t.textContent.replace(/\r\n/g, '\n').trim() + '$$' : '$' + t.textContent.replace(/\s+/g, ' ').trim() + '$';
+            m.replaceWith(n);
+          });
+          c.querySelectorAll('script,style,button,mat-icon,svg,[role="button"],.sr-only,.message-actions,.response-footer,.citation-marker,.citations-container,sup.citation,mat-chip,[data-testid*="citation"],[data-testid*="turn-action"],[data-testid*="action-button"],[data-testid="webpage-citation-pill"],[data-testid*="reasoning"],[data-testid*="thought"],img[alt="User"],img[alt="ChatGPT"],img[data-testid*="avatar"]').forEach(b => b.remove());
+          c.querySelectorAll('pre').forEach(pre => {
+            const code = pre.querySelector('code');
+            if (code && pre.firstElementChild !== code) {
+              const fc = code.cloneNode(true);
+              pre.innerHTML = '';
+              pre.appendChild(fc);
+            }
+          });
+          const tw = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+          let tn;
+          while ((tn = tw.nextNode())) {
+            if (tn.nodeValue && /[\uE200-\uE20F]|【[^】]+】/.test(tn.nodeValue)) {
+              tn.nodeValue = tn.nodeValue.replace(/\uE200[\s\S]*?\uE201/g, '').replace(/[\uE200-\uE20F]/g, '').replace(/【[^】]+】/g, '');
+            }
+          }
           c.querySelectorAll('*').forEach(n => {
             [...n.attributes].forEach(a => {
               if (!['href', 'colspan', 'rowspan', 'src', 'alt'].includes(a.name)) n.removeAttribute(a.name);
             });
           });
-          const sig = (el.tagName + ' ' + el.className + ' ' + (el.getAttribute('data-message-author-role') || '')).toLowerCase();
-          const u = /user|query|human|from-user/.test(sig);
+          const ownRole = (el.getAttribute('data-message-author-role') || el.getAttribute('data-turn') || '').toLowerCase();
+          const nestedRole = !ownRole ? (el.querySelector('[data-message-author-role]')?.getAttribute('data-message-author-role') || '').toLowerCase() : '';
+          const role = ownRole || nestedRole;
+          const sig = (el.tagName + ' ' + el.className + ' ' + role).toLowerCase();
+          const u = role === 'user' || (!role && /user|query|human|from-user/.test(sig));
           return { u, html: c.innerHTML.trim(), txt: (c.innerText || c.textContent || '').trim() };
         }).filter(x => x.txt.length > 0 || /<img/i.test(x.html));
         return {
@@ -291,8 +328,11 @@
       } else if (tab === 'files') {
         box.innerHTML = `
           <p style="font-size:12.5px;color:var(--text-muted);margin-top:0;">
-            Desteklenen tüm biçimler: <strong>.html, .pdf, .pptx, .docx, .md, .jsonl (Antigravity sohbet kaydı), .csv, .tsv, .ipynb, .py, .m, .sql, .epub, .txt, .json</strong> ve <strong>tahta fotoğrafları (.png/.jpg/.webp)</strong>
+            Desteklenen tüm biçimler: <strong>.html, .pdf, .pptx, .docx, .md, .jsonl (Antigravity), .json / .zip (ChatGPT &amp; Sohbet Okulu yedeği), .csv, .tsv, .ipynb, .py, .m, .sql, .epub, .txt</strong> ve <strong>tahta fotoğrafları (.png/.jpg/.webp)</strong>
           </p>
+          <div style="padding:9px 11px;border-radius:10px;background:var(--bg-subtle);font-size:12px;line-height:1.5;margin-bottom:8px;">
+            <strong>💬 ChatGPT Sohbeti İçe Aktarma:</strong> ChatGPT'de <em>Ayarlar → Veri Kontrolleri → Verileri Dışa Aktar</em> ile indirdiğiniz <strong>.zip</strong> arşivini, içindeki <code>conversations.json</code> ya da <code>chat.html</code> dosyasını (veya tekil ChatGPT <code>.json</code> sohbetini) doğrudan seçebilirsiniz. Birden fazla sohbet varsa seçim ekranı açılır.
+          </div>
           <div style="padding:9px 11px;border-radius:10px;background:var(--bg-subtle);font-size:12px;line-height:1.5;margin-bottom:10px;">
             <strong>🤖 Antigravity Sohbeti Taşıma:</strong> Antigravity'deki bir sohbetin tam kaydını almak için dosya seçicide şu yoldaki en güncel klasörü açıp <code>.system_generated\\logs\\transcript_full.jsonl</code> dosyasını seçebilirsiniz:
             <div style="display:flex;align-items:center;gap:6px;margin-top:5px;flex-wrap:wrap;">
@@ -304,7 +344,7 @@
             <input type="checkbox" id="openAsSlidesChk" checked />
             <span><strong>PDF ve PowerPoint (.pptx)</strong> dosyalarını Slayt-Slayt Okuyucu + Hoca Uyarısı modunda aç</span>
           </label>
-          <input type="file" multiple accept=".html,.htm,.pdf,.pptx,.docx,.csv,.tsv,.ipynb,.py,.m,.sql,.js,.epub,.txt,.md,.json,.jsonl,.png,.jpg,.jpeg,.webp" onchange="handleMultiFileImport(event)" />
+          <input type="file" multiple accept=".html,.htm,.pdf,.pptx,.docx,.csv,.tsv,.ipynb,.py,.m,.sql,.js,.epub,.txt,.md,.json,.jsonl,.zip,.png,.jpg,.jpeg,.webp" onchange="handleMultiFileImport(event)" />
         `;
       } else if (tab === 'bookmarklet') {
         box.innerHTML = `
@@ -363,14 +403,24 @@
 
     function looksLikeMarkdown(txt) {
       const s = String(txt || '');
-      return /(^|\n)\s{0,3}(#{1,4}\s+|[-*+]\s+|\d+\.\s+|>\s+|```)|(\*\*[^*\n]+\*\*)|(^|\n)\s*\|.+\|\s*\n\s*\|?[\s:-]{3,}/m.test(s);
+      return /(^|\n)\s{0,3}(#{1,4}\s+|[-*+]\s+|\d+\.\s+|>\s+|```)|(\*\*[^*\n]+\*\*)|(^|\n)\s*\|.+\|\s*\n\s*\|?[\s:-]{3,}|\\\[[\s\S]+?\\\]|\\\([^\n]+?\\\)/m.test(s);
+    }
+
+    function cleanChatGptText(raw) {
+      return String(raw || '')
+        .replace(/\uE200[\s\S]*?\uE201/g, '')
+        .replace(/[\uE200-\uE20F]/g, '')
+        .replace(/【\d+†[^】]+】/g, '')
+        .replace(/【[^】]*source[^】]*】/gi, '')
+        .replace(/\r\n/g, '\n');
     }
 
     function markdownToStudyHtml(mdText) {
-      let src = String(mdText || '').replace(/\r\n/g, '\n');
+      let src = cleanChatGptText(mdText);
       const codeBlocks = [];
       const inlineCodes = [];
       const mathBlocks = [];
+      const displayMathBlocks = [];
 
       src = src.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, body) => {
         const idx = codeBlocks.length;
@@ -384,15 +434,29 @@
         return `@@SO_ICODE_${idx}@@`;
       });
 
-      src = src.replace(/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]/g, (full) => {
+      // Çok satırlı display math bloklarını ($$...$$ ve ChatGPT \[...\]) bütün blok olarak koru
+      src = src.replace(/(?:^|\n)\s*\$\$([\s\S]+?)\$\$\s*(?=\n|$)/g, (_, inner) => {
+        const idx = displayMathBlocks.length;
+        displayMathBlocks.push(`<div class="math-block">$$${escapeHtml(inner.trim())}$$</div>`);
+        return `\n@@SO_DMATH_${idx}@@\n`;
+      });
+
+      src = src.replace(/(?:^|\n)\s*\\\[([\s\S]+?)\\\]\s*(?=\n|$)/g, (_, inner) => {
+        const idx = displayMathBlocks.length;
+        displayMathBlocks.push(`<div class="math-block">$$${escapeHtml(inner.trim())}$$</div>`);
+        return `\n@@SO_DMATH_${idx}@@\n`;
+      });
+
+      src = src.replace(/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]/g, (full, dInner, bInner) => {
         const idx = mathBlocks.length;
-        mathBlocks.push(escapeHtml(full));
+        const inner = (dInner !== undefined ? dInner : bInner).trim();
+        mathBlocks.push(escapeHtml(`$$${inner}$$`));
         return `@@SO_MATH_${idx}@@`;
       });
 
       src = src.replace(/(^|[^\\])\$([^\n$]+?)\$|\\\(([^\n]+?)\\\)/g, (full, prefix, dMath, pMath) => {
         const lead = pMath !== undefined ? '' : (prefix || '');
-        const mathBody = pMath !== undefined ? full : full.slice(lead.length);
+        const mathBody = pMath !== undefined ? `$${pMath.trim()}$` : full.slice(lead.length);
         const idx = mathBlocks.length;
         mathBlocks.push(escapeHtml(mathBody));
         return `${lead}@@SO_MATH_${idx}@@`;
@@ -425,6 +489,12 @@
         const cbMatch = trimmed.match(/^@@SO_CODE_(\d+)@@$/);
         if (cbMatch) {
           out.push(codeBlocks[Number(cbMatch[1])] || '');
+          i++; continue;
+        }
+
+        const dmMatch = trimmed.match(/^@@SO_DMATH_(\d+)@@$/);
+        if (dmMatch) {
+          out.push(displayMathBlocks[Number(dmMatch[1])] || '');
           i++; continue;
         }
 
@@ -488,7 +558,7 @@
         while (
           i < lines.length &&
           lines[i].trim() &&
-          !/^@@SO_CODE_\d+@@$/.test(lines[i].trim()) &&
+          !/^@@SO_(?:CODE|DMATH)_\d+@@$/.test(lines[i].trim()) &&
           !/^(\*{3,}|-{3,}|_{3,})$/.test(lines[i].trim()) &&
           !/^(#{1,4})\s+/.test(lines[i].trim()) &&
           !/^\s*([-*+]|\d+\.|>)\s+/.test(lines[i]) &&
@@ -562,6 +632,384 @@
         title: derivedTitle ? `Antigravity · ${derivedTitle}` : `Antigravity Sohbeti · ${new Date().toLocaleDateString('tr-TR')}`,
         blocks
       };
+    }
+
+    function extractOpenAiMappingMessages(conv) {
+      const mapping = conv && typeof conv.mapping === 'object' ? conv.mapping : null;
+      if (!mapping) return [];
+      const nodes = [];
+      const visited = new Set();
+
+      if (conv.current_node && mapping[conv.current_node]) {
+        let curId = conv.current_node;
+        while (curId && mapping[curId] && !visited.has(curId)) {
+          visited.add(curId);
+          nodes.push(mapping[curId]);
+          curId = mapping[curId].parent;
+        }
+        nodes.reverse();
+      } else {
+        const allIds = Object.keys(mapping);
+        const rootId = allIds.find(id => !mapping[id]?.parent || !mapping[mapping[id].parent]) || allIds[0];
+        let curId = rootId;
+        while (curId && mapping[curId] && !visited.has(curId)) {
+          visited.add(curId);
+          const n = mapping[curId];
+          nodes.push(n);
+          const children = Array.isArray(n.children) ? n.children.filter(c => mapping[c] && !visited.has(c)) : [];
+          curId = children.length ? children[children.length - 1] : null;
+        }
+      }
+
+      const skipContentTypes = new Set([
+        'thoughts', 'reasoning_recap', 'tether_browsing_display', 'tether_quote',
+        'system_error', 'user_editable_context', 'model_editable_context', 'sonic_webpage'
+      ]);
+      const messages = [];
+
+      for (const node of nodes) {
+        const msg = node?.message;
+        if (!msg || typeof msg !== 'object') continue;
+        const role = String(msg.author?.role || '').toLowerCase();
+        if (role !== 'user' && role !== 'assistant') continue;
+        const meta = msg.metadata || {};
+        if (meta.is_visually_hidden_from_conversation || meta.is_user_system_message) continue;
+        if (msg.recipient && msg.recipient !== 'all') continue;
+
+        const content = msg.content || {};
+        const cType = String(content.content_type || 'text').toLowerCase();
+        if (skipContentTypes.has(cType)) continue;
+
+        let rawText = '';
+        if (Array.isArray(content.parts)) {
+          rawText = content.parts.map(part => {
+            if (typeof part === 'string') return part;
+            if (part && typeof part === 'object') {
+              if (typeof part.text === 'string') return part.text;
+              if (part.content_type === 'image_asset_pointer' || part.asset_pointer) return '*(Görsel eki)*';
+            }
+            return '';
+          }).filter(Boolean).join('\n\n');
+        } else if (cType === 'code' && typeof content.text === 'string') {
+          rawText = '```\n' + content.text.trim() + '\n```';
+        } else if (typeof content.text === 'string') {
+          rawText = content.text;
+        }
+
+        const cleaned = cleanChatGptText(rawText).trim();
+        if (!cleaned) continue;
+        messages.push({ role, text: cleaned });
+      }
+      return messages;
+    }
+
+    function extractSimpleChatMessages(arr) {
+      if (!Array.isArray(arr)) return [];
+      const out = [];
+      for (const m of arr) {
+        if (!m || typeof m !== 'object') continue;
+        const rawRole = String(m.role || m.author?.role || m.author || m.sender || '').toLowerCase();
+        if (!/^(user|human|assistant|chatgpt|gpt|ai|model)$/.test(rawRole)) continue;
+        const role = /^(user|human)$/.test(rawRole) ? 'user' : 'assistant';
+        let txt = '';
+        if (typeof m.content === 'string') txt = m.content;
+        else if (typeof m.text === 'string') txt = m.text;
+        else if (Array.isArray(m.parts)) txt = m.parts.map(p => (typeof p === 'string' ? p : p?.text || '')).filter(Boolean).join('\n');
+        else if (Array.isArray(m.content)) txt = m.content.map(c => (typeof c === 'string' ? c : c?.text || '')).filter(Boolean).join('\n');
+        else if (m.content && typeof m.content === 'object' && Array.isArray(m.content.parts)) {
+          txt = m.content.parts.map(p => (typeof p === 'string' ? p : p?.text || '')).filter(Boolean).join('\n');
+        }
+        const cleaned = cleanChatGptText(txt).trim();
+        if (!cleaned) continue;
+        out.push({ role, text: cleaned });
+      }
+      return out;
+    }
+
+    function buildChatGptConversationRecord(title, messages, meta = {}, idx = 0) {
+      if (!messages || !messages.length) return null;
+      const blocks = messages.map((m, mi) => ({
+        id: uid('blk') + '_' + idx + '_' + mi,
+        role: m.role === 'user' ? 'Benim Sorum' : '',
+        pin: '',
+        pageBreak: false,
+        premisesHidden: false,
+        sideNotesHidden: false,
+        premises: [],
+        html: markdownToStudyHtml(m.text),
+        sideNotes: []
+      })).filter(b => stripHtml(b.html).trim().length > 0);
+      if (!blocks.length) return null;
+
+      const fallbackTitle = (messages[0]?.text || 'ChatGPT Sohbeti').replace(/\s+/g, ' ').slice(0, 60).trim();
+      const safeTitle = String(title || fallbackTitle || 'ChatGPT Sohbeti').trim().slice(0, 80);
+      const preview = (messages.find(m => m.role === 'assistant')?.text || messages[0]?.text || '')
+        .replace(/\s+/g, ' ').trim().slice(0, 110);
+      const rawTs = Number(meta.update_time || meta.create_time || 0);
+      const tsMs = rawTs > 0 ? (rawTs < 1e12 ? rawTs * 1000 : rawTs) : 0;
+
+      return {
+        id: String(meta.id || meta.conversation_id || `gpt_${idx}_${Date.now()}`),
+        title: safeTitle,
+        updatedAt: tsMs,
+        messageCount: blocks.length,
+        preview,
+        blocks
+      };
+    }
+
+    function extractChatGptConversationsFromJson(parsed, fallbackFileName = 'ChatGPT Sohbeti') {
+      const conversations = [];
+      if (!parsed || typeof parsed !== 'object') return conversations;
+
+      if (Array.isArray(parsed)) {
+        const hasMapping = parsed.some(it => it && typeof it === 'object' && it.mapping && typeof it.mapping === 'object');
+        if (hasMapping) {
+          parsed.forEach((conv, idx) => {
+            const msgs = extractOpenAiMappingMessages(conv);
+            const rec = buildChatGptConversationRecord(conv?.title, msgs, conv || {}, idx);
+            if (rec) conversations.push(rec);
+          });
+        } else if (parsed.some(it => it && typeof it === 'object' && Array.isArray(it.messages || it.conversation))) {
+          parsed.forEach((conv, idx) => {
+            const msgs = extractSimpleChatMessages(conv?.messages || conv?.conversation);
+            const rec = buildChatGptConversationRecord(conv?.title, msgs, conv || {}, idx);
+            if (rec) conversations.push(rec);
+          });
+        } else {
+          const msgs = extractSimpleChatMessages(parsed);
+          const rec = buildChatGptConversationRecord(fallbackFileName.replace(/\.[^.]+$/, ''), msgs, {}, 0);
+          if (rec) conversations.push(rec);
+        }
+      } else if (parsed.mapping && typeof parsed.mapping === 'object') {
+        const msgs = extractOpenAiMappingMessages(parsed);
+        const rec = buildChatGptConversationRecord(parsed.title || fallbackFileName.replace(/\.[^.]+$/, ''), msgs, parsed, 0);
+        if (rec) conversations.push(rec);
+      } else if (Array.isArray(parsed.messages || parsed.conversation)) {
+        const msgs = extractSimpleChatMessages(parsed.messages || parsed.conversation);
+        const rec = buildChatGptConversationRecord(parsed.title || fallbackFileName.replace(/\.[^.]+$/, ''), msgs, parsed, 0);
+        if (rec) conversations.push(rec);
+      }
+
+      conversations.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      return conversations;
+    }
+
+    function extractChatGptJsonFromHtml(rawHtml) {
+      const src = String(rawHtml || '');
+      const marker = src.match(/(?:var|let|const|window\.)\s*jsonData\s*=\s*\[/);
+      if (!marker) return null;
+      const startIdx = src.indexOf('[', marker.index);
+      if (startIdx === -1) return null;
+
+      let depth = 0;
+      let inStr = false;
+      let escaped = false;
+      for (let i = startIdx; i < src.length; i++) {
+        const ch = src[i];
+        if (inStr) {
+          if (escaped) { escaped = false; continue; }
+          if (ch === '\\') { escaped = true; continue; }
+          if (ch === '"') inStr = false;
+          continue;
+        }
+        if (ch === '"') { inStr = true; continue; }
+        if (ch === '[') depth++;
+        else if (ch === ']') {
+          depth--;
+          if (depth === 0) {
+            try {
+              const parsed = JSON.parse(src.slice(startIdx, i + 1));
+              return extractChatGptConversationsFromJson(parsed, 'ChatGPT Sohbeti');
+            } catch (err) {
+              return null;
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    function ensureChatGptArchiveFolder() {
+      const existing = db.folders.find(f => !f.parentId && /chatgpt\s*arşivi/i.test(f.name || ''));
+      if (existing) return existing.id;
+      const newId = 'folder_chatgpt_' + Date.now();
+      db.folders.push({
+        id: newId,
+        parentId: null,
+        name: '💬 ChatGPT Arşivi',
+        pinned: false,
+        collapsed: false,
+        order: db.folders.filter(f => !f.parentId).length,
+        updatedAt: Date.now()
+      });
+      foldersDirty = true;
+      return newId;
+    }
+
+    function commitChatGptConversations(selectedList, useArchiveFolder = true) {
+      if (!selectedList || !selectedList.length) return;
+      pushUndo('all');
+      const targetFolderId = useArchiveFolder
+        ? ensureChatGptArchiveFolder()
+        : (activeFolderId || getActiveNote()?.folderId || db.folders[0]?.id || 'folder_general');
+
+      let lastCreated = null;
+      const now = Date.now();
+      for (let i = selectedList.length - 1; i >= 0; i--) {
+        const conv = selectedList[i];
+        const noteId = 'note_' + now + '_' + i + '_' + Math.floor(Math.random() * 1000);
+        const createdTs = conv.updatedAt || now;
+        const newNote = {
+          id: noteId,
+          folderId: targetFolderId,
+          isQuickPool: false,
+          title: conv.title,
+          pinned: false,
+          createdAt: createdTs,
+          updatedAt: now,
+          blocks: conv.blocks.map((b, bi) => ({ ...b, id: uid('blk') + '_' + i + '_' + bi }))
+        };
+        db.notes.unshift(newNote);
+        lastCreated = newNote;
+      }
+
+      if (lastCreated) {
+        db.activeNoteId = lastCreated.id;
+        activeFolderId = targetFolderId;
+      }
+      selectedBlockIds.clear();
+      activeMultiFilters.clear();
+      closeMobileDrawers();
+      saveDatabase(true);
+      renderAll();
+      showStudioToast(
+        `${selectedList.length} ChatGPT sohbeti içe aktarıldı.`,
+        '↩ Geri Al',
+        () => undoLastAction()
+      );
+    }
+
+    function openChatGptImportPickerModal(conversations, sourceName = 'ChatGPT') {
+      if (!conversations || !conversations.length) {
+        showLocalNotice(`"${sourceName}" içinde aktarılacak ChatGPT sohbeti bulunamadı.`);
+        return;
+      }
+      if (conversations.length === 1) {
+        const c = conversations[0];
+        createNewNote(false, c.title, c.blocks);
+        showStudioToast(`"${c.title}" (${c.messageCount} kart) içe aktarıldı.`);
+        return;
+      }
+
+      const old = document.getElementById('chatGptPickerModal');
+      if (old) old.remove();
+
+      const selectedIds = new Set(conversations.slice(0, Math.min(20, conversations.length)).map(c => c.id));
+      let query = '';
+
+      const backdrop = document.createElement('div');
+      backdrop.id = 'chatGptPickerModal';
+      backdrop.className = 'modal-backdrop open';
+      backdrop.innerHTML = `
+        <div class="modal-card" style="max-width:640px;width:94vw;max-height:84vh;display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div>
+              <strong>💬 ChatGPT Sohbet Seçici (${conversations.length} sohbet)</strong>
+              <div style="font-size:12px;color:var(--text-muted);">${escapeHtml(sourceName)} · Aktarmak istediğiniz sohbetleri seçin</div>
+            </div>
+            <button type="button" class="card-mini-btn" id="gptPickerClose">✕ Kapat</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input type="text" id="gptPickerSearch" placeholder="Sohbet başlığı veya içerikte ara..." style="flex:1;min-width:180px;padding:7px 10px;border-radius:8px;border:1px solid var(--border-soft);background:var(--bg-paper);color:var(--text-main);" />
+            <button type="button" class="tool-btn" id="gptPickerSelectAll">Tümünü Seç</button>
+            <button type="button" class="tool-btn" id="gptPickerClearAll">Temizle</button>
+          </div>
+          <div id="gptPickerList" style="flex:1;min-height:180px;max-height:46vh;overflow-y:auto;border:1px solid var(--border-soft);border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:4px;"></div>
+          <label style="display:flex;align-items:center;gap:7px;font-size:12.5px;cursor:pointer;">
+            <input type="checkbox" id="gptPickerArchiveFolder" checked />
+            <span>Seçilen sohbetleri ayrı <strong>💬 ChatGPT Arşivi</strong> klasörüne aktar</span>
+          </label>
+          <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="tool-btn" id="gptPickerCancel">İptal</button>
+            <button type="button" class="tool-btn active" id="gptPickerConfirm">📥 Seçilenleri Aktar</button>
+          </div>
+        </div>
+      `;
+
+      const closePicker = () => backdrop.remove();
+      backdrop.addEventListener('click', (ev) => { if (ev.target === backdrop) closePicker(); });
+      backdrop.querySelector('#gptPickerClose').addEventListener('click', closePicker);
+      backdrop.querySelector('#gptPickerCancel').addEventListener('click', closePicker);
+
+      const listEl = backdrop.querySelector('#gptPickerList');
+      const searchEl = backdrop.querySelector('#gptPickerSearch');
+      const confirmBtn = backdrop.querySelector('#gptPickerConfirm');
+      const archiveChk = backdrop.querySelector('#gptPickerArchiveFolder');
+
+      const getFiltered = () => {
+        const q = query.trim().toLowerCase();
+        if (!q) return conversations;
+        return conversations.filter(c =>
+          c.title.toLowerCase().includes(q) || (c.preview || '').toLowerCase().includes(q)
+        );
+      };
+
+      const renderList = () => {
+        const items = getFiltered();
+        confirmBtn.textContent = `📥 Seçilenleri Aktar (${selectedIds.size})`;
+        confirmBtn.disabled = selectedIds.size === 0;
+        listEl.innerHTML = '';
+        if (!items.length) {
+          listEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--text-muted);font-size:12.5px;">Aramayla eşleşen sohbet bulunamadı.</div>`;
+          return;
+        }
+        items.forEach(conv => {
+          const row = document.createElement('label');
+          row.style.cssText = 'display:flex;align-items:flex-start;gap:9px;padding:8px 10px;border-radius:8px;border:1px solid var(--border-soft);background:var(--bg-subtle);cursor:pointer;';
+          const chk = document.createElement('input');
+          chk.type = 'checkbox';
+          chk.checked = selectedIds.has(conv.id);
+          chk.style.marginTop = '3px';
+          chk.addEventListener('change', () => {
+            if (chk.checked) selectedIds.add(conv.id);
+            else selectedIds.delete(conv.id);
+            confirmBtn.textContent = `📥 Seçilenleri Aktar (${selectedIds.size})`;
+            confirmBtn.disabled = selectedIds.size === 0;
+          });
+          const info = document.createElement('div');
+          info.style.cssText = 'flex:1;min-width:0;';
+          const dateTxt = conv.updatedAt ? new Date(conv.updatedAt).toLocaleDateString('tr-TR') : '';
+          info.innerHTML = `
+            <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;">
+              <strong style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(conv.title)}</strong>
+              <span style="font-size:11px;color:var(--text-muted);white-space:nowrap;">${conv.messageCount} kart${dateTxt ? ' · ' + dateTxt : ''}</span>
+            </div>
+            ${conv.preview ? `<div style="font-size:11.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${escapeHtml(conv.preview)}</div>` : ''}
+          `;
+          row.append(chk, info);
+          listEl.appendChild(row);
+        });
+      };
+
+      searchEl.addEventListener('input', () => { query = searchEl.value; renderList(); });
+      backdrop.querySelector('#gptPickerSelectAll').addEventListener('click', () => {
+        getFiltered().forEach(c => selectedIds.add(c.id));
+        renderList();
+      });
+      backdrop.querySelector('#gptPickerClearAll').addEventListener('click', () => {
+        getFiltered().forEach(c => selectedIds.delete(c.id));
+        renderList();
+      });
+      confirmBtn.addEventListener('click', () => {
+        const picked = conversations.filter(c => selectedIds.has(c.id));
+        closePicker();
+        commitChatGptConversations(picked, archiveChk.checked);
+      });
+
+      document.body.appendChild(backdrop);
+      renderList();
+      searchEl.focus();
     }
 
     async function processRichPasteZone(mode = 'new') {
@@ -761,8 +1209,13 @@
               }
             } catch (err) {}
             if (!restored) {
-              const blocks = parseImportedHtmlToBlocks(rawHtml);
-              createNewNote(false, file.name.replace(/\.html?$/i, ''), blocks);
+              const gptFromHtml = extractChatGptJsonFromHtml(rawHtml);
+              if (gptFromHtml && gptFromHtml.length) {
+                openChatGptImportPickerModal(gptFromHtml, file.name);
+              } else {
+                const blocks = parseImportedHtmlToBlocks(rawHtml);
+                createNewNote(false, file.name.replace(/\.html?$/i, ''), blocks);
+              }
             }
           } else if (ext === 'csv' || ext === 'tsv') {
             const tbl = csvToHtmlTable(await file.text(), ext === 'tsv' ? '\t' : ',');
@@ -806,10 +1259,42 @@
                 onConfirm: () => applyValidatedBackup(parsed)
               });
             } else {
-              createNewNote(false, file.name, [{
-                id: uid('blk'), role: 'JSON Veri', pin: '', pageBreak: false,
-                premisesHidden: false, sideNotesHidden: false, premises: [], html: `<pre><code>${escapeHtml(JSON.stringify(parsed, null, 2))}</code></pre>`, sideNotes: []
-              }]);
+              const gptConvs = extractChatGptConversationsFromJson(parsed, file.name);
+              if (gptConvs.length) {
+                openChatGptImportPickerModal(gptConvs, file.name);
+              } else {
+                createNewNote(false, file.name, [{
+                  id: uid('blk'), role: 'JSON Veri', pin: '', pageBreak: false,
+                  premisesHidden: false, sideNotesHidden: false, premises: [], html: `<pre><code>${escapeHtml(JSON.stringify(parsed, null, 2))}</code></pre>`, sideNotes: []
+                }]);
+              }
+            }
+          } else if (ext === 'zip') {
+            if (!window.JSZip) { showLocalNotice(`"${file.name}" açılamadı: JSZip kütüphanesi henüz yüklenmedi.`); continue; }
+            const zip = await JSZip.loadAsync(await file.arrayBuffer());
+            const names = Object.keys(zip.files);
+            const backupEntry = names.find(k => /(^|\/)sohbet_okulu_tam_yedek\.json$/i.test(k));
+            const convEntry = names.find(k => /(^|\/)conversations\.json$/i.test(k));
+            const chatHtmlEntry = names.find(k => /(^|\/)chat\.html$/i.test(k));
+            if (backupEntry) {
+              const parsed = JSON.parse(await zip.files[backupEntry].async('text'));
+              if (parsed && Array.isArray(parsed.notes) && Array.isArray(parsed.folders)) {
+                openContextualConfirm(`${parsed.notes.length} not içeren Sohbet Okulu ZIP yedeği geri yüklensin mi?`, {
+                  confirmText: '↩️ Yedeği Yükle',
+                  danger: false,
+                  onConfirm: () => applyValidatedBackup(parsed)
+                });
+              }
+            } else if (convEntry) {
+              const parsed = JSON.parse(await zip.files[convEntry].async('text'));
+              const gptConvs = extractChatGptConversationsFromJson(parsed, file.name);
+              openChatGptImportPickerModal(gptConvs, file.name);
+            } else if (chatHtmlEntry) {
+              const htmlStr = await zip.files[chatHtmlEntry].async('text');
+              const gptConvs = extractChatGptJsonFromHtml(htmlStr);
+              openChatGptImportPickerModal(gptConvs || [], file.name);
+            } else {
+              showLocalNotice(`"${file.name}" içinde tanınan ChatGPT (conversations.json / chat.html) veya Sohbet Okulu yedeği bulunamadı.`);
             }
           } else if (ext === 'epub') {
             if (!window.JSZip) { showLocalNotice(`"${file.name}" açılamadı: JSZip kütüphanesi henüz yüklenmedi.`); continue; }
@@ -887,6 +1372,7 @@
         'https://notebook.google.com',
         'https://notebooklm.google.com',
         'https://chatgpt.com',
+        'https://www.chatgpt.com',
         'https://chat.openai.com',
         'https://claude.ai'
       ]);
