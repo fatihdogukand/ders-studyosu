@@ -9,6 +9,10 @@
 
 ## Güncelleme Kayıtları
 
+### [Kayıt 4 — ChatGPT Paylaşılan/Yeni DOM (`/s/t_...`, `.markdown`/`.prose`, `main` fallback) Desteği (`v4.9.1`)] — 2026-12-05
+* **Tarih / Sürüm:** 2026-12-05 · Eklenti `v4.9.1`
+* **Seçici Genişletmesi (`eklenti/export.js`):** `chatgpt.com/s/t_...` paylaşılan sohbet/rapor sayfaları ve `data-message-author-role` / `article` içermeyen yeni ChatGPT görünümleri için `[data-turn]`, `[data-message-id]`, `.user-message-bubble-color / .markdown / .prose`, `main section` ve `main` güvenli fallback zinciri eklendi; `nav/header/footer/aside/form/[contenteditable]` alanları temizlendi.
+
 ### [Kayıt 3 — Güçlendirilmiş ChatGPT Sohbet Yakalama & Temizliği (`v4.9.0`)] — 2026-12-05
 * **Tarih / Sürüm:** 2026-12-05 · Eklenti `v4.9.0`
 * **ChatGPT DOM & Temizlik (`eklenti/export.js`, `eklenti/background.js`, `eklenti/manifest.json`):**

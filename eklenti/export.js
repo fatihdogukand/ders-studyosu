@@ -66,7 +66,12 @@
         '[data-message-author-role="user"], [data-message-author-role="assistant"]',
         'article[data-testid^="conversation-turn-"]',
         '[data-testid^="conversation-turn-"]',
-        'article'
+        '[data-turn="user"], [data-turn="assistant"]',
+        '[data-message-id]',
+        'article',
+        '.user-message-bubble-color, [class*="user-message"], .markdown, .prose',
+        'main section, [role="main"] section',
+        'main, [role="main"]'
       ];
     }
     if (kind === 'claude') {
@@ -90,12 +95,14 @@
     for (const sel of selectors) {
       const raw = [...document.querySelectorAll(sel)].filter(el => {
         if (el.closest('#sohbet-okulu-ext-bar, [data-sohbet-okulu-ui="1"]')) return false;
+        if (el.closest('nav, aside, header, footer, form, [role="navigation"], [role="dialog"]')) return false;
         if (isChatGpt) {
           const role = (el.getAttribute('data-message-author-role') || '').toLowerCase();
           if (role === 'system' || role === 'tool') return false;
           if (!role && el.querySelector('[data-message-author-role="tool"], [data-message-author-role="system"]') && !el.querySelector('[data-message-author-role="user"], [data-message-author-role="assistant"]')) {
             return false;
           }
+          if (el.matches('textarea, [contenteditable="true"]') || el.closest('[contenteditable="true"]')) return false;
         }
         const txt = (el.innerText || el.textContent || '').trim();
         const hasRealMedia = Boolean(el.querySelector('table, .katex, math, img:not([alt="User"]):not([alt="ChatGPT"]):not([data-testid*="avatar"])'));
@@ -103,6 +110,20 @@
       });
       const topLevel = raw.filter(el => !raw.some(other => other !== el && other.contains(el)));
       if (topLevel.length > 0) return topLevel;
+    }
+    if (isChatGpt) {
+      // Son çare: ChatGPT /s/t_ veya yeni DOM yapılarında metin içeren ana belge kapsayıcısını bul
+      const richNodes = [...document.querySelectorAll('p, li, h1, h2, h3, pre, table')].filter(n =>
+        !n.closest('#sohbet-okulu-ext-bar, [data-sohbet-okulu-ui="1"], nav, aside, header, footer, form, [role="navigation"], [role="dialog"]') &&
+        (n.innerText || n.textContent || '').trim().length > 15
+      );
+      if (richNodes.length > 0) {
+        let ancestor = richNodes[0].parentElement;
+        while (ancestor && ancestor !== document.body && !richNodes.every(n => ancestor.contains(n))) {
+          ancestor = ancestor.parentElement;
+        }
+        if (ancestor && ancestor !== document.documentElement) return [ancestor];
+      }
     }
     return [];
   };
@@ -245,7 +266,7 @@
 
     // 2. Eklenti arayüzü, platform butonları, ekran okuyucu başlıkları, SVG ve atıf rozetlerini temizle
     clone.querySelectorAll(
-      '[data-sohbet-okulu-ui], script, style, button, mat-icon, svg, [role="button"], ' +
+      '[data-sohbet-okulu-ui], script, style, nav, header, footer, aside, form, textarea, [contenteditable="true"], button, mat-icon, svg, [role="button"], ' +
       '.sr-only, .message-actions, .response-footer, .feedback-buttons, .copy-button, .copy-btn, ' +
       '.citation-marker, .citations-container, sup.citation, mat-chip, ' +
       '[data-testid*="copy"], [data-testid*="citation"], [data-testid="webpage-citation-pill"], ' +

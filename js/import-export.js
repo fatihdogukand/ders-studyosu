@@ -73,16 +73,18 @@
       const sels = isNb
         ? ['.from-user-message-card-content, .to-user-message-card-content', 'chat-message .message-text-content', 'chat-message', '.chat-message-pair', 'labs-tailwind-doc-viewer']
         : isGpt
-          ? ['[data-message-author-role="user"], [data-message-author-role="assistant"]', 'article[data-testid^="conversation-turn-"]', '[data-testid^="conversation-turn-"]', 'article']
+          ? ['[data-message-author-role="user"], [data-message-author-role="assistant"]', 'article[data-testid^="conversation-turn-"]', '[data-testid^="conversation-turn-"]', '[data-turn="user"], [data-turn="assistant"]', '[data-message-id]', 'article', '.user-message-bubble-color, [class*="user-message"], .markdown, .prose', 'main section, [role="main"] section', 'main, [role="main"]']
           : isClaude
             ? ['[data-testid="user-message"], [data-testid*="message"]', '.font-claude-response, .font-claude-message, .font-user-message']
             : ['user-query, model-response', '.conversation-container', 'chat-message', '[class*="message-card"]', 'message-content'];
       function collectEls() {
         for (const s of sels) {
           const found = [...document.querySelectorAll(s)].filter(e => {
+            if (e.closest('nav, aside, header, footer, form, [role="navigation"], [role="dialog"]')) return false;
             if (isGpt) {
               const r = (e.getAttribute('data-message-author-role') || '').toLowerCase();
               if (r === 'system' || r === 'tool') return false;
+              if (e.matches('textarea, [contenteditable="true"]') || e.closest('[contenteditable="true"]')) return false;
             }
             return (e.innerText || '').trim().length > 0 || Boolean(e.querySelector('table, .katex, math, img:not([alt="User"]):not([alt="ChatGPT"])'));
           });
@@ -134,7 +136,7 @@
             n.textContent = blk ? '$$' + t.textContent.replace(/\r\n/g, '\n').trim() + '$$' : '$' + t.textContent.replace(/\s+/g, ' ').trim() + '$';
             m.replaceWith(n);
           });
-          c.querySelectorAll('script,style,button,mat-icon,svg,[role="button"],.sr-only,.message-actions,.response-footer,.citation-marker,.citations-container,sup.citation,mat-chip,[data-testid*="citation"],[data-testid*="turn-action"],[data-testid*="action-button"],[data-testid="webpage-citation-pill"],[data-testid*="reasoning"],[data-testid*="thought"],img[alt="User"],img[alt="ChatGPT"],img[data-testid*="avatar"]').forEach(b => b.remove());
+          c.querySelectorAll('script,style,nav,header,footer,aside,form,textarea,[contenteditable="true"],button,mat-icon,svg,[role="button"],.sr-only,.message-actions,.response-footer,.citation-marker,.citations-container,sup.citation,mat-chip,[data-testid*="citation"],[data-testid*="turn-action"],[data-testid*="action-button"],[data-testid="webpage-citation-pill"],[data-testid*="reasoning"],[data-testid*="thought"],img[alt="User"],img[alt="ChatGPT"],img[data-testid*="avatar"]').forEach(b => b.remove());
           c.querySelectorAll('pre').forEach(pre => {
             const code = pre.querySelector('code');
             if (code && pre.firstElementChild !== code) {

@@ -1,5 +1,5 @@
     /* ==========================================================================
-       SOHBET OKULU v4.12.0 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
+       SOHBET OKULU v4.12.1 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
        ========================================================================== */
     const DB_KEY = 'ders_studyosu_db_v1';
     const IDB_NAME = 'SohbetOkuluMasterIDB';
@@ -18,7 +18,7 @@
     const ROMANS = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.'];
 
     let db = {
-      version: '4.12.0',
+      version: '4.12.1',
       folders: [],
       deletedFolderIds: {},
       deletedNoteIds: {},
@@ -531,7 +531,7 @@
 
       if (parsed) {
         db = {
-          version: '4.12.0',
+          version: '4.12.1',
           folders: Array.isArray(parsed.folders) ? parsed.folders : [],
           deletedFolderIds: (parsed.deletedFolderIds && typeof parsed.deletedFolderIds === 'object') ? parsed.deletedFolderIds : {},
           deletedNoteIds: (parsed.deletedNoteIds && typeof parsed.deletedNoteIds === 'object') ? parsed.deletedNoteIds : {},
@@ -984,7 +984,7 @@
     });
 
     function saveDatabase(triggerCloud = true, immediatePersist = false) {
-      db.version = '4.12.0';
+      db.version = '4.12.1';
       if (triggerCloud) {
         db.updatedAt = Date.now();
         if (foldersDirty) {
