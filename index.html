@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143528" />
-  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.14.6</title>
+  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.14.7</title>
 
   <!-- 8 Eğitim & Okuma Yazı Tipi (Offline'da sistem fontlarına sorunsuz düşer) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -37,7 +37,7 @@
           </div>
           <div>
             <div class="brand-title">Sohbet Okulu</div>
-            <div class="brand-sub">Ders stüdyosu · v4.14.6</div>
+            <div class="brand-sub">Ders stüdyosu · v4.14.7</div>
           </div>
         </div>
         <button type="button" class="sidebar-collapse-icon" onclick="toggleSidebar(event)" title="Sol Paneli Daralt">◧</button>
@@ -119,6 +119,7 @@
         </div>
         <div class="topbar-right">
           <button class="tool-btn read-mode-btn" id="btnMobileReadLock" onclick="toggleReadMode()" title="Okuma / Düzenleme modu">📖 Oku</button>
+          <button type="button" class="tool-btn topbar-timer-pill" id="topbarTimerPill" onclick="openStudyTimerModal(event)" title="Çalışma sayacı, Pomodoro ve istatistikler"><span id="topbarTimerText">⏱</span></button>
           <button class="tool-btn mobile-only-btn" id="btnMobileInNoteSearch" onclick="toggleInNoteSearchBar()" title="Bu not içinde ara">🔍 <span class="tb-lbl">Ara</span></button>
           <button class="tool-btn mobile-only-btn" id="btnMobileExportHtml" onclick="exportActiveNoteHtml()" title="Aktif notu HTML olarak indir veya paylaş">📤 <span class="tb-lbl-keep">HTML</span></button>
           <button type="button" class="tool-btn mobile-only-btn" id="btnMobileQuickDark" onclick="toggleQuickDarkMode(event)" title="Gece / Gündüz temasını değiştir">🌙</button>
@@ -253,15 +254,16 @@
               <span>🖨️ Akıllı Sayfa Böl &amp; A4 PDF</span>
             </button>
 
-            <!-- ÇALIŞMA OTURUMU ODAK SAYACI -->
-            <div style="border-top:1px solid var(--border-soft);margin-top:8px;padding-top:8px;">
-              <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;">
+            <!-- ÇALIŞMA OTURUMU ODAK SAYACI (Sadeleştirilmiş Özet + Detay Modalı) -->
+            <div class="drawer-timer-box">
+              <div class="drawer-timer-head" onclick="openStudyTimerModal(event)" title="Pomodoro metotları ve çalışma istatistiklerini aç">
                 <span>⏳ Çalışma Sayacı</span>
-                <strong id="studyTimerDisplay" style="font-family:var(--font-mono);color:var(--accent);">00:00</strong>
+                <strong id="studyTimerDisplay" class="drawer-timer-val">00:00</strong>
               </div>
-              <div style="display:flex;gap:5px;margin-top:6px;">
-                <button class="card-mini-btn" style="flex:1;justify-content:center;border:1px solid var(--border-soft);" onclick="toggleStudyTimer()" id="studyTimerBtn">▶ Başlat</button>
-                <button class="card-mini-btn" style="border:1px solid var(--border-soft);" onclick="resetStudyTimer()">↺ Sıfırla</button>
+              <div class="drawer-study-summary" id="drawerStudySummary">Bugün: 0 dk · 0 seans</div>
+              <div class="drawer-timer-actions">
+                <button type="button" class="card-mini-btn" style="flex:1;justify-content:center;border:1px solid var(--border-soft);" onclick="toggleStudyTimer()" id="studyTimerBtn">▶ Başlat</button>
+                <button type="button" class="card-mini-btn" style="flex:1;justify-content:center;border:1px solid var(--border-soft);" onclick="openStudyTimerModal(event)">📊 Pomodoro &amp; Geçmiş</button>
               </div>
             </div>
           </div>
@@ -290,10 +292,10 @@
               <button class="stepper-btn" onclick="stepMathScale(10)" title="Formül Boyutunu Büyüt">fx +</button>
             </div>
 
-            <div class="font-stepper-box" aria-label="Okuma Genişliği" title="Not okuma sütun genişliği">
-              <button class="stepper-btn" id="readWidthNarrowBtn" onclick="setReadingWidth('narrow')" title="Dar okuma sütunu (720px)">Dar</button>
-              <button class="stepper-btn active" id="readWidthNormalBtn" onclick="setReadingWidth('normal')" title="Normal okuma sütunu (980px)">Normal</button>
-              <button class="stepper-btn" id="readWidthFullBtn" onclick="setReadingWidth('full')" title="Tam genişlik">Tam</button>
+            <div class="font-stepper-box read-width-grid" id="readingWidthControlRow" aria-label="Okuma Genişliği" title="Not okuma sütun genişliği">
+              <button type="button" class="stepper-btn read-width-btn" id="readWidthNarrowBtn" onclick="setReadingWidth('narrow')" title="Dar okuma sütunu (720px)">Dar</button>
+              <button type="button" class="stepper-btn read-width-btn active" id="readWidthNormalBtn" onclick="setReadingWidth('normal')" title="Normal okuma sütunu (980px)">Normal</button>
+              <button type="button" class="stepper-btn read-width-btn" id="readWidthFullBtn" onclick="setReadingWidth('full')" title="Tam genişlik">Tam</button>
             </div>
 
             <button class="reading-tool-row" id="btnFitScreenRow" onclick="toggleFitToScreen()">
@@ -414,11 +416,11 @@
     <button class="quick-fab" onclick="toggleQuickPanel()">⚡ Hızlı Araçlar</button>
   </div>
 
-  <!-- Mobil Alt Gezinme Çubuğu (Notlar, Kart, Vurgu, Dikte, Sağ Köşe Ayarlar) -->
+  <!-- Mobil Alt Gezinme Çubuğu (Notlar, Kart, Klavye Kilidi, Dikte, Sağ Köşe Ayarlar) -->
   <nav class="mobile-bottom-nav">
     <button class="mob-nav-btn" onclick="toggleSidebar(event)"><span>📚</span><span>Notlar</span></button>
     <button class="mob-nav-btn" onclick="addCardAtEnd()"><span>➕</span><span>Kart</span></button>
-    <button class="mob-nav-btn" onpointerdown="event.preventDefault();triggerMobileHighlightAction()"><span>🖍️</span><span>Vurgu</span></button>
+    <button type="button" class="mob-nav-btn" id="btnMobileKbLock" onpointerdown="event.preventDefault()" onclick="toggleMobileKeyboardLock(event)" title="Sanal klavyeyi kilitle / aç"><span>⌨️</span><span id="btnMobileKbLockLbl">Klavye</span></button>
     <button class="mob-nav-btn" onclick="startSmartDictation(true)"><span>🎙️</span><span>Dikte</span></button>
     <button class="mob-nav-btn" onclick="toggleRightDrawer(event)"><span>⚙️</span><span>Ayarlar</span></button>
   </nav>
@@ -490,11 +492,11 @@
     </div>
   </div>
 
-  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.14.6) -->
+  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.14.7) -->
   <div class="modal-backdrop" id="backupModal">
     <div class="modal-box" style="max-width:680px;">
       <div class="modal-head">
-        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.14.6)</strong>
+        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.14.7)</strong>
         <button class="card-mini-btn" onclick="closeModal('backupModal')">✕ Kapat</button>
       </div>
 
@@ -549,7 +551,12 @@
         <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📜 Sürüm Notları (Son 3 Güncelleme)</div>
 
         <div class="changelog-item">
-          <span class="changelog-ver">v4.14.6 — Mobil Çekmece, Gece Modu, Seçim Çubuğu &amp; Gezinme Kapsülü Tam Onarımı (Güncel)</span>
+          <span class="changelog-ver">v4.14.7 — Mobil Klavye Kilidi, Okuma Genişliği Temizliği &amp; Pomodoro İstatistik Stüdyosu (Güncel)</span>
+          Mobil alt çubuktaki <code>Vurgu</code> düğmesi, düzenleme modundayken dahi sanal klavyeyi engelleyen kalıcı <strong>⌨️ Klavye Kilidi</strong> (<code>inputmode="none"</code> + seçim koruma) düğmesine dönüştürüldü. Ayarlar çekmecesindeki <code>Dar / Normal / Tam</code> okuma genişliği 3 sütunlu taşmasız ızgaraya alınıp telefon görünümünde gizlendi. Üst çubuğa 384px taşma korumalı canlı sayaç kapsülü (<code>#topbarTimerPill</code>), mevcut sayaç üzerine <strong>Pomodoro 25/5</strong>, <strong>Derin 50/10</strong>, <strong>Sprint 15/3</strong>, <strong>İleri Sayım</strong> ve <strong>Özel</strong> metotları, Web Audio bip bildirimi ve son 7 gün + seri (streak) + son seanslar istatistik modalı (<code>#studyTimerModal</code>, <code>db.settings.studyLog</code>) eklendi.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.14.6 — Mobil Çekmece, Gece Modu, Seçim Çubuğu &amp; Gezinme Kapsülü Tam Onarımı</span>
           Sağ ayarlar çekmecesi (<code>#rightDrawer</code>) çakışan eski kurallardan arındırılıp mobilde tam boy (<code>top: 0</code>, <code>z-index: 55</code>) sabitlendi; üst sağ <code>🌙/☀️</code> gece modu düğmesi 384px üst bar içinde kesilmeden ve gerçek <code>midnight</code>/açık tema geçişiyle çalışır hâle getirildi. Seçim çubuğundaki kapatma düğmesi sağ üst <code>28×28px</code> yuvarlak ikona çevrilip <code>suppressedSelectionSig</code> ile kapanınca kalıcı gizlenme sağlandı; düzenleme modunda/klavye açıkken koca panel yerine sağ üstte tek <code>✨ Araçlar</code> hapı açılır. Sol alt <code>↑ | #aktif/toplam | ↓</code> kapsülünün atlama listesi bağımsız <code>fixed</code> katmana (<code>z-index: 98</code>) alınıp taşmasız 384px kart şeridi doğrulandı.
         </div>
 
@@ -825,6 +832,85 @@
         <button class="card-mini-btn" onclick="closeModal('tableEditorModal')">✕ Kapat</button>
       </div>
       <div id="tableEditorBody" style="display:flex;flex-direction:column;gap:12px;font-size:13px;"></div>
+    </div>
+  </div>
+
+  <!-- Çalışma Sayacı, Pomodoro Metotları & Seans İstatistik Modalı -->
+  <div class="modal-backdrop" id="studyTimerModal" onclick="if(event.target===this)closeModal('studyTimerModal')">
+    <div class="modal-box study-timer-modal-box">
+      <div class="modal-head">
+        <strong>⏱️ Çalışma Sayacı, Pomodoro &amp; İstatistikler</strong>
+        <button type="button" class="card-mini-btn" onclick="closeModal('studyTimerModal')">✕ Kapat</button>
+      </div>
+
+      <div class="st-hero-card">
+        <div class="st-phase-row">
+          <span class="st-phase-badge" id="stModalPhaseBadge">🍅 Odak Oturumu</span>
+          <span class="st-note-chip" id="stModalActiveNote">Aktif not</span>
+        </div>
+        <div class="st-big-clock" id="stModalClock">25:00</div>
+        <div class="st-controls-row">
+          <button type="button" class="tool-btn active" id="stModalToggleBtn" onclick="toggleStudyTimer()">▶ Başlat</button>
+          <button type="button" class="tool-btn" id="stModalFinishBtn" onclick="finishAndSaveStudySession()">✓ Kaydet &amp; Bitir</button>
+          <button type="button" class="tool-btn" id="stModalPhaseSwitchBtn" onclick="switchStudyTimerPhase()">⏭ Mola</button>
+          <button type="button" class="tool-btn" onclick="resetStudyTimer()">↺ Sıfırla</button>
+        </div>
+      </div>
+
+      <div class="st-section">
+        <div class="st-section-title">🎯 Çalışma Metodu</div>
+        <div class="st-mode-grid" id="stModeGrid">
+          <button type="button" class="st-mode-chip" data-mode="stopwatch" onclick="selectStudyTimerMode('stopwatch')">⏱ İleri Sayım</button>
+          <button type="button" class="st-mode-chip" data-mode="pomodoro" onclick="selectStudyTimerMode('pomodoro')">🍅 Pomodoro 25/5</button>
+          <button type="button" class="st-mode-chip" data-mode="deep" onclick="selectStudyTimerMode('deep')">🧠 Derin 50/10</button>
+          <button type="button" class="st-mode-chip" data-mode="sprint" onclick="selectStudyTimerMode('sprint')">⚡ Sprint 15/3</button>
+          <button type="button" class="st-mode-chip" data-mode="custom" onclick="selectStudyTimerMode('custom')">🎛️ Özel</button>
+        </div>
+
+        <div class="st-custom-row" id="stCustomRow" style="display:none;">
+          <label class="st-custom-field">
+            <span>Odak (dk)</span>
+            <input type="number" id="stCustomFocusInput" min="1" max="180" value="25" onchange="updateCustomTimerMinutes()" />
+          </label>
+          <label class="st-custom-field">
+            <span>Mola (dk)</span>
+            <input type="number" id="stCustomBreakInput" min="1" max="60" value="5" onchange="updateCustomTimerMinutes()" />
+          </label>
+        </div>
+
+        <label class="st-auto-switch-row" id="stAutoSwitchWrap">
+          <input type="checkbox" id="stAutoSwitchChk" checked onchange="toggleStudyAutoSwitch(this.checked)" />
+          <span>Süre bitince odak ↔ mola otomatik geçsin (hafif bip sesiyle)</span>
+        </label>
+      </div>
+
+      <div class="st-kpi-grid" id="stKpiGrid">
+        <div class="st-kpi-card">
+          <span class="st-kpi-lbl">Bugünkü Odak</span>
+          <strong class="st-kpi-val" id="stKpiTodayMins">0 dk</strong>
+        </div>
+        <div class="st-kpi-card">
+          <span class="st-kpi-lbl">Tamamlanan Seans</span>
+          <strong class="st-kpi-val" id="stKpiTodaySessions">0</strong>
+        </div>
+        <div class="st-kpi-card">
+          <span class="st-kpi-lbl">Günlük Seri</span>
+          <strong class="st-kpi-val" id="stKpiStreak">0 gün</strong>
+        </div>
+      </div>
+
+      <div class="st-section">
+        <div class="st-section-title">📊 Son 7 Gün Özeti</div>
+        <div class="st-week-table" id="stWeekTable"></div>
+      </div>
+
+      <div class="st-section">
+        <div class="st-section-head">
+          <span class="st-section-title" style="margin:0;">🧾 Son Seanslar</span>
+          <button type="button" class="card-mini-btn" style="border:1px solid var(--border-soft);font-size:11px;" onclick="clearStudyLogConfirm(event)">🗑 Geçmişi Temizle</button>
+        </div>
+        <div class="st-history-list" id="stHistoryList"></div>
+      </div>
     </div>
   </div>
 

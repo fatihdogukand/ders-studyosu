@@ -1,5 +1,5 @@
     /* ==========================================================================
-       SOHBET OKULU v4.14.6 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
+       SOHBET OKULU v4.14.7 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
        ========================================================================== */
     const MOBILE_MAX_W = 720, TABLET_MAX_W = 1180;
     const DB_KEY = 'ders_studyosu_db_v1';
@@ -19,7 +19,7 @@
     const ROMANS = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.'];
 
     let db = {
-      version: '4.14.6',
+      version: '4.14.7',
       folders: [],
       deletedFolderIds: {},
       deletedNoteIds: {},
@@ -38,6 +38,8 @@
         readModeTouch: true,
         readModeDesktop: false,
         readingWidth: 'normal',
+        studyLog: [],
+        timerConfig: { mode: 'pomodoro', customFocusMins: 25, customBreakMins: 5, autoSwitch: true },
         quickTools: DEFAULT_QUICK_TOOLS
       }
     };
@@ -984,7 +986,7 @@
 
       if (parsed) {
         db = {
-          version: '4.14.6',
+          version: '4.14.7',
           folders: Array.isArray(parsed.folders) ? parsed.folders : [],
           deletedFolderIds: (parsed.deletedFolderIds && typeof parsed.deletedFolderIds === 'object') ? parsed.deletedFolderIds : {},
           deletedNoteIds: (parsed.deletedNoteIds && typeof parsed.deletedNoteIds === 'object') ? parsed.deletedNoteIds : {},
@@ -1007,6 +1009,13 @@
             readModeTouch: parsed.settings?.readModeTouch !== false,
             readModeDesktop: Boolean(parsed.settings?.readModeDesktop),
             readingWidth: ['narrow', 'normal', 'full'].includes(parsed.settings?.readingWidth) ? parsed.settings.readingWidth : 'normal',
+            studyLog: Array.isArray(parsed.settings?.studyLog) ? parsed.settings.studyLog.slice(-150) : [],
+            timerConfig: {
+              mode: ['stopwatch', 'pomodoro', 'deep', 'sprint', 'custom'].includes(parsed.settings?.timerConfig?.mode) ? parsed.settings.timerConfig.mode : 'pomodoro',
+              customFocusMins: Math.min(180, Math.max(1, Number(parsed.settings?.timerConfig?.customFocusMins || 25))),
+              customBreakMins: Math.min(60, Math.max(1, Number(parsed.settings?.timerConfig?.customBreakMins || 5))),
+              autoSwitch: parsed.settings?.timerConfig?.autoSwitch !== false
+            },
             quickTools: Array.isArray(parsed.settings?.quickTools) && parsed.settings.quickTools.length
               ? parsed.settings.quickTools : DEFAULT_QUICK_TOOLS
           }
@@ -1550,7 +1559,7 @@
     window.decorateConflictBadgesInSidebar = decorateConflictBadgesInSidebar;
 
     function saveDatabase(triggerCloud = true, immediatePersist = false) {
-      db.version = '4.14.6';
+      db.version = '4.14.7';
       if (triggerCloud) {
         db.updatedAt = Date.now();
         const activeNote = getActiveNote();
@@ -1690,6 +1699,9 @@
       const sortSel = document.getElementById('sortSelect');
       if (sortSel && db.settings.sortMode) sortSel.value = db.settings.sortMode;
       setupDynamicThemeTimer();
+      applyKeyboardLockToDom();
+      syncTimerConfigFromDb();
+      renderStudyTimerUI();
     }
 
     function setSortMode(mode) {
@@ -1807,7 +1819,76 @@
         const titleInp = container.querySelector('.note-title-input');
         if (titleInp) titleInp.readOnly = readOn;
       }
+      applyKeyboardLockToDom(container || document);
     }
+
+    /* ==========================================================================
+       MOBİL KLAVYE KİLİDİ (DÜZENLEME MODUNDA SANAL KLAVYEYİ ENGELLE)
+       ========================================================================== */
+    const KB_LOCK_KEY = 'sohbet_okulu_kb_locked';
+    let keyboardLocked = false;
+    try { keyboardLocked = localStorage.getItem(KB_LOCK_KEY) === '1'; } catch (_) { keyboardLocked = false; }
+
+    function applyKeyboardLockToDom(rootEl = document) {
+      document.body.classList.toggle('kb-locked', keyboardLocked);
+      const btn = document.getElementById('btnMobileKbLock');
+      const lbl = document.getElementById('btnMobileKbLockLbl');
+      if (btn) {
+        btn.classList.toggle('kb-locked-active', keyboardLocked);
+        btn.setAttribute('aria-pressed', keyboardLocked ? 'true' : 'false');
+        btn.title = keyboardLocked
+          ? 'Klavye kilidi açık (sanal klavye açılmaz) — kapatmak için dokun'
+          : 'Klavyeyi kilitle (düzenleme modunda sanal klavyeyi engelle)';
+      }
+      if (lbl) lbl.textContent = keyboardLocked ? 'Kapalı' : 'Klavye';
+
+      const scope = (rootEl && typeof rootEl.querySelectorAll === 'function') ? rootEl : document;
+      scope.querySelectorAll('[contenteditable="true"], .card-content, .premise-text-area, .side-note-body').forEach(el => {
+        if (keyboardLocked && el.contentEditable === 'true') {
+          el.setAttribute('inputmode', 'none');
+        } else {
+          el.removeAttribute('inputmode');
+        }
+      });
+    }
+
+    function toggleMobileKeyboardLock(event) {
+      if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+      let savedRange = null;
+      try {
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount && !sel.isCollapsed) {
+          savedRange = sel.getRangeAt(0).cloneRange();
+        }
+      } catch (_) {}
+
+      keyboardLocked = !keyboardLocked;
+      try { localStorage.setItem(KB_LOCK_KEY, keyboardLocked ? '1' : '0'); } catch (_) {}
+      applyKeyboardLockToDom(document);
+
+      if (keyboardLocked) {
+        try {
+          if (document.activeElement && typeof document.activeElement.blur === 'function') {
+            document.activeElement.blur();
+          }
+        } catch (_) {}
+        document.body.classList.remove('kb-open');
+        if (savedRange) {
+          setTimeout(() => {
+            try {
+              const s = window.getSelection();
+              s?.removeAllRanges();
+              s?.addRange(savedRange);
+            } catch (_) {}
+          }, 20);
+        }
+        showStudioToast('⌨️ Klavye kilidi açıldı — metne dokununca sanal klavye açılmaz.', null, null, 2400);
+      } else {
+        showStudioToast('⌨️ Klavye kilidi kapatıldı — sanal klavye normal açılır.', null, null, 2200);
+      }
+    }
+    window.applyKeyboardLockToDom = applyKeyboardLockToDom;
+    window.toggleMobileKeyboardLock = toggleMobileKeyboardLock;
 
     function toggleReadMode() {
       if (document.activeElement && typeof document.activeElement.blur === 'function') {
@@ -1923,32 +2004,593 @@
       }, mins * 60 * 1000);
     }
 
-    /* Çalışma Oturumu Kronometresi */
-    let studySeconds = 0, studyInterval = null;
-    function toggleStudyTimer() {
-      const btn = document.getElementById('studyTimerBtn');
-      if (studyInterval) {
-        clearInterval(studyInterval); studyInterval = null;
-        if (btn) btn.textContent = '▶ Devam Et';
-      } else {
-        if (btn) btn.textContent = '⏸ Duraklat';
-        studyInterval = setInterval(() => {
-          studySeconds++;
-          const m = String(Math.floor(studySeconds / 60)).padStart(2, '0');
-          const s = String(studySeconds % 60).padStart(2, '0');
-          const disp = document.getElementById('studyTimerDisplay');
-          if (disp) disp.textContent = `${m}:${s}`;
-        }, 1000);
+    /* ==========================================================================
+       ÇALIŞMA SAYACI, POMODORO METOTLARI & SEANS İSTATİSTİK MOTORU
+       ========================================================================== */
+    const STUDY_TIMER_PRESETS = {
+      stopwatch: { label: 'İleri Sayım', short: 'Kronometre', focus: 0, brk: 0, icon: '⏱' },
+      pomodoro: { label: 'Pomodoro 25/5', short: 'Pomodoro', focus: 25, brk: 5, icon: '🍅' },
+      deep: { label: 'Derin Odak 50/10', short: 'Derin 50/10', focus: 50, brk: 10, icon: '🧠' },
+      sprint: { label: 'Sprint 15/3', short: 'Sprint 15/3', focus: 15, brk: 3, icon: '⚡' },
+      custom: { label: 'Özel Süre', short: 'Özel', focus: 25, brk: 5, icon: '🎛️' }
+    };
+
+    let studySeconds = 0;
+    let studyInterval = null;
+    const studyTimerState = {
+      mode: 'pomodoro',
+      phase: 'focus', // 'focus' | 'break'
+      running: false,
+      startedAny: false,
+      elapsedSec: 0,
+      remainingSec: 25 * 60,
+      lastTickMs: 0
+    };
+
+    function ensureStudySettings() {
+      if (!db.settings) db.settings = {};
+      if (!Array.isArray(db.settings.studyLog)) db.settings.studyLog = [];
+      if (db.settings.studyLog.length > 150) db.settings.studyLog = db.settings.studyLog.slice(-150);
+      if (!db.settings.timerConfig || typeof db.settings.timerConfig !== 'object') {
+        db.settings.timerConfig = { mode: 'pomodoro', customFocusMins: 25, customBreakMins: 5, autoSwitch: true };
+      }
+      const cfg = db.settings.timerConfig;
+      if (!STUDY_TIMER_PRESETS[cfg.mode]) cfg.mode = 'pomodoro';
+      cfg.customFocusMins = Math.min(180, Math.max(1, Number(cfg.customFocusMins || 25)));
+      cfg.customBreakMins = Math.min(60, Math.max(1, Number(cfg.customBreakMins || 5)));
+      if (typeof cfg.autoSwitch !== 'boolean') cfg.autoSwitch = true;
+      return cfg;
+    }
+
+    function getTimerPhaseDurationSec(mode, phase) {
+      const cfg = ensureStudySettings();
+      if (mode === 'stopwatch') return 0;
+      if (mode === 'custom') {
+        return (phase === 'break' ? cfg.customBreakMins : cfg.customFocusMins) * 60;
+      }
+      const p = STUDY_TIMER_PRESETS[mode] || STUDY_TIMER_PRESETS.pomodoro;
+      return (phase === 'break' ? p.brk : p.focus) * 60;
+    }
+
+    function syncTimerConfigFromDb() {
+      const cfg = ensureStudySettings();
+      if (!studyTimerState.running && !studyTimerState.startedAny) {
+        studyTimerState.mode = cfg.mode;
+        studyTimerState.phase = 'focus';
+        studyTimerState.elapsedSec = 0;
+        studyTimerState.remainingSec = getTimerPhaseDurationSec(cfg.mode, 'focus');
+        studySeconds = 0;
       }
     }
-    function resetStudyTimer() {
-      if (studyInterval) { clearInterval(studyInterval); studyInterval = null; }
-      studySeconds = 0;
-      const disp = document.getElementById('studyTimerDisplay');
-      const btn = document.getElementById('studyTimerBtn');
-      if (disp) disp.textContent = '00:00';
-      if (btn) btn.textContent = '▶ Başlat';
+
+    function formatTimerClock(totalSec) {
+      const safe = Math.max(0, Math.floor(Number(totalSec) || 0));
+      const h = Math.floor(safe / 3600);
+      const m = Math.floor((safe % 3600) / 60);
+      const s = safe % 60;
+      const mm = String(m).padStart(2, '0');
+      const ss = String(s).padStart(2, '0');
+      return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
     }
+
+    function formatStudyMinutes(mins) {
+      const m = Math.max(0, Math.round(Number(mins) || 0));
+      if (m < 60) return `${m} dk`;
+      const h = Math.floor(m / 60);
+      const rem = m % 60;
+      return rem > 0 ? `${h} sa ${rem} dk` : `${h} sa`;
+    }
+
+    function getLocalDateKey(ts) {
+      const d = new Date(ts);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function playStudyTimerChime(finishedPhase) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const notes = finishedPhase === 'focus' ? [659.25, 880] : [523.25, 659.25];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          const start = ctx.currentTime + idx * 0.18;
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.exponentialRampToValueAtTime(0.14, start + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0008, start + 0.32);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.34);
+        });
+        setTimeout(() => { try { ctx.close(); } catch (_) {} }, 900);
+      } catch (_) {}
+    }
+
+    function recordStudySession(type, mode, mins) {
+      const cleanMins = Math.round(Number(mins) || 0);
+      if (cleanMins < 1) return false;
+      ensureStudySettings();
+      const note = typeof getActiveNote === 'function' ? getActiveNote() : null;
+      db.settings.studyLog.push({
+        ts: Date.now(),
+        type: type === 'break' ? 'break' : 'focus',
+        mode: STUDY_TIMER_PRESETS[mode] ? mode : 'pomodoro',
+        mins: cleanMins,
+        noteId: note?.id || '',
+        noteTitle: String(note?.title || 'Genel Çalışma').slice(0, 80)
+      });
+      if (db.settings.studyLog.length > 150) {
+        db.settings.studyLog = db.settings.studyLog.slice(-150);
+      }
+      saveDatabase();
+      return true;
+    }
+
+    function computeStudyStats() {
+      ensureStudySettings();
+      const log = db.settings.studyLog;
+      const now = Date.now();
+      const todayKey = getLocalDateKey(now);
+      const dayMap = new Map();
+
+      log.forEach(item => {
+        if (!item || !item.ts) return;
+        const k = getLocalDateKey(item.ts);
+        if (!dayMap.has(k)) dayMap.set(k, { focusMins: 0, breakMins: 0, focusCount: 0 });
+        const d = dayMap.get(k);
+        const mins = Math.max(0, Number(item.mins) || 0);
+        if (item.type === 'break') {
+          d.breakMins += mins;
+        } else {
+          d.focusMins += mins;
+          d.focusCount += 1;
+        }
+      });
+
+      const todayData = dayMap.get(todayKey) || { focusMins: 0, breakMins: 0, focusCount: 0 };
+
+      // Günlük Seri (Streak): bugün odak varsa bugünden, yoksa dünden geriye ardışık günler
+      let streak = 0;
+      const cursor = new Date(now);
+      cursor.setHours(12, 0, 0, 0);
+      if (!(dayMap.get(todayKey)?.focusMins > 0)) {
+        cursor.setDate(cursor.getDate() - 1);
+      }
+      while (true) {
+        const k = getLocalDateKey(cursor.getTime());
+        if (dayMap.get(k)?.focusMins > 0) {
+          streak++;
+          cursor.setDate(cursor.getDate() - 1);
+        } else {
+          break;
+        }
+      }
+
+      // Son 7 gün
+      const last7 = [];
+      let maxDayMins = 30;
+      for (let i = 6; i >= 0; i--) {
+        const dt = new Date(now);
+        dt.setHours(12, 0, 0, 0);
+        dt.setDate(dt.getDate() - i);
+        const k = getLocalDateKey(dt.getTime());
+        const d = dayMap.get(k) || { focusMins: 0, breakMins: 0, focusCount: 0 };
+        if (d.focusMins > maxDayMins) maxDayMins = d.focusMins;
+        last7.push({
+          key: k,
+          isToday: k === todayKey,
+          label: k === todayKey
+            ? 'Bugün'
+            : dt.toLocaleDateString('tr-TR', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', ''),
+          focusMins: d.focusMins,
+          breakMins: d.breakMins,
+          focusCount: d.focusCount
+        });
+      }
+
+      const recent = [...log].reverse().slice(0, 20);
+      return {
+        todayFocusMins: todayData.focusMins,
+        todayFocusSessions: todayData.focusCount,
+        streak,
+        last7,
+        maxDayMins,
+        recent
+      };
+    }
+
+    function getCurrentTimerDisplaySec() {
+      if (studyTimerState.mode === 'stopwatch') return studyTimerState.elapsedSec;
+      return studyTimerState.remainingSec;
+    }
+
+    function renderStudyTimerUI() {
+      const cfg = ensureStudySettings();
+      const st = studyTimerState;
+      const isStopwatch = st.mode === 'stopwatch';
+      const isLiveOrPaused = st.running || st.startedAny || (isStopwatch && st.elapsedSec > 0);
+      const clockStr = formatTimerClock(getCurrentTimerDisplaySec());
+
+      document.body.classList.toggle('timer-running', isLiveOrPaused);
+
+      // 1. Üst Çubuk Kapsülü
+      const pill = document.getElementById('topbarTimerPill');
+      const pillTxt = document.getElementById('topbarTimerText');
+      if (pill && pillTxt) {
+        if (!isLiveOrPaused) {
+          pillTxt.textContent = '⏱';
+          pill.classList.remove('is-active', 'is-break', 'is-paused');
+          pill.title = 'Çalışma sayacı, Pomodoro ve istatistikler';
+        } else {
+          const icon = isStopwatch ? '⏱' : (st.phase === 'break' ? '☕' : '🍅');
+          pillTxt.textContent = `${icon} ${clockStr}`;
+          pill.classList.toggle('is-active', st.running && st.phase !== 'break');
+          pill.classList.toggle('is-break', !isStopwatch && st.phase === 'break');
+          pill.classList.toggle('is-paused', !st.running);
+          pill.title = `${STUDY_TIMER_PRESETS[st.mode]?.label || 'Sayaç'} · ${st.running ? 'Çalışıyor' : 'Duraklatıldı'} (Detaylar için tıkla)`;
+        }
+      }
+
+      // 2. Sağ Çekmece Özeti
+      const drawerDisp = document.getElementById('studyTimerDisplay');
+      const drawerBtn = document.getElementById('studyTimerBtn');
+      const drawerSummary = document.getElementById('drawerStudySummary');
+      if (drawerDisp) {
+        drawerDisp.textContent = isLiveOrPaused ? clockStr : (isStopwatch ? '00:00' : formatTimerClock(getTimerPhaseDurationSec(st.mode, 'focus')));
+      }
+      if (drawerBtn) {
+        drawerBtn.textContent = st.running ? '⏸ Duraklat' : (isLiveOrPaused ? '▶ Devam Et' : '▶ Başlat');
+      }
+      const stats = computeStudyStats();
+      if (drawerSummary) {
+        drawerSummary.textContent = `Bugün: ${formatStudyMinutes(stats.todayFocusMins)} · ${stats.todayFocusSessions} seans${stats.streak > 0 ? ` · 🔥 ${stats.streak} gün` : ''}`;
+      }
+
+      // 3. Detay Modalı açıksa canlı güncelle
+      const modal = document.getElementById('studyTimerModal');
+      if (modal && modal.classList.contains('open')) {
+        renderStudyTimerModal(stats, cfg);
+      }
+    }
+
+    function renderStudyTimerModal(statsArg = null, cfgArg = null) {
+      const cfg = cfgArg || ensureStudySettings();
+      const stats = statsArg || computeStudyStats();
+      const st = studyTimerState;
+      const isStopwatch = st.mode === 'stopwatch';
+      const isLiveOrPaused = st.running || st.startedAny || (isStopwatch && st.elapsedSec > 0);
+      const preset = STUDY_TIMER_PRESETS[st.mode] || STUDY_TIMER_PRESETS.pomodoro;
+
+      const phaseBadge = document.getElementById('stModalPhaseBadge');
+      if (phaseBadge) {
+        phaseBadge.classList.toggle('is-break', !isStopwatch && st.phase === 'break');
+        if (isStopwatch) {
+          phaseBadge.textContent = `⏱ İleri Sayım${st.running ? ' · Aktif' : (isLiveOrPaused ? ' · Duraklatıldı' : '')}`;
+        } else {
+          phaseBadge.textContent = st.phase === 'break'
+            ? `☕ Mola Zamanı (${preset.short})`
+            : `${preset.icon} Odak Oturumu (${preset.short})`;
+        }
+      }
+
+      const activeNoteEl = document.getElementById('stModalActiveNote');
+      if (activeNoteEl) {
+        const note = typeof getActiveNote === 'function' ? getActiveNote() : null;
+        activeNoteEl.textContent = note?.title ? `📘 ${note.title}` : '📘 Genel Çalışma';
+      }
+
+      const clockEl = document.getElementById('stModalClock');
+      if (clockEl) clockEl.textContent = formatTimerClock(getCurrentTimerDisplaySec());
+
+      const toggleBtn = document.getElementById('stModalToggleBtn');
+      if (toggleBtn) toggleBtn.textContent = st.running ? '⏸ Duraklat' : (isLiveOrPaused ? '▶ Devam Et' : '▶ Başlat');
+
+      const finishBtn = document.getElementById('stModalFinishBtn');
+      if (finishBtn) finishBtn.style.display = isLiveOrPaused ? 'inline-flex' : 'none';
+
+      const phaseBtn = document.getElementById('stModalPhaseSwitchBtn');
+      if (phaseBtn) {
+        phaseBtn.style.display = isStopwatch ? 'none' : 'inline-flex';
+        phaseBtn.textContent = st.phase === 'break' ? '⏭ Odağa Geç' : '⏭ Molaya Geç';
+      }
+
+      document.querySelectorAll('#stModeGrid .st-mode-chip').forEach(ch => {
+        ch.classList.toggle('active', ch.dataset.mode === st.mode);
+      });
+
+      const customRow = document.getElementById('stCustomRow');
+      if (customRow) customRow.style.display = st.mode === 'custom' ? 'grid' : 'none';
+      const customF = document.getElementById('stCustomFocusInput');
+      const customB = document.getElementById('stCustomBreakInput');
+      if (customF && document.activeElement !== customF) customF.value = String(cfg.customFocusMins);
+      if (customB && document.activeElement !== customB) customB.value = String(cfg.customBreakMins);
+
+      const autoWrap = document.getElementById('stAutoSwitchWrap');
+      if (autoWrap) autoWrap.style.display = isStopwatch ? 'none' : 'flex';
+      const autoChk = document.getElementById('stAutoSwitchChk');
+      if (autoChk) autoChk.checked = cfg.autoSwitch !== false;
+
+      const kpiMins = document.getElementById('stKpiTodayMins');
+      const kpiSess = document.getElementById('stKpiTodaySessions');
+      const kpiStreak = document.getElementById('stKpiStreak');
+      if (kpiMins) kpiMins.textContent = formatStudyMinutes(stats.todayFocusMins);
+      if (kpiSess) kpiSess.textContent = String(stats.todayFocusSessions);
+      if (kpiStreak) kpiStreak.textContent = stats.streak > 0 ? `🔥 ${stats.streak} gün` : '0 gün';
+
+      const weekEl = document.getElementById('stWeekTable');
+      if (weekEl) {
+        weekEl.innerHTML = stats.last7.map(day => {
+          const pct = day.focusMins > 0 ? Math.max(6, Math.min(100, Math.round((day.focusMins / stats.maxDayMins) * 100))) : 0;
+          return `
+            <div class="st-week-row">
+              <span class="st-week-day ${day.isToday ? 'is-today' : ''}">${escapeHtml(day.label)}</span>
+              <div class="st-week-bar-track"><div class="st-week-bar-fill" style="width:${pct}%"></div></div>
+              <span class="st-week-nums">${day.focusMins} dk${day.breakMins > 0 ? ` <small>/ ${day.breakMins}m</small>` : ''}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const histEl = document.getElementById('stHistoryList');
+      if (histEl) {
+        if (!stats.recent.length) {
+          histEl.innerHTML = `<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:10px 4px;">Henüz kaydedilmiş çalışma seansı yok. Bir Pomodoro tamamlayın veya kronometrede en az 1 dk çalışıp kaydedin.</div>`;
+        } else {
+          histEl.innerHTML = stats.recent.map(item => {
+            const dt = new Date(item.ts);
+            const timeStr = dt.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+            const dateStr = dt.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
+            const pInfo = STUDY_TIMER_PRESETS[item.mode] || STUDY_TIMER_PRESETS.pomodoro;
+            const isBrk = item.type === 'break';
+            const badge = isBrk ? '☕ Mola' : `${pInfo.icon} ${pInfo.short}`;
+            return `
+              <div class="st-history-item">
+                <div class="st-history-left">
+                  <span class="st-history-title">${escapeHtml(item.noteTitle || 'Genel Çalışma')}</span>
+                  <span class="st-history-meta">${dateStr} · ${timeStr} · ${badge}</span>
+                </div>
+                <span class="st-history-mins ${isBrk ? 'is-break' : ''}">+${item.mins} dk</span>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+    }
+
+    function openStudyTimerModal(event) {
+      if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+      closeMobileDrawers();
+      const modal = document.getElementById('studyTimerModal');
+      if (!modal) return;
+      modal.classList.add('open');
+      renderStudyTimerModal();
+    }
+
+    function stopStudyIntervalOnly() {
+      if (studyInterval) {
+        clearInterval(studyInterval);
+        studyInterval = null;
+      }
+      studyTimerState.running = false;
+    }
+
+    function handleCountdownPhaseComplete() {
+      const cfg = ensureStudySettings();
+      const finishedPhase = studyTimerState.phase;
+      const plannedMins = Math.max(1, Math.round(getTimerPhaseDurationSec(studyTimerState.mode, finishedPhase) / 60));
+
+      recordStudySession(finishedPhase, studyTimerState.mode, plannedMins);
+      playStudyTimerChime(finishedPhase);
+
+      const nextPhase = finishedPhase === 'focus' ? 'break' : 'focus';
+      studyTimerState.phase = nextPhase;
+      studyTimerState.elapsedSec = 0;
+      studyTimerState.remainingSec = getTimerPhaseDurationSec(studyTimerState.mode, nextPhase);
+      studyTimerState.lastTickMs = Date.now();
+
+      if (cfg.autoSwitch) {
+        studyTimerState.startedAny = true;
+        showStudioToast(
+          finishedPhase === 'focus'
+            ? `🍅 ${plannedMins} dk odak tamamlandı! ☕ Mola başladı.`
+            : `☕ ${plannedMins} dk mola bitti! 🍅 Yeni odak başladı.`,
+          '📊 İstatistik',
+          () => openStudyTimerModal(),
+          4500
+        );
+      } else {
+        stopStudyIntervalOnly();
+        studyTimerState.startedAny = true;
+        showStudioToast(
+          finishedPhase === 'focus'
+            ? `🍅 ${plannedMins} dk odak kaydedildi! Molayı başlatmaya hazır.`
+            : `☕ ${plannedMins} dk mola bitti! Yeni odağa hazır.`,
+          '▶ Başlat',
+          () => toggleStudyTimer(),
+          5000
+        );
+      }
+      renderStudyTimerUI();
+    }
+
+    function tickStudyTimer() {
+      if (!studyTimerState.running) return;
+      const now = Date.now();
+      const deltaSec = Math.max(1, Math.floor((now - (studyTimerState.lastTickMs || now)) / 1000));
+      studyTimerState.lastTickMs = now;
+
+      if (studyTimerState.mode === 'stopwatch') {
+        studyTimerState.elapsedSec += deltaSec;
+        studySeconds = studyTimerState.elapsedSec;
+        renderStudyTimerUI();
+        return;
+      }
+
+      studyTimerState.elapsedSec += deltaSec;
+      studyTimerState.remainingSec = Math.max(0, studyTimerState.remainingSec - deltaSec);
+      studySeconds = studyTimerState.elapsedSec;
+      if (studyTimerState.remainingSec <= 0) {
+        handleCountdownPhaseComplete();
+      } else {
+        renderStudyTimerUI();
+      }
+    }
+
+    function toggleStudyTimer() {
+      ensureStudySettings();
+      if (studyTimerState.running) {
+        stopStudyIntervalOnly();
+        renderStudyTimerUI();
+        return;
+      }
+      if (!studyTimerState.startedAny && studyTimerState.mode !== 'stopwatch') {
+        studyTimerState.remainingSec = getTimerPhaseDurationSec(studyTimerState.mode, studyTimerState.phase);
+      }
+      studyTimerState.running = true;
+      studyTimerState.startedAny = true;
+      studyTimerState.lastTickMs = Date.now();
+      if (studyInterval) clearInterval(studyInterval);
+      studyInterval = setInterval(tickStudyTimer, 1000);
+      renderStudyTimerUI();
+    }
+
+    function finishAndSaveStudySession() {
+      const wasElapsed = studyTimerState.elapsedSec;
+      const type = studyTimerState.mode === 'stopwatch' ? 'focus' : studyTimerState.phase;
+      const mode = studyTimerState.mode;
+      stopStudyIntervalOnly();
+
+      let saved = false;
+      if (wasElapsed >= 60) {
+        const mins = Math.max(1, Math.round(wasElapsed / 60));
+        saved = recordStudySession(type, mode, mins);
+        if (saved) {
+          showStudioToast(`✅ ${mins} dk ${type === 'break' ? 'mola' : 'odak'} seansı kaydedildi.`, null, null, 3000);
+        }
+      } else {
+        showStudioToast('ℹ️ Seans kaydı için en az 1 dakika çalışma gerekir.', null, null, 2600);
+      }
+
+      studyTimerState.phase = 'focus';
+      studyTimerState.startedAny = false;
+      studyTimerState.elapsedSec = 0;
+      studyTimerState.remainingSec = getTimerPhaseDurationSec(studyTimerState.mode, 'focus');
+      studySeconds = 0;
+      renderStudyTimerUI();
+    }
+
+    function resetStudyTimer() {
+      const wasElapsed = studyTimerState.elapsedSec;
+      const wasMode = studyTimerState.mode;
+      const wasPhase = studyTimerState.phase;
+      stopStudyIntervalOnly();
+
+      if (wasMode === 'stopwatch' && wasElapsed >= 60) {
+        const mins = Math.max(1, Math.round(wasElapsed / 60));
+        if (recordStudySession('focus', 'stopwatch', mins)) {
+          showStudioToast(`✅ Kronometre sıfırlandı ve ${mins} dk çalışma kaydedildi.`, null, null, 3200);
+        }
+      } else if (wasMode !== 'stopwatch' && wasPhase === 'focus' && wasElapsed >= 60) {
+        const mins = Math.max(1, Math.round(wasElapsed / 60));
+        if (recordStudySession('focus', wasMode, mins)) {
+          showStudioToast(`✅ Sayaç sıfırlandı ve tamamlanan ${mins} dk odak kaydedildi.`, null, null, 3200);
+        }
+      }
+
+      studyTimerState.phase = 'focus';
+      studyTimerState.startedAny = false;
+      studyTimerState.elapsedSec = 0;
+      studyTimerState.remainingSec = getTimerPhaseDurationSec(studyTimerState.mode, 'focus');
+      studySeconds = 0;
+      renderStudyTimerUI();
+    }
+
+    function selectStudyTimerMode(mode) {
+      if (!STUDY_TIMER_PRESETS[mode]) return;
+      const cfg = ensureStudySettings();
+      stopStudyIntervalOnly();
+      cfg.mode = mode;
+      studyTimerState.mode = mode;
+      studyTimerState.phase = 'focus';
+      studyTimerState.startedAny = false;
+      studyTimerState.elapsedSec = 0;
+      studyTimerState.remainingSec = getTimerPhaseDurationSec(mode, 'focus');
+      studySeconds = 0;
+      saveDatabase();
+      renderStudyTimerUI();
+    }
+
+    function updateCustomTimerMinutes() {
+      const cfg = ensureStudySettings();
+      const fInp = document.getElementById('stCustomFocusInput');
+      const bInp = document.getElementById('stCustomBreakInput');
+      cfg.customFocusMins = Math.min(180, Math.max(1, Number(fInp?.value || 25)));
+      cfg.customBreakMins = Math.min(60, Math.max(1, Number(bInp?.value || 5)));
+      if (fInp) fInp.value = String(cfg.customFocusMins);
+      if (bInp) bInp.value = String(cfg.customBreakMins);
+      if (studyTimerState.mode === 'custom' && !studyTimerState.running) {
+        studyTimerState.startedAny = false;
+        studyTimerState.elapsedSec = 0;
+        studyTimerState.remainingSec = getTimerPhaseDurationSec('custom', studyTimerState.phase);
+      }
+      saveDatabase();
+      renderStudyTimerUI();
+    }
+
+    function toggleStudyAutoSwitch(checked) {
+      const cfg = ensureStudySettings();
+      cfg.autoSwitch = Boolean(checked);
+      saveDatabase();
+    }
+
+    function switchStudyTimerPhase(forcePhase = null) {
+      if (studyTimerState.mode === 'stopwatch') return;
+      const wasRunning = studyTimerState.running;
+      stopStudyIntervalOnly();
+      studyTimerState.phase = forcePhase || (studyTimerState.phase === 'focus' ? 'break' : 'focus');
+      studyTimerState.elapsedSec = 0;
+      studyTimerState.remainingSec = getTimerPhaseDurationSec(studyTimerState.mode, studyTimerState.phase);
+      studyTimerState.startedAny = wasRunning;
+      studySeconds = 0;
+      if (wasRunning) {
+        studyTimerState.running = true;
+        studyTimerState.lastTickMs = Date.now();
+        studyInterval = setInterval(tickStudyTimer, 1000);
+      }
+      renderStudyTimerUI();
+    }
+
+    function clearStudyLogConfirm(event) {
+      openContextualConfirm(
+        'Kaydedilmiş tüm çalışma ve mola seansları silinsin mi?',
+        {
+          confirmText: 'Temizle',
+          danger: true,
+          anchorEl: event?.currentTarget || null,
+          onConfirm: () => {
+            ensureStudySettings();
+            db.settings.studyLog = [];
+            saveDatabase();
+            renderStudyTimerUI();
+            showStudioToast('🗑 Çalışma geçmişi temizlendi.', null, null, 2400);
+          }
+        }
+      );
+    }
+
+    window.openStudyTimerModal = openStudyTimerModal;
+    window.toggleStudyTimer = toggleStudyTimer;
+    window.resetStudyTimer = resetStudyTimer;
+    window.finishAndSaveStudySession = finishAndSaveStudySession;
+    window.selectStudyTimerMode = selectStudyTimerMode;
+    window.updateCustomTimerMinutes = updateCustomTimerMinutes;
+    window.toggleStudyAutoSwitch = toggleStudyAutoSwitch;
+    window.switchStudyTimerPhase = switchStudyTimerPhase;
+    window.clearStudyLogConfirm = clearStudyLogConfirm;
 
     /* ==========================================================================
        GENEL & KART BAZLI ÖNCÜL / YAN NOT GİZLE-GÖSTER
@@ -2015,7 +2657,7 @@
     /* Sanal Klavye & Odak Durumu Algılama (Mobilde Alt Bar Çakışmasını Önler) */
     document.addEventListener('focusin', (e) => {
       if (window.innerWidth <= TABLET_MAX_W && (e.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName))) {
-        if (e.target.isContentEditable && isReadMode() && !editingBlockId) return;
+        if (e.target.isContentEditable && ((isReadMode() && !editingBlockId) || keyboardLocked)) return;
         document.body.classList.add('kb-open');
       }
     });

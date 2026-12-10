@@ -1182,6 +1182,7 @@
           if (im.getAttribute('src')) openPhotoLightbox(im.src);
         };
       });
+      if (typeof applyKeyboardLockToDom === 'function') applyKeyboardLockToDom(container);
       renderMathInContainer(container);
       autoFitWideBlocksInContainer(container);
       requestAnimationFrame(() => {
@@ -1784,6 +1785,7 @@
         row.querySelectorAll('.card-content, .premise-text-area, .side-note-body').forEach(el => {
           el.contentEditable = editable;
         });
+        if (typeof applyKeyboardLockToDom === 'function') applyKeyboardLockToDom(row);
         const btn = row.querySelector('.card-edit-btn');
         if (btn) btn.textContent = '✏️';
       }
@@ -1803,6 +1805,7 @@
       row.querySelectorAll('.card-content, .premise-text-area, .side-note-body').forEach(el => {
         el.contentEditable = 'true';
       });
+      if (typeof applyKeyboardLockToDom === 'function') applyKeyboardLockToDom(row);
       const btn = row.querySelector('.card-edit-btn');
       if (btn) btn.textContent = '✓';
       const cc = row.querySelector('.card-content');
