@@ -383,11 +383,62 @@
     }
     return [
       'user-query, model-response',
+      '[data-test-id="user-query"], [data-test-id="model-response"]',
+      'user-query-content, model-response-content',
       '.conversation-container',
       'chat-message',
       '[class*="message-card"]',
       'message-content'
     ];
+  };
+
+  const ATOMIC_TURN_SEL = [
+    'user-query',
+    'model-response',
+    '[data-test-id="user-query"]',
+    '[data-test-id="model-response"]',
+    '[data-message-author-role="user"]',
+    '[data-message-author-role="assistant"]',
+    '[data-testid="user-message"]',
+    '[data-testid="assistant-message"]',
+    '.from-user-message-card-content',
+    '.to-user-message-card-content'
+  ].join(', ');
+
+  const expandCompositeTurns = (nodes, isChatGpt) => {
+    const out = [];
+    const seen = new Set();
+    const pushUnique = (el) => {
+      if (!el || seen.has(el)) return;
+      seen.add(el);
+      out.push(el);
+    };
+    for (const el of nodes) {
+      if (!el) continue;
+      if (el.matches && el.matches(ATOMIC_TURN_SEL)) {
+        pushUnique(el);
+        continue;
+      }
+      const innerRaw = [...el.querySelectorAll(ATOMIC_TURN_SEL)].filter(child => {
+        if (child.closest('#sohbet-okulu-ext-bar, [data-sohbet-okulu-ui="1"]')) return false;
+        if (child.closest('nav, aside, header, footer, form, [role="navigation"], [role="dialog"]')) return false;
+        if (isChatGpt) {
+          const r = (child.getAttribute('data-message-author-role') || '').toLowerCase();
+          if (r === 'system' || r === 'tool') return false;
+          if (child.matches('textarea, [contenteditable="true"]') || child.closest('[contenteditable="true"]')) return false;
+        }
+        const txt = (child.innerText || child.textContent || '').trim();
+        const hasMedia = Boolean(child.querySelector('table, .katex, math, img:not([alt="User"]):not([alt="ChatGPT"]):not([data-testid*="avatar"])')) || hasShadowContentImage(child);
+        return txt.length > 0 || hasMedia;
+      });
+      const innerTop = innerRaw.filter(c => !innerRaw.some(o => o !== c && o.contains(c)));
+      if (innerTop.length > 0) {
+        innerTop.forEach(pushUnique);
+      } else {
+        pushUnique(el);
+      }
+    }
+    return out;
   };
 
   const getTurnElements = () => {
@@ -410,7 +461,7 @@
         return txt.length > 0 || hasRealMedia;
       });
       const topLevel = raw.filter(el => !raw.some(other => other !== el && other.contains(el)));
-      if (topLevel.length > 0) return topLevel;
+      if (topLevel.length > 0) return expandCompositeTurns(topLevel, isChatGpt);
     }
     if (isChatGpt) {
       // Son çare: ChatGPT /s/t_ veya yeni DOM yapılarında metin içeren ana belge kapsayıcısını bul
@@ -1166,7 +1217,8 @@
         sourceUrl: expectedUrl,
         title: cleanTitle,
         html: studioHtml,
-        text: plainText
+        text: plainText,
+        cards: finalCards.map(c => ({ role: c.isUser ? 'Benim Sorum' : '', html: c.html }))
       };
       if (targetMode) preparedPayload.target = targetMode;
 

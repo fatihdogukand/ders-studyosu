@@ -1,5 +1,5 @@
     /* ==========================================================================
-       SOHBET OKULU v4.14.3 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
+       SOHBET OKULU v4.14.4 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
        ========================================================================== */
     const MOBILE_MAX_W = 720, TABLET_MAX_W = 1180;
     const DB_KEY = 'ders_studyosu_db_v1';
@@ -19,7 +19,7 @@
     const ROMANS = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.'];
 
     let db = {
-      version: '4.14.3',
+      version: '4.14.4',
       folders: [],
       deletedFolderIds: {},
       deletedNoteIds: {},
@@ -984,7 +984,7 @@
 
       if (parsed) {
         db = {
-          version: '4.14.3',
+          version: '4.14.4',
           folders: Array.isArray(parsed.folders) ? parsed.folders : [],
           deletedFolderIds: (parsed.deletedFolderIds && typeof parsed.deletedFolderIds === 'object') ? parsed.deletedFolderIds : {},
           deletedNoteIds: (parsed.deletedNoteIds && typeof parsed.deletedNoteIds === 'object') ? parsed.deletedNoteIds : {},
@@ -1109,6 +1109,7 @@
             prevActiveNote && nextActiveNote &&
             prevActiveNote.id === nextActiveNote.id &&
             prevActiveSig === nextActiveSig &&
+            Boolean(prevActiveNote.conflictRemote) === Boolean(nextActiveNote.conflictRemote) &&
             editorEl && editorEl.children.length > 0
           );
 
@@ -1116,6 +1117,7 @@
             deferredSidebarRender = true;
           } else {
             renderSidebar();
+            decorateConflictBadgesInSidebar();
           }
 
           if (activeNoteUnchanged) {
@@ -1478,10 +1480,86 @@
       if (document.visibilityState === 'hidden') flushLocalPersistNow();
     });
 
+    const DEVICE_LABEL_STORAGE_KEY = 'sohbet_okulu_device_label';
+
+    function detectDefaultDeviceLabel() {
+      const ua = navigator.userAgent || '';
+      const platform = navigator.platform || '';
+      const maxTouch = Number(navigator.maxTouchPoints || 0);
+      if (/iPad/i.test(ua) || (/Macintosh/i.test(ua) && maxTouch > 1)) return 'iPad';
+      if (/iPhone|iPod/i.test(ua)) return 'iPhone';
+      if (/Android/i.test(ua)) return /Mobile/i.test(ua) ? 'Android Telefon' : 'Android Tablet';
+      if (/Mac/i.test(platform) || /Macintosh/i.test(ua)) return 'Mac';
+      return 'Masaüstü PC';
+    }
+
+    function getDeviceLabel() {
+      try {
+        const stored = (localStorage.getItem(DEVICE_LABEL_STORAGE_KEY) || '').trim();
+        if (stored) return stored;
+        const detected = detectDefaultDeviceLabel();
+        localStorage.setItem(DEVICE_LABEL_STORAGE_KEY, detected);
+        return detected;
+      } catch (_) {
+        return detectDefaultDeviceLabel();
+      }
+    }
+
+    function setDeviceLabel(rawVal) {
+      const clean = String(rawVal || '').trim().slice(0, 40) || detectDefaultDeviceLabel();
+      try {
+        localStorage.setItem(DEVICE_LABEL_STORAGE_KEY, clean);
+      } catch (_) {}
+      syncDeviceLabelInputs();
+      showStudioToast(`📱 Cihaz adı kaydedildi: ${clean}`, null, null, 2800);
+    }
+
+    function syncDeviceLabelInputs() {
+      const label = getDeviceLabel();
+      const ids = ['deviceLabelInput', 'backupDeviceLabelInput'];
+      ids.forEach(id => {
+        const el = document.getElementById(id);
+        if (el && document.activeElement !== el) el.value = label;
+      });
+    }
+
+    function decorateConflictBadgesInSidebar() {
+      if (!db || !Array.isArray(db.notes)) return;
+      const conflictIds = new Set(db.notes.filter(n => n && n.conflictRemote).map(n => n.id));
+      document.querySelectorAll('.note-item').forEach(item => {
+        const oldBadge = item.querySelector('.note-conflict-badge');
+        const onclickAttr = item.getAttribute('onclick') || '';
+        const m = onclickAttr.match(/selectNote\('([^']+)'\)/);
+        const nid = m ? m[1] : '';
+        if (nid && conflictIds.has(nid)) {
+          if (!oldBadge) {
+            const badge = document.createElement('span');
+            badge.className = 'note-conflict-badge';
+            badge.title = 'İki cihazda farklı düzenleme tespit edildi';
+            badge.textContent = '⚠️ Çakışma';
+            item.appendChild(badge);
+          }
+        } else if (oldBadge) {
+          oldBadge.remove();
+        }
+      });
+    }
+
+    window.getDeviceLabel = getDeviceLabel;
+    window.setDeviceLabel = setDeviceLabel;
+    window.decorateConflictBadgesInSidebar = decorateConflictBadgesInSidebar;
+
     function saveDatabase(triggerCloud = true, immediatePersist = false) {
-      db.version = '4.14.3';
+      db.version = '4.14.4';
       if (triggerCloud) {
         db.updatedAt = Date.now();
+        const activeNote = getActiveNote();
+        if (activeNote && !activeNote.conflictRemote) {
+          activeNote.lastDevice = getDeviceLabel();
+          if (typeof activeNote.baseSyncedAt !== 'number') {
+            activeNote.baseSyncedAt = Number(activeNote.baseSyncedAt || 0);
+          }
+        }
         if (foldersDirty) {
           db.foldersUpdatedAt = db.updatedAt;
           attachFolderTrailsToNotes();
@@ -1562,6 +1640,7 @@
       document.documentElement.setAttribute('data-font', db.settings.font);
       document.documentElement.style.setProperty('--reader-font-px', effectivePx + 'px');
       document.documentElement.style.setProperty('--math-scale', String(mathScalePct / 100));
+      syncDeviceLabelInputs();
 
       const editorEl = document.getElementById('editorContainer');
       const spotOn = Boolean(db.settings.spotlightOn);
@@ -2005,16 +2084,22 @@
       if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
       const wrap = document.getElementById('workspaceWrap');
       if (!wrap) return;
-      wrap.classList.toggle('right-collapsed');
-      if (isSidebarOverlay() && !wrap.classList.contains('right-collapsed')) {
+      const willOpen = wrap.classList.contains('right-collapsed');
+      wrap.classList.toggle('right-collapsed', !willOpen);
+      if (willOpen && (isSidebarOverlay() || isMobileUI())) {
         document.getElementById('appShell')?.classList.add('sidebar-collapsed');
       }
-      renderRightDrawer();
+      if (willOpen) {
+        const selPop = document.getElementById('selectionPopover');
+        if (selPop) selPop.style.display = 'none';
+      }
+      if (typeof renderRightDrawer === 'function') renderRightDrawer();
       updateDrawerBackdrop();
     }
 
     function openBackupModal() {
       document.getElementById('backupModal').classList.add('open');
+      syncDeviceLabelInputs();
       refreshCloudSnapshotsUI();
       refreshOwnerCloudTrashUI();
     }
@@ -2038,5 +2123,5 @@
         .trim();
     }
 
-    function renderAll() { renderSidebar(); renderEditor(); }
+    function renderAll() { renderSidebar(); decorateConflictBadgesInSidebar(); renderEditor(); }
 

@@ -1214,7 +1214,8 @@
     body.is-mobile-ui .right-drawer {
       position: fixed; right: 0; top: var(--topbar-h);
       bottom: calc(58px + env(safe-area-inset-bottom));
-      width: min(325px, 90vw); z-index: 48;
+      width: min(325px, 90vw); z-index: 52;
+      display: flex; opacity: 1; pointer-events: auto; visibility: visible;
       box-shadow: -8px 0 24px rgba(0,0,0,0.22);
     }
     body.is-mobile-ui .workspace-wrap.right-collapsed .right-drawer {
@@ -1236,15 +1237,32 @@
       padding: 6px 10px; gap: 6px;
     }
     body.is-mobile-ui .topbar-left { gap: 6px; }
-    body.is-mobile-ui .topbar-right { gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+    body.is-mobile-ui .topbar-right { gap: 5px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
     body.is-mobile-ui .tb-lbl { display: none; }
+    body.is-mobile-ui .tb-lbl-keep { display: inline; font-size: 11.5px; font-weight: 700; }
     body.is-mobile-ui .tool-btn { padding: 0 9px; font-size: 12px; }
+    body.is-mobile-ui .note-header-compact { max-width: 100%; overflow: visible; gap: 8px; }
+    body.is-mobile-ui .note-header-actions {
+      width: 100%;
+      flex-wrap: wrap;
+      flex-shrink: 1;
+      gap: 6px;
+      overflow: visible;
+    }
+    body.is-mobile-ui .note-header-actions .tool-btn {
+      min-height: 36px;
+      height: auto;
+      padding: 6px 9px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
     body.is-mobile-ui .tool-btn,
     body.is-mobile-ui .card-mini-btn,
     body.is-mobile-ui .mob-nav-btn,
     body.is-mobile-ui .sb-footer-link { min-height: 40px; }
     body.read-mode.is-mobile-ui .card-move-btn,
     body.read-mode.is-mobile-ui .card-sidenote-btn { display: none; }
+    body.is-mobile-ui .card-merge-btn { font-size: 11px; padding: 0 7px; white-space: nowrap; }
 
     /* 2. Mobil Sol Panel Sadeleştirmesi: Not & Klasör İsimleri Öncelikli */
     body.is-mobile-ui .sidebar-top-actions {
@@ -1299,7 +1317,7 @@
       margin-top: 6px; width: 100%; justify-content: space-between;
     }
 
-    /* 4. Mobil & Dokunmatik Alt Seçim Şeridi (OS Kopyala Balonuyla Çakışmaz) */
+    /* 4. Mobil & Dokunmatik Alt Seçim Şeridi (Kaydırmasız 2 Satırlı Izgara, OS Kopyala Balonuyla Çakışmaz) */
     body.is-mobile-ui .selection-popover,
     body.touch-ui .selection-popover {
       left: 8px !important;
@@ -1312,26 +1330,43 @@
       gap: 6px;
       border-radius: 16px;
       box-shadow: 0 12px 32px rgba(0,0,0,0.42);
+      overflow: visible;
     }
     body.is-mobile-ui:not(.kb-open) .selection-popover {
       bottom: calc(66px + env(safe-area-inset-bottom)) !important;
     }
     body.touch-ui .sel-pop-row,
     body.is-mobile-ui .sel-pop-row {
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      scrollbar-width: none;
-      -webkit-overflow-scrolling: touch;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      overflow: visible;
     }
     body.touch-ui .sel-pop-row > *,
     body.is-mobile-ui .sel-pop-row > * {
-      min-height: 40px;
       flex-shrink: 0;
     }
+    body.touch-ui .sel-pop-row .fmt-btn,
+    body.is-mobile-ui .sel-pop-row .fmt-btn,
+    body.touch-ui .sel-pop-row .fmt-pill-btn,
+    body.is-mobile-ui .sel-pop-row .fmt-pill-btn,
+    body.touch-ui .sel-pop-row .sel-clear-btn,
+    body.is-mobile-ui .sel-pop-row .sel-clear-btn {
+      min-height: 38px;
+      height: auto;
+      padding: 6px 9px;
+      font-size: 12.5px;
+      line-height: 1.15;
+    }
     body.is-mobile-ui .hl-swatch,
-    body.touch-ui .hl-swatch { width: 28px; height: 28px; min-height: 28px; }
+    body.touch-ui .hl-swatch { width: 32px; height: 32px; min-height: 32px; }
     body.is-mobile-ui .fmt-btn,
-    body.touch-ui .fmt-btn { min-width: 36px; height: 40px; font-size: 13.5px; }
+    body.touch-ui .fmt-btn { min-width: 38px; width: auto; }
+    body.is-mobile-ui .sel-pin-lbl,
+    body.touch-ui .sel-pin-lbl { display: none; }
+    body.is-mobile-ui .sel-pin-btn,
+    body.touch-ui .sel-pin-btn { min-width: 38px; justify-content: center; padding: 6px 8px; }
 
     /* 5. Mobil Alt Gezinme Çubuğu & Yüzen Araçlar */
     body.is-mobile-ui .editor-scroll { padding: 10px 10px 130px; }
@@ -1359,6 +1394,58 @@
     }
 
     
+    .note-conflict-badge {
+      display: inline-flex; align-items: center; gap: 3px;
+      font-size: 10px; font-weight: 700;
+      padding: 1px 6px; border-radius: 99px;
+      background: rgba(245, 158, 11, 0.16);
+      color: #b45309;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      flex-shrink: 0; white-space: nowrap;
+    }
+    .conflict-warning-banner {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 10px 12px; margin-bottom: 12px; border-radius: 12px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: var(--text-main); font-size: 12.5px; cursor: pointer;
+    }
+    .conflict-compare-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 640px) {
+      .conflict-compare-grid { grid-template-columns: 1fr; }
+    }
+    .conflict-card {
+      padding: 12px; border-radius: 12px;
+      border: 1px solid var(--border-soft);
+      background: var(--bg-subtle);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .conflict-card-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+      font-size: 12px;
+    }
+    .conflict-badge {
+      padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 700;
+      background: var(--accent-soft); color: var(--accent);
+    }
+    .conflict-card-title { font-weight: 700; font-size: 13.5px; color: var(--text-main); }
+    .conflict-card-meta {
+      display: flex; flex-direction: column; gap: 3px;
+      font-size: 11.5px; color: var(--text-muted);
+    }
+    .conflict-card-preview {
+      margin-top: 4px; padding: 7px 9px; border-radius: 8px;
+      background: var(--bg-paper); border: 1px solid var(--border-soft);
+      font-size: 11.5px; color: var(--text-muted); line-height: 1.45;
+    }
+    .conflict-actions-row {
+      display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end;
+    }
+    body.is-mobile-ui .conflict-actions-row .tool-btn { flex: 1 1 100%; justify-content: center; }
+
     /* ==========================================================================
        v4.4.0 EKRANA SIĞDIRMA, ZOOM İNCELEYİCİ, NOT İÇİ ARAMA & AÇILIR FOOTER
        ========================================================================== */

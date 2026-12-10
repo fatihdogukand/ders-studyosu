@@ -658,7 +658,7 @@ window.signOutGoogle = logoutGoogle;
 
 function buildMetaPayload(localDb) {
   return {
-    version: localDb.version || '4.14.3',
+    version: localDb.version || '4.14.4',
     folders: Array.isArray(localDb.folders) ? localDb.folders : [],
     foldersUpdatedAt: Number(localDb.foldersUpdatedAt || localDb.updatedAt || 0),
     deletedFolderIds: (localDb.deletedFolderIds && typeof localDb.deletedFolderIds === 'object') ? localDb.deletedFolderIds : {},
@@ -791,6 +791,17 @@ onAuthStateChanged(auth, (user) => {
       }
     }
 
+function computeNoteContentSigCloud(note) {
+  if (!note) return '';
+  const blocks = Array.isArray(note.blocks) ? note.blocks : [];
+  const blkSig = blocks.map(b => {
+    const pr = Array.isArray(b.premises) ? b.premises.map(p => `${p.id || ''}:${p.html || ''}`).join('|') : '';
+    const sn = Array.isArray(b.sideNotes) ? b.sideNotes.map(s => `${s.id || ''}:${s.pos || ''}:${s.html || ''}`).join('|') : '';
+    return `${b.id || ''}|${b.role || ''}|${b.pin || ''}|${b.html || ''}|${pr}|${sn}`;
+  }).join(';;');
+  return fastHash(`${note.title || ''}|${note.progressBlockId || ''}|${blkSig}`);
+}
+
     // 1. Uzaktan gelen yeni veya güncellenmiş notları birleştir (silinmiş notları ASLA diriltme!)
     for (const [noteId, rNote] of remoteNotesMap.entries()) {
       const delTs = Number(mergedDeletedNoteMap[noteId] || 0);
@@ -798,7 +809,54 @@ onAuthStateChanged(auth, (user) => {
         continue;
       }
       const lNote = localNotesMap.get(noteId);
-      if (!lNote || (rNote.updatedAt || 0) > (lNote.updatedAt || 0)) {
+      const remoteUpdated = Number(rNote.updatedAt || 0);
+      if (!lNote) {
+        rNote.baseSyncedAt = remoteUpdated || Date.now();
+        localNotesMap.set(noteId, rNote);
+        changed = true;
+        continue;
+      }
+      const localSig = computeNoteContentSigCloud(lNote);
+      const remoteSig = computeNoteContentSigCloud(rNote);
+      const localUpdated = Number(lNote.updatedAt || 0);
+      const baseSynced = Number(lNote.baseSyncedAt || 0);
+
+      if (localSig === remoteSig) {
+        const nextBase = Math.max(baseSynced, remoteUpdated);
+        if (lNote.conflictRemote || Number(lNote.baseSyncedAt || 0) !== nextBase || remoteUpdated > localUpdated) {
+          const mergedClean = remoteUpdated > localUpdated ? { ...rNote } : { ...lNote };
+          delete mergedClean.conflictRemote;
+          mergedClean.baseSyncedAt = nextBase || Date.now();
+          localNotesMap.set(noteId, mergedClean);
+          changed = true;
+        }
+        continue;
+      }
+
+      const inPending = pendingSyncQueue.noteIds.includes(noteId);
+      const hasUnsyncedLocal = inPending || (baseSynced > 0 && localUpdated > baseSynced);
+      const remoteChangedSinceBase = baseSynced > 0
+        ? (remoteUpdated > baseSynced)
+        : (remoteUpdated > 0 && localUpdated > 0 && inPending && Math.abs(remoteUpdated - localUpdated) > 1000);
+
+      if (hasUnsyncedLocal && remoteChangedSinceBase) {
+        const remoteSnap = {
+          title: rNote.title || 'Adsız Not',
+          blocks: Array.isArray(rNote.blocks) ? rNote.blocks : [],
+          updatedAt: remoteUpdated || Date.now(),
+          lastDevice: rNote.lastDevice || 'Diğer Cihaz',
+          progressBlockId: rNote.progressBlockId || '',
+          progressRatio: Number(rNote.progressRatio || 0),
+          folderId: rNote.folderId || lNote.folderId || ''
+        };
+        const prevConflictTs = Number(lNote.conflictRemote?.updatedAt || 0);
+        if (!lNote.conflictRemote || prevConflictTs !== remoteSnap.updatedAt) {
+          lNote.conflictRemote = remoteSnap;
+          localNotesMap.set(noteId, lNote);
+          changed = true;
+        }
+      } else if (remoteUpdated > localUpdated && !lNote.conflictRemote) {
+        rNote.baseSyncedAt = remoteUpdated || Date.now();
         localNotesMap.set(noteId, rNote);
         changed = true;
       }
@@ -901,7 +959,12 @@ onAuthStateChanged(auth, (user) => {
 
 async function syncSingleNoteToCloud(dataCol, uid, note, localDb) {
   if (!note || !note.id) return true;
-  let serializedNote = JSON.stringify(note);
+  if (note.conflictRemote) return false;
+  note.lastDevice = note.lastDevice || (window.getDeviceLabel?.() || 'Bu Cihaz');
+  const uploadCopy = { ...note };
+  delete uploadCopy.conflictRemote;
+  uploadCopy.baseSyncedAt = Number(note.updatedAt || Date.now());
+  let serializedNote = JSON.stringify(uploadCopy);
   let noteBytes = serializedNote.length > 450000 ? new Blob([serializedNote]).size : serializedNote.length;
 
   // 900 KB sınırına yaklaşan notlardaki data:image görsellerini otomatik olarak içerik-adresli assets deposuna ayır
@@ -935,6 +998,7 @@ async function syncSingleNoteToCloud(dataCol, uid, note, localDb) {
   if (lastSyncedNoteHashes.get(note.id) !== h) {
     await setDoc(doc(dataCol, 'note_' + note.id), JSON.parse(serializedNote));
     lastSyncedNoteHashes.set(note.id, h);
+    note.baseSyncedAt = Number(note.updatedAt || Date.now());
   }
   const stamp = computeFastNoteStamp(note);
   lastCheckedNoteStamps.set(note.id, stamp);
@@ -1504,7 +1568,7 @@ window.submitFeedbackReport = async ({ category = 'bug', title = '', message = '
     message: cleanMessage,
     status: 'open',
     createdAt: Date.now(),
-    appVersion: window.getAppDb?.()?.version || '4.14.3',
+    appVersion: window.getAppDb?.()?.version || '4.14.4',
     viewport: `${window.innerWidth || 0}x${window.innerHeight || 0}`,
     userAgentShort: getShortUserAgent(),
     senderEmail: currentUser?.email || 'anonim'

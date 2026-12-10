@@ -865,6 +865,13 @@
           </div>
         </header>
 
+        ${note.conflictRemote ? `
+        <div class="conflict-warning-banner" onclick="openNoteConflictModal('${note.id}')">
+          <span>⚠️ <strong>Çakışma Tespit Edildi:</strong> Bu not hem bu cihazda hem de <strong>${escapeHtml(note.conflictRemote.lastDevice || 'Diğer Cihaz')}</strong> üzerinde farklı düzenlenmiş.</span>
+          <button class="tool-btn active" style="height:30px;font-size:12px;flex-shrink:0;" onclick="event.stopPropagation();openNoteConflictModal('${note.id}')">Karşılaştır ve Çöz</button>
+        </div>
+        ` : ''}
+
         <!-- NOT İÇİ CANLI ARAMA ÇUBUĞU -->
         <div class="in-note-search-bar ${inNoteSearchOpen ? 'open' : ''}" id="inNoteSearchBar">
           <input type="text" id="inNoteSearchInput" class="in-note-search-input" value="${escapeAttr(inNoteSearchQuery)}" placeholder="Bu not içinde kelime, formül ara..." oninput="runInNoteSearch(this.value)" />
@@ -962,6 +969,7 @@
                     <button class="card-mini-btn card-move-btn" onclick="moveSingleBlock(${idx}, -1)" title="Kartı Yukarı Taşı" ${idx === 0 ? 'disabled style="opacity:0.35;"' : ''}>↑</button>
                     <button class="card-mini-btn card-move-btn" onclick="moveSingleBlock(${idx}, 1)" title="Kartı Aşağı Taşı" ${idx === note.blocks.length - 1 ? 'disabled style="opacity:0.35;"' : ''}>↓</button>
                   ` : ''}
+                  ${idx > 0 ? `<button class="card-mini-btn card-merge-btn" onclick="mergeBlockWithPrevious('${blk.id}')" title="Bu kartı bir üstteki kartla birleştir">⬆️ Birleştir</button>` : ''}
                   <button class="card-mini-btn" onclick="copySingleStudioCard('${blk.id}')" title="Kartı Orijinal Yapısıyla Kopyala">📋</button>
                   <button class="card-mini-btn" onclick="openSendBlocksToNoteModal(['${blk.id}'])" title="Bu Kartı Başka Nota Gönder / Taşı">📤</button>
                   <button class="card-mini-btn parkur-btn ${isCheckpoint ? 'active-checkpoint' : isPassed ? 'passed-checkpoint' : ''}" onclick="toggleNoteProgressCheckpoint('${blk.id}')" title="Çalışma parkurunda buraya kadar geldiğini işaretle">${isCheckpoint ? '📍 <span class="parkur-btn-text">Buradayım</span>' : isPassed ? '✓ <span class="parkur-btn-text">Geçildi</span>' : '🚩 <span class="parkur-btn-text">Buraya geldim</span>'}</button>
@@ -1002,6 +1010,11 @@
                       <span>📷</span><span>Fotoğraf / Görsel Ekle</span>
                       <input type="file" accept="image/*" hidden onchange="closeAllCardDropdowns(); attachImageToTarget(event, 'card', '${blk.id}')" />
                     </label>
+                    ${idx > 0 ? `
+                    <button class="dropdown-menu-item" onclick="closeAllCardDropdowns(); mergeBlockWithPrevious('${blk.id}')">
+                      <span>⬆️</span><span>Üstteki Kartla Birleştir</span>
+                    </button>
+                    ` : ''}
                     <button class="dropdown-menu-item" onclick="closeAllCardDropdowns(); moveSingleBlock(${idx}, -1)">
                       <span>⬆</span><span>Kartı Yukarı Taşı</span>
                     </button>
@@ -1509,6 +1522,45 @@
       saveDatabase();
       renderEditor();
       showLocalNotice('📑 Kart çoğaltıldı.');
+    }
+
+    function mergeBlockWithPrevious(blockId) {
+      const note = getActiveNote();
+      if (!note || !Array.isArray(note.blocks)) return;
+      const idx = note.blocks.findIndex(b => b.id === blockId);
+      if (idx <= 0) return;
+      pushUndo('active');
+      const prev = note.blocks[idx - 1];
+      const cur = note.blocks[idx];
+      const prevHtml = String(prev.html || '').trim();
+      const curHtml = String(cur.html || '').trim();
+      if (prevHtml && curHtml) {
+        prev.html = `${prevHtml}\n${curHtml}`;
+      } else if (curHtml) {
+        prev.html = curHtml;
+      }
+      if (Array.isArray(cur.premises) && cur.premises.length > 0) {
+        if (!Array.isArray(prev.premises)) prev.premises = [];
+        prev.premises.push(...cur.premises);
+      }
+      if (Array.isArray(cur.sideNotes) && cur.sideNotes.length > 0) {
+        if (!Array.isArray(prev.sideNotes)) prev.sideNotes = [];
+        prev.sideNotes.push(...cur.sideNotes);
+      }
+      if (note.progressBlockId === cur.id) {
+        note.progressBlockId = prev.id;
+      }
+      if (typeof selectedBlockIds !== 'undefined' && selectedBlockIds.has(cur.id)) {
+        selectedBlockIds.delete(cur.id);
+      }
+      if (editingBlockId === cur.id) {
+        editingBlockId = prev.id;
+      }
+      note.blocks.splice(idx, 1);
+      note.updatedAt = Date.now();
+      saveDatabase();
+      renderEditor();
+      showStudioToast('⬆️ Kart bir üstteki kartla birleştirildi.', '↩ Geri Al', () => undoLastAction(), 4500);
     }
 
     let noteTitleSyncTimer = null;
@@ -2085,9 +2137,154 @@
     }
 
     /* ==========================================================================
+       NOT ÇAKIŞMA ÇÖZÜM MODALI (v4.14.4)
+       ========================================================================== */
+    let activeConflictNoteId = null;
+    let lastAutoOpenedConflictNoteId = null;
+
+    function formatConflictSummary(title, blocks, updatedAt, deviceName, progressBlockId) {
+      const list = Array.isArray(blocks) ? blocks : [];
+      const totalChars = list.reduce((sum, b) => sum + stripHtml(b?.html || '').length, 0);
+      const doneIdx = progressBlockId ? list.findIndex(b => b && b.id === progressBlockId) : -1;
+      const pct = list.length > 0 && doneIdx >= 0 ? Math.round(((doneIdx + 1) / list.length) * 100) : 0;
+      const dtStr = updatedAt ? new Date(updatedAt).toLocaleString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Bilinmiyor';
+      const preview = list.length > 0 ? stripHtml(list[0].html || '').slice(0, 120) : '';
+      return {
+        title: title || 'Adsız Not',
+        device: deviceName || 'Bilinmeyen Cihaz',
+        dtStr,
+        cardCount: list.length,
+        totalChars,
+        pct,
+        preview
+      };
+    }
+
+    function openNoteConflictModal(noteId) {
+      const note = (db.notes || []).find(n => n.id === noteId) || getActiveNote();
+      if (!note || !note.conflictRemote) return;
+      activeConflictNoteId = note.id;
+      const localInfo = formatConflictSummary(
+        note.title,
+        note.blocks,
+        note.updatedAt,
+        note.lastDevice || (typeof getDeviceLabel === 'function' ? getDeviceLabel() : 'Bu Cihaz'),
+        note.progressBlockId
+      );
+      const remote = note.conflictRemote;
+      const remoteInfo = formatConflictSummary(
+        remote.title,
+        remote.blocks,
+        remote.updatedAt,
+        remote.lastDevice || 'Diğer Cihaz',
+        remote.progressBlockId
+      );
+      const grid = document.getElementById('noteConflictCompareGrid');
+      if (grid) {
+        grid.innerHTML = `
+          <div class="conflict-card local">
+            <div class="conflict-card-head">
+              <span class="conflict-badge">📱 Bu Cihaz</span>
+              <strong>${escapeHtml(localInfo.device)}</strong>
+            </div>
+            <div class="conflict-card-title">${escapeHtml(localInfo.title)}</div>
+            <div class="conflict-card-meta">
+              <span>🕒 ${escapeHtml(localInfo.dtStr)}</span>
+              <span>🗂️ ${localInfo.cardCount} kart · ${localInfo.totalChars.toLocaleString('tr-TR')} karakter</span>
+              <span>🚩 Parkur: %${localInfo.pct}</span>
+            </div>
+            ${localInfo.preview ? `<div class="conflict-card-preview">${escapeHtml(localInfo.preview)}${localInfo.preview.length >= 120 ? '...' : ''}</div>` : ''}
+          </div>
+          <div class="conflict-card remote">
+            <div class="conflict-card-head">
+              <span class="conflict-badge">☁️ Diğer Cihaz</span>
+              <strong>${escapeHtml(remoteInfo.device)}</strong>
+            </div>
+            <div class="conflict-card-title">${escapeHtml(remoteInfo.title)}</div>
+            <div class="conflict-card-meta">
+              <span>🕒 ${escapeHtml(remoteInfo.dtStr)}</span>
+              <span>🗂️ ${remoteInfo.cardCount} kart · ${remoteInfo.totalChars.toLocaleString('tr-TR')} karakter</span>
+              <span>🚩 Parkur: %${remoteInfo.pct}</span>
+            </div>
+            ${remoteInfo.preview ? `<div class="conflict-card-preview">${escapeHtml(remoteInfo.preview)}${remoteInfo.preview.length >= 120 ? '...' : ''}</div>` : ''}
+          </div>
+        `;
+      }
+      document.getElementById('noteConflictModal')?.classList.add('open');
+    }
+
+    function resolveNoteConflict(choice) {
+      const note = (db.notes || []).find(n => n.id === activeConflictNoteId) || getActiveNote();
+      if (!note || !note.conflictRemote) {
+        closeModal('noteConflictModal');
+        return;
+      }
+      const remote = note.conflictRemote;
+      const myDevice = typeof getDeviceLabel === 'function' ? getDeviceLabel() : 'Bu Cihaz';
+      const now = Date.now();
+
+      if (choice === 'local') {
+        delete note.conflictRemote;
+        note.updatedAt = now;
+        note.lastDevice = myDevice;
+        saveDatabase(true, true);
+        window.syncToCloud?.(db, { immediate: true });
+        showStudioToast('📱 Bu cihazdaki sürüm korundu ve bulutla eşitlendi.');
+      } else if (choice === 'remote') {
+        pushUndo('active');
+        note.title = remote.title || note.title;
+        note.blocks = Array.isArray(remote.blocks) ? remote.blocks : note.blocks;
+        note.progressBlockId = remote.progressBlockId || '';
+        note.progressRatio = Number(remote.progressRatio || 0);
+        note.lastDevice = remote.lastDevice || 'Diğer Cihaz';
+        note.updatedAt = Math.max(now, Number(remote.updatedAt || 0));
+        note.baseSyncedAt = note.updatedAt;
+        delete note.conflictRemote;
+        saveDatabase(true, true);
+        window.syncToCloud?.(db, { immediate: true });
+        showStudioToast('☁️ Diğer cihazdaki sürüm yüklendi ve eşitlendi.');
+      } else if (choice === 'both') {
+        const copyNote = {
+          id: uid('note'),
+          title: `${remote.title || note.title || 'Adsız Not'} [Çakışma - ${remote.lastDevice || 'Diğer Cihaz'}]`,
+          folderId: note.folderId || remote.folderId || (db.folders[0]?.id || 'f_root'),
+          createdAt: now,
+          updatedAt: now,
+          baseSyncedAt: 0,
+          lastDevice: remote.lastDevice || 'Diğer Cihaz',
+          pinned: false,
+          isQuickPool: Boolean(note.isQuickPool),
+          progressBlockId: remote.progressBlockId || '',
+          progressRatio: Number(remote.progressRatio || 0),
+          blocks: Array.isArray(remote.blocks) ? remote.blocks : []
+        };
+        db.notes.push(copyNote);
+        delete note.conflictRemote;
+        note.updatedAt = now;
+        note.lastDevice = myDevice;
+        saveDatabase(true, true);
+        window.syncToCloud?.(db, { immediate: true });
+        showStudioToast('📑 İki sürüm de ayrı not olarak kaydedildi.');
+      }
+
+      activeConflictNoteId = null;
+      lastAutoOpenedConflictNoteId = null;
+      closeModal('noteConflictModal');
+      renderAll();
+    }
+
+    /* ==========================================================================
        SAĞ HIZLI GEZİNTİ PANELİ (ÇOKLU PIN / VURGU SEÇİMİ İLE)
        ========================================================================== */
     function renderRightDrawer() {
       applySettingsToDOM();
+      if (typeof decorateConflictBadgesInSidebar === 'function') decorateConflictBadgesInSidebar();
+      const activeNote = getActiveNote();
+      if (activeNote && activeNote.conflictRemote && lastAutoOpenedConflictNoteId !== activeNote.id) {
+        lastAutoOpenedConflictNoteId = activeNote.id;
+        requestAnimationFrame(() => openNoteConflictModal(activeNote.id));
+      } else if (activeNote && !activeNote.conflictRemote && lastAutoOpenedConflictNoteId === activeNote.id) {
+        lastAutoOpenedConflictNoteId = null;
+      }
     }
 

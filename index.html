@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143528" />
-  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.14.3</title>
+  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.14.4</title>
 
   <!-- 8 Eğitim & Okuma Yazı Tipi (Offline'da sistem fontlarına sorunsuz düşer) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -37,7 +37,7 @@
           </div>
           <div>
             <div class="brand-title">Sohbet Okulu</div>
-            <div class="brand-sub">Ders stüdyosu · v4.14.3</div>
+            <div class="brand-sub">Ders stüdyosu · v4.14.4</div>
           </div>
         </div>
         <button type="button" class="sidebar-collapse-icon" onclick="toggleSidebar(event)" title="Sol Paneli Daralt">◧</button>
@@ -120,7 +120,8 @@
         <div class="topbar-right">
           <button class="tool-btn read-mode-btn" id="btnMobileReadLock" onclick="toggleReadMode()" title="Okuma / Düzenleme modu">📖 Oku</button>
           <button class="tool-btn mobile-only-btn" id="btnMobileInNoteSearch" onclick="toggleInNoteSearchBar()" title="Bu not içinde ara">🔍 <span class="tb-lbl">Ara</span></button>
-          <button class="tool-btn mobile-only-btn" onclick="exportActiveNoteHtml()" title="Aktif notu HTML olarak indir veya paylaş">📄 <span class="tb-lbl">HTML</span></button>
+          <button class="tool-btn mobile-only-btn" id="btnMobileExportHtml" onclick="exportActiveNoteHtml()" title="Aktif notu HTML olarak indir veya paylaş">📤 <span class="tb-lbl-keep">HTML</span></button>
+          <button class="tool-btn mobile-only-btn" id="btnMobileThemeDrawer" onclick="toggleRightDrawer(event)" title="Tema ve görünüm ayarları">🎨</button>
           <span class="net-status-pill" id="netStatusPill" title="Çevrimiçi / Çevrimdışı çalışma durumu">🌐 Çevrimiçi</span>
 
           <div class="battery-pill" id="globalBatteryPill" onclick="triggerManualCloudSync()" title="Toplam depolama kapasitesi kullanımı">
@@ -311,6 +312,14 @@
               <option value="mono">Aa JetBrains Mono (Teknik)</option>
             </select>
 
+            <div class="right-sec-title" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border-soft);margin-bottom:6px;">
+              <span>📱 Bu Cihazın Adı</span>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <input type="text" id="deviceLabelInput" class="search-input" style="flex:1;min-width:0;height:32px;font-size:12px;padding:0 9px;border-radius:8px;border:1px solid var(--border-soft);background:var(--bg-subtle);color:var(--text-main);" maxlength="40" placeholder="Örn: iPad, Telefon, PC" onchange="setDeviceLabel(this.value)" />
+              <button class="card-mini-btn" style="border:1px solid var(--border-soft);height:32px;padding:0 9px;" onclick="setDeviceLabel(document.getElementById('deviceLabelInput')?.value)">Kaydet</button>
+            </div>
+
             <select id="themeSelect" class="right-select" onchange="setTheme(this.value)">
               <option value="kenar">🌲 Orman Stüdyo (Kenar)</option>
               <option value="warm">📜 Sıcak Kağıt (Warm)</option>
@@ -345,25 +354,25 @@
 
   <!-- METİN SEÇİM ÇUBUĞU: KALIN, İTALİK, ALTI ÇİZİLİ + FOSFORLU VURGU + TEK KART NOKTASAL ARAÇLAR -->
   <div class="selection-popover" id="selectionPopover" onmousedown="event.preventDefault()" ontouchstart="event.stopPropagation()">
-    <div class="sel-pop-row">
+    <div class="sel-pop-row sel-pop-row-main">
       <button class="hl-swatch" style="background:#fde047;" onpointerdown="event.preventDefault();applyHighlight('hl-yellow')" title="Sarı Vurgu"></button>
       <button class="hl-swatch" style="background:#86efac;" onpointerdown="event.preventDefault();applyHighlight('hl-green')" title="Yeşil Vurgu"></button>
       <button class="hl-swatch" style="background:#f9a8d4;" onpointerdown="event.preventDefault();applyHighlight('hl-pink')" title="Pembe Vurgu"></button>
-      <button class="mini-icon-btn" style="color:#fff;font-size:13px;padding:4px 7px;" onpointerdown="event.preventDefault();removeHighlight()" title="Vurguyu Temizle">✕</button>
-      <span style="width:1px;height:18px;background:rgba(255,255,255,0.25);margin:0 1px;"></span>
+      <button class="mini-icon-btn sel-clear-btn" style="color:#fff;font-size:13px;padding:4px 7px;" onpointerdown="event.preventDefault();removeHighlight()" title="Vurguyu Temizle">✕</button>
+      <span class="sel-pop-sep" style="width:1px;height:18px;background:rgba(255,255,255,0.25);margin:0 1px;"></span>
       <button class="fmt-btn" data-edit-only onpointerdown="event.preventDefault();applyTextStyle('bold')" title="Kalın (Ctrl+B)"><strong>B</strong></button>
       <button class="fmt-btn" data-edit-only onpointerdown="event.preventDefault();applyTextStyle('italic')" title="İtalik (Ctrl+I)"><em>I</em></button>
       <button class="fmt-btn" data-edit-only onpointerdown="event.preventDefault();applyTextStyle('underline')" title="Altı Çizili (Ctrl+U)"><u>U</u></button>
       <button class="fmt-btn" onpointerdown="event.preventDefault();toggleMathFocusSelection()" title="Formül / Çözüm Olarak Büyüt (fx)"><strong>fx</strong></button>
       <button class="fmt-btn" onpointerdown="event.preventDefault();placeProgressMarkerAtSelection()" title="Buraya Geldim İşaretçisi (Marker) Koy">🚩</button>
-      <button class="fmt-pill-btn" onpointerdown="event.preventDefault();splitCardAtSelection()" title="Kartı Buradan Kes (İkiye Böl)">✂️ Kes</button>
     </div>
     <div class="sel-pop-row sub-tools" id="selPopCardSubTools">
-      <button class="fmt-pill-btn" style="border-color:rgba(248,113,113,0.5);background:rgba(239,68,68,0.22);color:#fecaca;" onpointerdown="event.preventDefault();applyInlinePinAtSelection('red')" title="Seçili noktayı Anlamadım olarak işaretle">🔴 Anlamadım</button>
-      <button class="fmt-pill-btn" style="border-color:rgba(250,204,21,0.5);background:rgba(234,179,8,0.22);color:#fef08a;" onpointerdown="event.preventDefault();applyInlinePinAtSelection('yellow')" title="Seçili noktayı Tekrar Bak olarak işaretle">🟡 Tekrar</button>
-      <button class="fmt-pill-btn" style="border-color:rgba(192,132,252,0.5);background:rgba(168,85,247,0.22);color:#e9d5ff;" onpointerdown="event.preventDefault();applyInlinePinAtSelection('purple')" title="Seçili noktayı Önemli olarak işaretle">🟣 Önemli</button>
       <button class="fmt-pill-btn" style="border-color:rgba(56,189,248,0.5);background:rgba(14,165,233,0.22);color:#bae6fd;" onpointerdown="event.preventDefault();wrapSelectionInInlineBox()" title="Seçili metni tam bulunduğu yerde kutuya al">📦 Kutuya Al</button>
       <button class="fmt-pill-btn" style="border-color:rgba(52,211,153,0.5);background:rgba(16,185,129,0.22);color:#a7f3d0;" onpointerdown="event.preventDefault();convertSelectionToInlinePremise()" title="Seçili metni bulunduğu yerde satır içi ara öncül kutusuna çevir">💡 Öncül Yap</button>
+      <button class="fmt-pill-btn sel-pin-btn" style="border-color:rgba(248,113,113,0.5);background:rgba(239,68,68,0.22);color:#fecaca;" onpointerdown="event.preventDefault();applyInlinePinAtSelection('red')" title="Seçili noktayı Anlamadım olarak işaretle">🔴 <span class="sel-pin-lbl">Anlamadım</span></button>
+      <button class="fmt-pill-btn sel-pin-btn" style="border-color:rgba(250,204,21,0.5);background:rgba(234,179,8,0.22);color:#fef08a;" onpointerdown="event.preventDefault();applyInlinePinAtSelection('yellow')" title="Seçili noktayı Tekrar Bak olarak işaretle">🟡 <span class="sel-pin-lbl">Tekrar</span></button>
+      <button class="fmt-pill-btn sel-pin-btn" style="border-color:rgba(192,132,252,0.5);background:rgba(168,85,247,0.22);color:#e9d5ff;" onpointerdown="event.preventDefault();applyInlinePinAtSelection('purple')" title="Seçili noktayı Önemli olarak işaretle">🟣 <span class="sel-pin-lbl">Önemli</span></button>
+      <button class="fmt-pill-btn" onpointerdown="event.preventDefault();splitCardAtSelection()" title="Kartı Buradan Kes (İkiye Böl)">✂️ Kes</button>
       <button class="fmt-pill-btn" data-edit-only style="border-color:rgba(148,163,184,0.45);background:rgba(255,255,255,0.12);color:#f1f5f9;" onpointerdown="event.preventDefault();insertInlinePremiseAtSelection()" title="Tam bu noktaya Öncül / Ara Not kutusu ekle">📌 Öncül</button>
       <button class="fmt-pill-btn" data-edit-only style="border-color:rgba(148,163,184,0.45);background:rgba(255,255,255,0.12);color:#f1f5f9;" onpointerdown="event.preventDefault();triggerInlineImageAtSelection()" title="Tam bu noktaya Görsel / Fotoğraf ekle">📷 Görsel</button>
     </div>
@@ -404,7 +413,7 @@
     <button class="mob-nav-btn" onclick="addCardAtEnd()"><span>➕</span><span>Kart</span></button>
     <button class="mob-nav-btn" onpointerdown="event.preventDefault();triggerMobileHighlightAction()"><span>🖍️</span><span>Vurgu</span></button>
     <button class="mob-nav-btn" onclick="startSmartDictation(true)"><span>🎙️</span><span>Dikte</span></button>
-    <button class="mob-nav-btn" onclick="toggleRightDrawer()"><span>⚙️</span><span>Ayarlar</span></button>
+    <button class="mob-nav-btn" onclick="toggleRightDrawer(event)"><span>⚙️</span><span>Ayarlar</span></button>
   </nav>
 
   <!-- MODALLAR -->
@@ -444,6 +453,25 @@
     </div>
   </div>
 
+  <!-- NOT ÇAKIŞMA ÇÖZÜM MODALI -->
+  <div class="modal-backdrop" id="noteConflictModal">
+    <div class="modal-box" style="max-width:640px;">
+      <div class="modal-head">
+        <strong>⚠️ Not Çakışması Tespit Edildi</strong>
+        <button class="card-mini-btn" onclick="closeModal('noteConflictModal')">✕ Kapat</button>
+      </div>
+      <p style="font-size:12.5px;color:var(--text-muted);margin:0 0 12px;line-height:1.5;">
+        Bu not son eşitlemeden sonra hem bu cihazda hem de başka bir cihazda farklı düzenlenmiş. Veri kaybını önlemek için hangi sürümün kullanılacağını seçin:
+      </p>
+      <div id="noteConflictCompareGrid" class="conflict-compare-grid"></div>
+      <div class="conflict-actions-row">
+        <button class="tool-btn active" onclick="resolveNoteConflict('local')">📱 Bu Cihazdakini Kullan</button>
+        <button class="tool-btn" onclick="resolveNoteConflict('remote')">☁️ Diğer Cihazdakini Kullan</button>
+        <button class="tool-btn" onclick="resolveNoteConflict('both')">📑 İkisini Ayrı Not Olarak Sakla</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="searchModal">
     <div class="modal-box">
       <div class="modal-head">
@@ -455,12 +483,22 @@
     </div>
   </div>
 
-  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.14.3) -->
+  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.14.4) -->
   <div class="modal-backdrop" id="backupModal">
     <div class="modal-box" style="max-width:680px;">
       <div class="modal-head">
-        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.14.3)</strong>
+        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.14.4)</strong>
         <button class="card-mini-btn" onclick="closeModal('backupModal')">✕ Kapat</button>
+      </div>
+
+      <div class="backup-section-card">
+        <div class="backup-section-title">
+          <span>📱 Bu Cihazın Adı (Çakışma &amp; Eşitleme Etiketi)</span>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;margin-top:6px;">
+          <input type="text" id="backupDeviceLabelInput" class="search-input" style="flex:1;min-width:0;height:34px;font-size:12.5px;padding:0 10px;border-radius:8px;border:1px solid var(--border-soft);background:var(--bg-subtle);color:var(--text-main);" maxlength="40" placeholder="Örn: iPad, Android Telefon, Masaüstü PC" onchange="setDeviceLabel(this.value)" />
+          <button class="tool-btn" style="height:34px;" onclick="setDeviceLabel(document.getElementById('backupDeviceLabelInput')?.value)">Kaydet</button>
+        </div>
       </div>
 
       <div class="backup-section-card">
@@ -504,7 +542,12 @@
         <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📜 Sürüm Notları (Son 3 Güncelleme)</div>
 
         <div class="changelog-item">
-          <span class="changelog-ver">v4.14.3 — Sıfır Ham-TeX Flaşı &amp; Bulut Sonrası İçerik İmzası Koruması (Güncel)</span>
+          <span class="changelog-ver">v4.14.4 — Mobil 2 Satırlı Seçim Menüsü, Ayrı Sohbet Kartları, ⬆️ Birleştir &amp; Çakışma Çözücü (Güncel)</span>
+          Dokunmatik/mobil <code>#selectionPopover</code> yatay kaydırmasız 2 satırlı ızgaraya, başlık altı işlem şeridi taşmasız sarmalamaya geçirildi; üst çubuğa net <code>📤 HTML</code> ve <code>🎨</code> tema kısayolu eklendi. Gemini/AI sohbetleri soru-cevap bazında ayrı kartlara bölünerek aktarılır ve ilk kart hariç her karta geri alınabilir <strong>⬆️ Birleştir</strong> eklendi. Yerel cihaz etiketi (<code>sohbet_okulu_device_label</code>) ve iki cihaz eşzamanlı düzenleme <strong>Not Çakışma Çözüm Modalı</strong> devreye alındı.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.14.3 — Sıfır Ham-TeX Flaşı &amp; Bulut Sonrası İçerik İmzası Koruması</span>
           <code>setAppDb()</code> içinde aktif not değişim denetimi zaman damgası yerine içerik imzasına bağlanarak bulut önbellek+sunucu çift tetiklemesinde gereksiz <code>renderEditor()</code> sıfırlaması kesildi. <code>renderMathInContainer()</code> 35 karta kadar anında senkron, daha uzun notlarda ilk 18 kart + görünür/işaretli bölge senkron ve geri kalanı 900px önceden çizecek şekilde güncellendi; KaTeX hazır olma kontrolü <code>window load</code> beklemeden anında devreye alındı.
         </div>
 
@@ -513,13 +556,13 @@
           iPad dikey görünümde (<code>721px–1180px</code>) daraltılmış sol çekmecenin CSS özgüllüğü yüzünden görünmez bir katman olarak üst çubuktaki açma butonunu örtmesi giderildi (<code>width: 0; pointer-events: none; visibility: hidden</code>). <code>toggleSidebar(event)</code>, <code>#drawerBackdrop</code> ve çekmece içi klasör/yedek kontrollerinde olay kabarması ve 44px dokunma hedefi güvenceye alındı.
         </div>
 
+        <details style="margin-top:8px;">
+          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.14.1 → v1.0.0)</summary>
+
         <div class="changelog-item">
           <span class="changelog-ver">v4.14.1 — Sıfır Titreme (Layout Kararlılığı) &amp; Doğal Yatay Kaydırmalı Tablo/Formül</span>
           PC ve mobilde yenileme/kaydırma sırasındaki satır git-gel titremesi kökten kesildi (<code>scrollbar-gutter: stable</code>, dokunmatik-özel <code>visualViewport</code> eşiği, aktif not değişmediğinde çift <code>renderEditor()</code> önlemi ve ilk kartlarda anlık KaTeX). Tablo ve formüllerde <code>transform: scale()</code> kaldırılıp temiz <code>.table-scroll-wrap</code> yatay kaydırmasına geçildi; mobilde sütun uzaması ve tablo altı hayalet boşluk tamamen giderildi.
         </div>
-
-        <details style="margin-top:8px;">
-          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.14.0 → v1.0.0)</summary>
           <div style="margin-top:8px;">
         <div class="changelog-item">
           <span class="changelog-ver">v4.14.0 — Mobil Akıcılık, Kalıcı Okuma Modu, Tek-Kart Düzenleme &amp; Pinch-Zoom Uyumu</span>

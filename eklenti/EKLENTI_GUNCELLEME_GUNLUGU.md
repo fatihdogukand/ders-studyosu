@@ -9,6 +9,10 @@
 
 ## Güncelleme Kayıtları
 
+### [Kayıt 7 — Ayrı Soru/Cevap Kartı Ayrıştırması (`v4.9.4`)] — 2026-12-10
+* **Tarih / Sürüm:** 2026-12-10 · Eklenti `v4.9.4`
+* **Bileşik Kapsayıcı Ayrıştırma (`eklenti/export.js`, `eklenti/manifest.json`):** Gemini ve diğer AI sohbetlerinde `.conversation-container` vb. üst kapsayıcıların tüm mesajları tek dev kartta birleştirmesini önlemek için `expandCompositeTurns()` ve `[data-test-id="user-query"|"model-response"]` seçicileri eklendi; `IMPORT_NOTE` yüküne bireysel `cards` dizisi eklenerek her kullanıcı sorusu ve AI cevabının ayrı çalışma kartı olarak aktarılması sağlandı.
+
 ### [Kayıt 6 — Tek Ana Hedef URL Sabitlemesi (`v4.9.3`)] — 2026-12-10
 * **Tarih / Sürüm:** 2026-12-10 · Eklenti `v4.9.3`
 * **Tek Hedef Sadeleştirme (`eklenti/export.js`, `eklenti/manifest.json`):** Üst çubuktaki **⚡ Neon / 📘 Klasik** çift hedef seçicisi ve `localStorage` hedef anahtarı kaldırıldı; tüm aktarımlar doğrudan ana Sohbet Okulu adresine (`https://fatihdogukand.github.io/ders-studyosu/`) sabitlendi.

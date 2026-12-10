@@ -141,7 +141,8 @@
           ? ['[data-message-author-role="user"], [data-message-author-role="assistant"]', 'article[data-testid^="conversation-turn-"]', '[data-testid^="conversation-turn-"]', '[data-turn="user"], [data-turn="assistant"]', '[data-message-id]', 'article', '.user-message-bubble-color, [class*="user-message"], .markdown, .prose', 'main section, [role="main"] section', 'main, [role="main"]']
           : isClaude
             ? ['[data-testid="user-message"], [data-testid*="message"]', '.font-claude-response, .font-claude-message, .font-user-message']
-            : ['user-query, model-response', '.conversation-container', 'chat-message', '[class*="message-card"]', 'message-content'];
+            : ['user-query, model-response', '[data-test-id="user-query"], [data-test-id="model-response"]', '.conversation-container', 'chat-message', '[class*="message-card"]', 'message-content'];
+      const atomicSel = 'user-query, model-response, [data-test-id="user-query"], [data-test-id="model-response"], [data-message-author-role="user"], [data-message-author-role="assistant"], [data-testid="user-message"], [data-testid="assistant-message"], .from-user-message-card-content, .to-user-message-card-content';
       function collectEls() {
         for (const s of sels) {
           const found = [...document.querySelectorAll(s)].filter(e => {
@@ -154,7 +155,17 @@
             return (e.innerText || '').trim().length > 0 || Boolean(e.querySelector('table, .katex, math, img:not([alt="User"]):not([alt="ChatGPT"])'));
           });
           const top = found.filter(e => !found.some(o => o !== e && o.contains(e)));
-          if (top.length) return top;
+          if (top.length) {
+            const out = [];
+            for (const el of top) {
+              if (el.matches && el.matches(atomicSel)) { out.push(el); continue; }
+              const inner = [...el.querySelectorAll(atomicSel)].filter(c => (c.innerText || '').trim().length > 0 || Boolean(c.querySelector('table, .katex, math, img')));
+              const innerTop = inner.filter(c => !inner.some(o => o !== c && o.contains(c)));
+              if (innerTop.length) out.push(...innerTop);
+              else out.push(el);
+            }
+            return out;
+          }
         }
         return [];
       }
@@ -1079,6 +1090,60 @@
       searchEl.focus();
     }
 
+    function parseImportedChatHtmlToBlocks(rawHtml) {
+      if (!rawHtml || typeof rawHtml !== 'string') return [];
+      const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
+      doc.querySelectorAll('script, style').forEach(el => el.remove());
+      const atomicSel = [
+        '.card',
+        '.study-card',
+        '.study-block',
+        'user-query',
+        'model-response',
+        '[data-test-id="user-query"]',
+        '[data-test-id="model-response"]',
+        '[data-message-author-role="user"]',
+        '[data-message-author-role="assistant"]',
+        '.from-user-message-card-content',
+        '.to-user-message-card-content',
+        '[data-testid="user-message"]',
+        '[data-testid="assistant-message"]',
+        '.font-claude-response',
+        '.font-claude-message',
+        '.font-user-message'
+      ].join(', ');
+      const rawAtomic = [...doc.querySelectorAll(atomicSel)].filter(el => {
+        const roleAttr = (el.getAttribute('data-message-author-role') || '').toLowerCase();
+        if (roleAttr === 'system' || roleAttr === 'tool') return false;
+        return (el.textContent || '').trim().length > 0 || Boolean(el.querySelector('img, table, .katex, math'));
+      });
+      const atomicTop = rawAtomic.filter(el => !rawAtomic.some(other => other !== el && other.contains(el)));
+      if (atomicTop.length >= 1) {
+        const blocks = atomicTop.map((el, i) => {
+          const ownRole = (el.getAttribute('data-message-author-role') || el.getAttribute('data-turn') || '').toLowerCase();
+          const nestedRole = !ownRole ? (el.querySelector('[data-message-author-role]')?.getAttribute('data-message-author-role') || '').toLowerCase() : '';
+          const authorAttr = ownRole || nestedRole;
+          const sig = `${el.tagName} ${el.className || ''} ${el.getAttribute('data-test-id') || ''} ${el.getAttribute('data-testid') || ''} ${authorAttr}`.toLowerCase();
+          const isUser = authorAttr === 'user' || (!authorAttr && /\buser\b|user-query|role-user|from-user|user-message/.test(sig));
+          const isCustomNote = el.classList.contains('custom-note');
+          const contentEl = el.querySelector('.content, .card-body, .card-content, .message-text-content, .markdown') || el;
+          return {
+            id: uid('blk') + '_' + i,
+            role: isUser ? 'Benim Sorum' : (isCustomNote ? 'Kendi Notum' : ''),
+            pin: '',
+            pageBreak: false,
+            premisesHidden: false,
+            sideNotesHidden: false,
+            premises: [],
+            html: sanitizeImportedHtml(contentEl.innerHTML),
+            sideNotes: []
+          };
+        }).filter(b => stripHtml(b.html).trim().length > 0 || /<img/i.test(b.html));
+        if (blocks.length >= 1) return blocks;
+      }
+      return parseImportedHtmlToBlocks(rawHtml);
+    }
+
     async function processRichPasteZone(mode = 'new') {
       const zone = document.getElementById('smartPasteRichZone');
       if (!zone) return;
@@ -1087,10 +1152,10 @@
       await compressEmbeddedImagesInContainer(zone, 55, { wrapBareImages: false, offloadToAssets: false });
       const rawHtml = zone.innerHTML.trim();
       const normalizedMode = mode === true ? 'quick' : (mode === false ? 'new' : mode);
-      const hasSemanticHtml = /<(table|h[1-6]|ul|ol|blockquote|pre|img)\b/i.test(rawHtml) || /class=["'][^"']*(card|katex)/i.test(rawHtml);
+      const hasSemanticHtml = /<(table|h[1-6]|ul|ol|blockquote|pre|img|user-query|model-response)\b/i.test(rawHtml) || /class=["'][^"']*(card|katex|conversation-container)/i.test(rawHtml);
       const blocks = (!hasSemanticHtml && looksLikeMarkdown(rawText))
         ? [{ id: uid('blk'), role: '', pin: '', pageBreak: false, premisesHidden: false, sideNotesHidden: false, premises: [], html: markdownToStudyHtml(rawText), sideNotes: [] }]
-        : parseImportedHtmlToBlocks(rawHtml);
+        : parseImportedChatHtmlToBlocks(rawHtml);
       if (typeof window.offloadDataImagesInBlocks === 'function') {
         await window.offloadDataImagesInBlocks(blocks);
       }
@@ -1286,7 +1351,7 @@
               if (gptFromHtml && gptFromHtml.length) {
                 openChatGptImportPickerModal(gptFromHtml, file.name);
               } else {
-                const blocks = parseImportedHtmlToBlocks(rawHtml);
+                const blocks = parseImportedChatHtmlToBlocks(rawHtml);
                 createNewNote(false, file.name.replace(/\.html?$/i, ''), blocks);
               }
             }
@@ -1497,7 +1562,20 @@
         lastSignature = sig;
         lastSignatureAt = now;
 
-        const blocks = rawHtml ? parseImportedHtmlToBlocks(rawHtml) : rawTextToBlocks(rawText);
+        const incomingCards = Array.isArray(msg.cards) ? msg.cards.filter(c => c && typeof c.html === 'string' && (stripHtml(c.html).trim().length > 0 || /<img/i.test(c.html))) : [];
+        const blocks = incomingCards.length > 0
+          ? incomingCards.map((c, i) => ({
+              id: uid('blk') + '_' + i,
+              role: typeof c.role === 'string' ? c.role : '',
+              pin: '',
+              pageBreak: false,
+              premisesHidden: false,
+              sideNotesHidden: false,
+              premises: [],
+              html: sanitizeImportedHtml(c.html),
+              sideNotes: []
+            }))
+          : (rawHtml ? parseImportedChatHtmlToBlocks(rawHtml) : rawTextToBlocks(rawText));
         if (!blocks.length) return;
 
         const explicitTarget = msg.target === 'active' || msg.target === 'new' || msg.target === 'quick' ? msg.target : null;
