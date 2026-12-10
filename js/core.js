@@ -1,5 +1,5 @@
     /* ==========================================================================
-       SOHBET OKULU v4.14.5 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
+       SOHBET OKULU v4.14.6 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
        ========================================================================== */
     const MOBILE_MAX_W = 720, TABLET_MAX_W = 1180;
     const DB_KEY = 'ders_studyosu_db_v1';
@@ -19,7 +19,7 @@
     const ROMANS = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.'];
 
     let db = {
-      version: '4.14.5',
+      version: '4.14.6',
       folders: [],
       deletedFolderIds: {},
       deletedNoteIds: {},
@@ -984,7 +984,7 @@
 
       if (parsed) {
         db = {
-          version: '4.14.5',
+          version: '4.14.6',
           folders: Array.isArray(parsed.folders) ? parsed.folders : [],
           deletedFolderIds: (parsed.deletedFolderIds && typeof parsed.deletedFolderIds === 'object') ? parsed.deletedFolderIds : {},
           deletedNoteIds: (parsed.deletedNoteIds && typeof parsed.deletedNoteIds === 'object') ? parsed.deletedNoteIds : {},
@@ -1550,7 +1550,7 @@
     window.decorateConflictBadgesInSidebar = decorateConflictBadgesInSidebar;
 
     function saveDatabase(triggerCloud = true, immediatePersist = false) {
-      db.version = '4.14.5';
+      db.version = '4.14.6';
       if (triggerCloud) {
         db.updatedAt = Date.now();
         const activeNote = getActiveNote();
@@ -1854,6 +1854,8 @@
       saveDatabase();
     }
 
+    const VALID_THEMES = ['kenar', 'warm', 'sage', 'nordic', 'sand', 'lavender', 'sepia', 'midnight'];
+
     function syncQuickDarkModeBtn() {
       const btn = document.getElementById('btnMobileQuickDark');
       if (!btn) return;
@@ -1864,27 +1866,31 @@
     }
 
     function setTheme(theme) {
-      db.settings.theme = theme;
-      if (theme && theme !== 'midnight') db.settings.lastLightTheme = theme;
-      document.documentElement.setAttribute('data-theme', theme);
+      const safeTheme = VALID_THEMES.includes(theme) ? theme : 'kenar';
+      db.settings.theme = safeTheme;
+      if (safeTheme !== 'midnight') db.settings.lastLightTheme = safeTheme;
+      document.documentElement.setAttribute('data-theme', safeTheme);
       const sel = document.getElementById('themeSelect');
-      if (sel) sel.value = theme;
+      if (sel) sel.value = safeTheme;
       syncQuickDarkModeBtn();
       saveDatabase();
     }
 
-    function toggleQuickDarkMode() {
-      const cur = db.settings.theme || 'kenar';
+    function toggleQuickDarkMode(event) {
+      if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+      const cur = db.settings.theme || document.documentElement.getAttribute('data-theme') || 'kenar';
       if (cur === 'midnight') {
-        const prevLight = (db.settings.lastLightTheme && db.settings.lastLightTheme !== 'midnight')
+        const prevLight = (db.settings.lastLightTheme && db.settings.lastLightTheme !== 'midnight' && VALID_THEMES.includes(db.settings.lastLightTheme))
           ? db.settings.lastLightTheme
           : 'kenar';
         setTheme(prevLight);
       } else {
-        db.settings.lastLightTheme = cur;
+        db.settings.lastLightTheme = VALID_THEMES.includes(cur) ? cur : 'kenar';
         setTheme('midnight');
       }
     }
+    window.setTheme = setTheme;
+    window.toggleQuickDarkMode = toggleQuickDarkMode;
 
     function cycleThemeNow() {
       const allThemes = ['kenar', 'warm', 'sage', 'nordic', 'sand', 'lavender', 'sepia', 'midnight'];
@@ -2100,6 +2106,10 @@
       const shell = document.getElementById('appShell');
       if (!shell) return;
       shell.classList.toggle('sidebar-collapsed');
+      if (!shell.classList.contains('sidebar-collapsed')) {
+        closeScrollNavJumpMenu();
+        if (typeof hideSelectionPopover === 'function') hideSelectionPopover(false);
+      }
       if (isSidebarOverlay() && !shell.classList.contains('sidebar-collapsed')) {
         document.getElementById('workspaceWrap')?.classList.add('right-collapsed');
       }
@@ -2116,8 +2126,12 @@
         document.getElementById('appShell')?.classList.add('sidebar-collapsed');
       }
       if (willOpen) {
-        const selPop = document.getElementById('selectionPopover');
-        if (selPop) selPop.style.display = 'none';
+        closeScrollNavJumpMenu();
+        if (typeof hideSelectionPopover === 'function') hideSelectionPopover(false);
+        else {
+          const selPop = document.getElementById('selectionPopover');
+          if (selPop) selPop.style.display = 'none';
+        }
       }
       if (typeof renderRightDrawer === 'function') renderRightDrawer();
       updateDrawerBackdrop();
@@ -2161,14 +2175,24 @@
       if (menu) menu.classList.remove('open');
     }
 
-    function scrollEditorToEdge(edge) {
-      closeScrollNavJumpMenu();
+    function getActiveEditorScroller() {
       const edScroll = document.getElementById('editorScroll');
-      if (!edScroll) return;
-      if (edge === 'bottom') {
-        edScroll.scrollTo({ top: edScroll.scrollHeight, behavior: 'smooth' });
+      if (edScroll && (edScroll.scrollHeight - edScroll.clientHeight > 4)) return edScroll;
+      const mainStage = document.querySelector('.main-stage');
+      if (mainStage && (mainStage.scrollHeight - mainStage.clientHeight > 4)) return mainStage;
+      return document.scrollingElement || document.documentElement;
+    }
+
+    function scrollEditorToEdge(edge, event) {
+      if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+      closeScrollNavJumpMenu();
+      const scroller = getActiveEditorScroller();
+      if (!scroller) return;
+      const targetTop = edge === 'bottom' ? scroller.scrollHeight : 0;
+      if (scroller === document.scrollingElement || scroller === document.documentElement || scroller === document.body) {
+        window.scrollTo({ top: targetTop, behavior: 'smooth' });
       } else {
-        edScroll.scrollTo({ top: 0, behavior: 'smooth' });
+        scroller.scrollTo({ top: targetTop, behavior: 'smooth' });
       }
     }
 
@@ -2189,11 +2213,15 @@
 
     function computeActiveCardIndex(edScroll, rows) {
       if (!rows.length) return -1;
-      if (!edScroll) return 0;
-      if (edScroll.scrollHeight - (edScroll.scrollTop + edScroll.clientHeight) <= 24) {
+      const scroller = edScroll || getActiveEditorScroller();
+      if (!scroller) return 0;
+      const isDoc = (scroller === document.scrollingElement || scroller === document.documentElement || scroller === document.body);
+      const scrollTop = isDoc ? (window.scrollY || scroller.scrollTop) : scroller.scrollTop;
+      const clientH = isDoc ? window.innerHeight : scroller.clientHeight;
+      if (scroller.scrollHeight - (scrollTop + clientH) <= 24 && scrollTop > 0) {
         return rows.length - 1;
       }
-      const refTop = edScroll.getBoundingClientRect().top + 96;
+      const refTop = (isDoc ? 56 : scroller.getBoundingClientRect().top) + 96;
       let activeIdx = 0;
       for (let i = 0; i < rows.length; i++) {
         if (rows[i].getBoundingClientRect().top <= refTop) activeIdx = i;
@@ -2207,15 +2235,19 @@
       const edScroll = document.getElementById('editorScroll');
       if (!edScroll) return;
       _scrollNavBound = true;
-      edScroll.addEventListener('scroll', () => {
+      const onAnyScroll = () => {
         if (_scrollNavRafId) return;
         _scrollNavRafId = requestAnimationFrame(() => {
           _scrollNavRafId = 0;
           updateScrollNavActiveCard(false);
         });
-      }, { passive: true });
+      };
+      edScroll.addEventListener('scroll', onAnyScroll, { passive: true });
+      window.addEventListener('scroll', onAnyScroll, { passive: true });
       document.addEventListener('click', (e) => {
-        if (!e.target.closest('#scrollTopFab')) closeScrollNavJumpMenu();
+        if (!e.target || !e.target.closest || !e.target.closest('#scrollTopFab, #scrollNavJumpMenu')) {
+          closeScrollNavJumpMenu();
+        }
       });
     }
 
@@ -2248,7 +2280,11 @@
     }
 
     function toggleScrollNavJumpMenu(event) {
-      if (event) event.stopPropagation();
+      if (event) {
+        if (typeof event.preventDefault === 'function') event.preventDefault();
+        if (typeof event.stopPropagation === 'function') event.stopPropagation();
+      }
+      bindScrollNavListenerIfNeeded();
       const menu = document.getElementById('scrollNavJumpMenu');
       if (!menu) return;
       if (menu.classList.contains('open')) {
@@ -2297,6 +2333,10 @@
       const activeEl = menu.querySelector('.scroll-nav-jump-item.active');
       if (activeEl) activeEl.scrollIntoView({ block: 'nearest' });
     }
+    window.scrollEditorToEdge = scrollEditorToEdge;
+    window.toggleScrollNavJumpMenu = toggleScrollNavJumpMenu;
+    window.jumpToCardFromCapsule = jumpToCardFromCapsule;
+    window.closeScrollNavJumpMenu = closeScrollNavJumpMenu;
 
     function renderAll() { renderSidebar(); decorateConflictBadgesInSidebar(); renderEditor(); }
 

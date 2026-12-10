@@ -100,7 +100,13 @@
       const row = document.getElementById('row_' + blockId);
       if (!row) return;
       if (window.innerWidth <= TABLET_MAX_W) closeMobileDrawers();
-      row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const edScroll = document.getElementById('editorScroll');
+      if (edScroll && edScroll.contains(row) && (edScroll.scrollHeight - edScroll.clientHeight > 4)) {
+        const targetTop = Math.max(0, edScroll.scrollTop + row.getBoundingClientRect().top - edScroll.getBoundingClientRect().top - 12);
+        edScroll.scrollTo({ top: targetTop, behavior: 'smooth' });
+      } else {
+        row.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
       const card = row.querySelector('.lesson-card');
       if (card) {
         card.classList.add('jump-flash');
@@ -109,6 +115,9 @@
       document.querySelectorAll('.nav-outline-item').forEach(el => {
         el.classList.toggle('active-jump', el.dataset.blockId === blockId);
       });
+      if (typeof updateScrollNavActiveCard === 'function') {
+        setTimeout(() => updateScrollNavActiveCard(false), 320);
+      }
     }
 
     /* ==========================================================================
@@ -634,8 +643,11 @@
       note.progressRatio = Math.min(1, Math.max(0.05, (idx + 1) / Math.max(1, children.length)));
       note.updatedAt = Date.now();
       lastCelebrateNoteKey = `${note.id}:${blockId}`;
-      const pop = document.getElementById('selectionPopover');
-      if (pop) pop.style.display = 'none';
+      if (typeof hideSelectionPopover === 'function') hideSelectionPopover(false);
+      else {
+        const pop = document.getElementById('selectionPopover');
+        if (pop) pop.style.display = 'none';
+      }
       sel.removeAllRanges();
       saveDatabase();
       renderEditor();
@@ -748,8 +760,11 @@
       const blockId = row?.id?.replace('row_', '');
       const note = getActiveNote();
       const blkIdx = note ? note.blocks.findIndex(b => b.id === blockId) : -1;
-      const pop = document.getElementById('selectionPopover');
-      if (pop) pop.style.display = 'none';
+      if (typeof hideSelectionPopover === 'function') hideSelectionPopover(false);
+      else {
+        const pop = document.getElementById('selectionPopover');
+        if (pop) pop.style.display = 'none';
+      }
       if (!note || blkIdx < 0 || !cardContent) {
         showStudioToast('Kartı kesmek için lütfen kart metni içinden bir nokta veya bölüm seçin.', null, null, 3400);
         return;
@@ -1992,8 +2007,11 @@
       boxEl.remove();
       if (parent) parent.normalize();
 
-      const pop = document.getElementById('selectionPopover');
-      if (pop) pop.style.display = 'none';
+      if (typeof hideSelectionPopover === 'function') hideSelectionPopover(false);
+      else {
+        const pop = document.getElementById('selectionPopover');
+        if (pop) pop.style.display = 'none';
+      }
       saveBlockHtml(blockId, extractCleanEditorHtml(cardContent));
       renderEditor();
       showStudioToast(toastText, '↩ Geri Al', () => undoLastAction(), 4000);
@@ -2034,8 +2052,11 @@
         return showLocalNotice('Kutuya alınacak geçerli metin bulunamadı.');
       }
 
-      const pop = document.getElementById('selectionPopover');
-      if (pop) pop.style.display = 'none';
+      if (typeof hideSelectionPopover === 'function') hideSelectionPopover(false);
+      else {
+        const pop = document.getElementById('selectionPopover');
+        if (pop) pop.style.display = 'none';
+      }
       if (sel) sel.removeAllRanges();
       lastInlineBoxSelection = null;
 
@@ -2088,8 +2109,11 @@
         return showLocalNotice('Öncül yapılacak geçerli metin bulunamadı.');
       }
 
-      const pop = document.getElementById('selectionPopover');
-      if (pop) pop.style.display = 'none';
+      if (typeof hideSelectionPopover === 'function') hideSelectionPopover(false);
+      else {
+        const pop = document.getElementById('selectionPopover');
+        if (pop) pop.style.display = 'none';
+      }
       if (sel) sel.removeAllRanges();
       lastInlineBoxSelection = null;
 
@@ -2132,8 +2156,11 @@
       });
       note.updatedAt = Date.now();
 
-      const pop = document.getElementById('selectionPopover');
-      if (pop) pop.style.display = 'none';
+      if (typeof hideSelectionPopover === 'function') hideSelectionPopover(false);
+      else {
+        const pop = document.getElementById('selectionPopover');
+        if (pop) pop.style.display = 'none';
+      }
       saveDatabase();
       renderEditor();
       showStudioToast('⬆️ Öncül kartın bağımsız öncüller alanına taşındı.', '↩ Geri Al', () => undoLastAction(), 4500);

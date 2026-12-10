@@ -510,48 +510,125 @@
        ========================================================================== */
     let selDebounceTimer = null;
     let lastToolRange = null;
+    let suppressedSelectionSig = null;
+    let selToolsExpanded = false;
+    let lastShownSelectionSig = '';
+
+    function getCurrentSelectionSig(sel) {
+      if (!sel || sel.isCollapsed || !sel.rangeCount) return '';
+      const txt = sel.toString().trim();
+      if (!txt) return '';
+      try {
+        const r = sel.getRangeAt(0);
+        return `${txt.slice(0, 120)}|${txt.length}|${r.startOffset}|${r.endOffset}`;
+      } catch {
+        return `${txt.slice(0, 120)}|${txt.length}`;
+      }
+    }
+
     function scheduleSelectionBar(delay = 0) {
       if (selDebounceTimer) clearTimeout(selDebounceTimer);
       selDebounceTimer = setTimeout(showSelectionBarIfNeeded, delay);
     }
-    document.addEventListener('mouseup', () => scheduleSelectionBar(0));
-    document.addEventListener('keyup', () => scheduleSelectionBar(0));
-    document.addEventListener('touchend', () => scheduleSelectionBar(110), { passive: true });
+    document.addEventListener('mouseup', (e) => {
+      if (e.target && e.target.closest && e.target.closest('#selectionPopover, #selToolsTrigger')) return;
+      scheduleSelectionBar(0);
+    });
+    document.addEventListener('keyup', (e) => {
+      if (e.target && e.target.closest && e.target.closest('#selectionPopover, #selToolsTrigger')) return;
+      scheduleSelectionBar(0);
+    });
+    document.addEventListener('touchend', (e) => {
+      if (e.target && e.target.closest && e.target.closest('#selectionPopover, #selToolsTrigger')) return;
+      scheduleSelectionBar(110);
+    }, { passive: true });
     document.addEventListener('selectionchange', () => scheduleSelectionBar(120));
 
-    function hideSelectionPopover() {
+    function hideSelectionPopover(suppressCurrent = false) {
+      if (selDebounceTimer) {
+        clearTimeout(selDebounceTimer);
+        selDebounceTimer = null;
+      }
+      if (suppressCurrent) {
+        const sig = getCurrentSelectionSig(window.getSelection());
+        suppressedSelectionSig = sig || '__suppressed__';
+      }
+      selToolsExpanded = false;
       const pop = document.getElementById('selectionPopover');
       if (pop) pop.style.display = 'none';
+      const trigger = document.getElementById('selToolsTrigger');
+      if (trigger) trigger.style.display = 'none';
     }
+
+    function expandSelectionTools(event) {
+      if (event) {
+        if (typeof event.preventDefault === 'function') event.preventDefault();
+        if (typeof event.stopPropagation === 'function') event.stopPropagation();
+      }
+      selToolsExpanded = true;
+      suppressedSelectionSig = null;
+      const trigger = document.getElementById('selToolsTrigger');
+      if (trigger) trigger.style.display = 'none';
+      const pop = document.getElementById('selectionPopover');
+      if (pop) pop.style.display = 'flex';
+    }
+    window.hideSelectionPopover = hideSelectionPopover;
+    window.expandSelectionTools = expandSelectionTools;
 
     function showSelectionBarIfNeeded() {
       rememberCardCaretIfAny();
       const sel = window.getSelection();
       const pop = document.getElementById('selectionPopover');
+      const trigger = document.getElementById('selToolsTrigger');
       if (!pop) return;
       if (!sel || sel.isCollapsed || !sel.toString().trim()) {
+        suppressedSelectionSig = null;
+        selToolsExpanded = false;
+        lastShownSelectionSig = '';
         pop.style.display = 'none';
+        if (trigger) trigger.style.display = 'none';
         return;
+      }
+      const sig = getCurrentSelectionSig(sel);
+      if (suppressedSelectionSig && sig === suppressedSelectionSig) {
+        pop.style.display = 'none';
+        if (trigger) trigger.style.display = 'none';
+        return;
+      }
+      if (sig !== lastShownSelectionSig) {
+        suppressedSelectionSig = null;
+        selToolsExpanded = false;
+        lastShownSelectionSig = sig;
       }
       const range = sel.getRangeAt(0);
       const anchorNode = range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement;
       const editorArea = anchorNode?.closest?.('.card-content, .premise-text-area, .side-note-body');
       if (!editorArea) {
         pop.style.display = 'none';
+        if (trigger) trigger.style.display = 'none';
         return;
       }
       lastToolRange = range.cloneRange();
       if (typeof rememberInlineBoxSelection === 'function') rememberInlineBoxSelection(range);
-      pop.classList.toggle('in-editable', Boolean(anchorNode?.closest?.('[contenteditable="true"]')));
+      const inEditable = Boolean(anchorNode?.closest?.('[contenteditable="true"]'));
+      pop.classList.toggle('in-editable', inEditable);
 
       const inMainCard = Boolean(anchorNode?.closest?.('.card-content'));
       const subRow = document.getElementById('selPopCardSubTools');
       if (subRow) subRow.style.display = inMainCard ? 'flex' : 'none';
 
       if (isMobileUI() || document.body.classList.contains('touch-ui')) {
+        const isKbOpen = document.body.classList.contains('kb-open');
+        if ((inEditable || isKbOpen) && !selToolsExpanded) {
+          pop.style.display = 'none';
+          if (trigger) trigger.style.display = 'inline-flex';
+          return;
+        }
+        if (trigger) trigger.style.display = 'none';
         pop.style.display = 'flex';
         return;
       }
+      if (trigger) trigger.style.display = 'none';
       const rect = range.getBoundingClientRect();
       pop.style.display = 'flex';
       const popW = pop.offsetWidth || 380;
@@ -629,7 +706,7 @@
         callout.appendChild(body);
       }
 
-      document.getElementById('selectionPopover').style.display = 'none';
+      hideSelectionPopover(false);
       sel.removeAllRanges();
       saveBlockHtml(blockId, extractCleanEditorHtml(cardContent));
       renderEditor();
@@ -682,7 +759,7 @@
         cardContent.appendChild(box);
       }
 
-      document.getElementById('selectionPopover').style.display = 'none';
+      hideSelectionPopover(false);
       if (sel) sel.removeAllRanges();
       if (typeof isReadMode === 'function' && isReadMode()) editingBlockId = blockId;
       saveBlockHtml(blockId, extractCleanEditorHtml(cardContent));
@@ -713,7 +790,7 @@
 
     function triggerInlineImageAtSelection() {
       rememberCardCaretIfAny();
-      document.getElementById('selectionPopover').style.display = 'none';
+      hideSelectionPopover(false);
       const inp = document.getElementById('inlineSelectionImageInput');
       if (inp) inp.click();
     }
@@ -751,7 +828,7 @@
         if (editableEl) pushUndo();
         existing.replaceWith(document.createTextNode(existing.textContent));
         if (editableEl) syncEditableContainer(editableEl);
-        document.getElementById('selectionPopover').style.display = 'none';
+        hideSelectionPopover(false);
         return;
       }
       const range = sel.getRangeAt(0);
@@ -766,7 +843,7 @@
       range.insertNode(span);
       syncEditableContainer(editableEl);
       sel.removeAllRanges();
-      document.getElementById('selectionPopover').style.display = 'none';
+      hideSelectionPopover(false);
       if (Number(db.settings.mathScalePct || 100) === 100) {
         showStudioToast('Formül/çözüm işaretlendi. Sağ paneldeki fx+ düğmesiyle büyütebilirsiniz.');
       }
@@ -863,7 +940,7 @@
       if (activeMultiFilters.size || db.settings.spotlightOn) renderEditor();
       lastToolRange = null;
       sel?.removeAllRanges();
-      document.getElementById('selectionPopover').style.display = 'none';
+      hideSelectionPopover(false);
     }
 
     function removeHighlight() {
@@ -877,7 +954,7 @@
         range = sel.getRangeAt(0);
       }
       if (!range) {
-        document.getElementById('selectionPopover').style.display = 'none';
+        hideSelectionPopover(false);
         return;
       }
       const anchorEl = (range.commonAncestorContainer.nodeType === 1
@@ -902,7 +979,7 @@
         if (activeMultiFilters.size || db.settings.spotlightOn) renderEditor();
       }
       lastToolRange = null;
-      document.getElementById('selectionPopover').style.display = 'none';
+      hideSelectionPopover(false);
     }
 
     function copyAllHighlights() {
