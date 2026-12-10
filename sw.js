@@ -1,4 +1,4 @@
-const CACHE = 'sohbet-okulu-v4.12.1';
+const CACHE = 'sohbet-okulu-v4.13.1';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -13,6 +13,7 @@ const CORE_ASSETS = [
   './js/media-tools.js',
   './js/standalone-export.js',
   './js/import-export.js',
+  './js/feedback.js',
   './word-export/config.js',
   './word-export/sanitizer.js',
   './word-export/math-classifier.js',
@@ -33,11 +34,7 @@ const CDN_ASSETS = [
   'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css',
   'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js',
   'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/mhchem.min.js',
-  'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js',
-  'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
-  'https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js'
+  'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js'
 ];
 
 self.addEventListener('install', e => {
@@ -52,7 +49,12 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(ks => Promise.all(
+        ks
+          // Güncel önbellek dışındakileri ve eski Neon Edition (ne-v*) önbelleklerini temizle
+          .filter(k => k !== CACHE || k.startsWith('ne-v'))
+          .map(k => caches.delete(k))
+      ))
       .then(() => self.clients.claim())
   );
 });

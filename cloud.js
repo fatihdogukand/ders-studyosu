@@ -4,9 +4,12 @@ import {
   getFirestore,
   doc,
   collection,
+  getDoc,
   getDocs,
   getDocsFromServer,
+  addDoc,
   setDoc,
+  updateDoc,
   deleteDoc,
   writeBatch,
   onSnapshot,
@@ -47,7 +50,364 @@ window.isCloudOwnerAccount = isOwnerAccount;
 
 const lastSyncedNoteHashes = new Map();
 const lastCheckedNoteStamps = new Map();
+const lastObservedNoteStamps = new Map();
 let lastSyncedMetaHash = '';
+
+/* ==========================================================================
+   İÇERİK-ADRESLİ GÖRSEL BULUT SENKRONU (users/{uid}/assets)
+   ========================================================================== */
+const ASSET_CHUNK_CHARS = 550000;
+const CLOUD_UPLOADED_ASSETS_KEY = 'cloud_uploaded_assets';
+const PENDING_SYNC_IDB_KEY = 'pending_sync';
+const PENDING_SYNC_LS_FALLBACK = 'so_pending_sync_v1';
+
+let uploadedAssetHashesCache = null;
+const inFlightAssetUploads = new Map();
+const inFlightAssetDownloads = new Map();
+
+async function getUploadedAssetSet() {
+  if (uploadedAssetHashesCache) return uploadedAssetHashesCache;
+  try {
+    const saved = typeof window.idbGetStateKey === 'function'
+      ? await window.idbGetStateKey(CLOUD_UPLOADED_ASSETS_KEY)
+      : null;
+    uploadedAssetHashesCache = new Set(Array.isArray(saved) ? saved : []);
+  } catch (_) {
+    uploadedAssetHashesCache = new Set();
+  }
+  return uploadedAssetHashesCache;
+}
+
+async function markAssetUploaded(hash) {
+  if (!hash) return;
+  const set = await getUploadedAssetSet();
+  if (set.has(hash)) return;
+  set.add(hash);
+  try {
+    if (typeof window.idbSetStateKey === 'function') {
+      await window.idbSetStateKey(CLOUD_UPLOADED_ASSETS_KEY, [...set].slice(-2000));
+    }
+  } catch (_) {}
+}
+
+async function uploadAssetIfNeeded(uid, hash) {
+  if (!hash || !uid || !window.soAssets) return false;
+  const set = await getUploadedAssetSet();
+  if (set.has(hash)) return true;
+  if (inFlightAssetUploads.has(hash)) return inFlightAssetUploads.get(hash);
+
+  const task = (async () => {
+    const row = await window.soAssets.getAssetRecord(hash);
+    if (!row || !row.blob) return false;
+
+    const assetsCol = collection(dbCloud, 'users', uid, 'assets');
+    const headerRef = doc(assetsCol, hash);
+    const existing = await getDoc(headerRef);
+    if (existing.exists()) {
+      await markAssetUploaded(hash);
+      return true;
+    }
+
+    const urlStr = await window.soAssets.blobToDataUrl(row.blob);
+    const baseMeta = {
+      hash,
+      mime: row.mime || row.blob.type || 'image/jpeg',
+      width: Number(row.width || 0),
+      height: Number(row.height || 0),
+      bytes: Number(row.bytes || row.blob.size || 0),
+      createdAt: Number(row.createdAt || Date.now())
+    };
+
+    if (urlStr.length <= ASSET_CHUNK_CHARS) {
+      await setDoc(headerRef, {
+        ...baseMeta,
+        chunkCount: 0,
+        contentStr: urlStr
+      });
+    } else {
+      const chunks = [];
+      for (let i = 0; i < urlStr.length; i += ASSET_CHUNK_CHARS) {
+        chunks.push(urlStr.slice(i, i + ASSET_CHUNK_CHARS));
+      }
+      const batch = writeBatch(dbCloud);
+      batch.set(headerRef, { ...baseMeta, chunkCount: chunks.length });
+      chunks.forEach((chunkStr, idx) => {
+        batch.set(doc(assetsCol, `${hash}_c${idx}`), {
+          assetHash: hash,
+          chunkIndex: idx,
+          contentStr: chunkStr
+        });
+      });
+      await batch.commit();
+    }
+
+    await markAssetUploaded(hash);
+    return true;
+  })();
+
+  inFlightAssetUploads.set(hash, task);
+  try {
+    return await task;
+  } finally {
+    inFlightAssetUploads.delete(hash);
+  }
+}
+
+async function downloadAssetIfMissing(uid, hash) {
+  if (!hash || !uid || !window.soAssets) return false;
+  const existingLocal = await window.soAssets.getAssetRecord(hash);
+  if (existingLocal && existingLocal.blob) return true;
+  if (inFlightAssetDownloads.has(hash)) return inFlightAssetDownloads.get(hash);
+
+  const task = (async () => {
+    const assetsCol = collection(dbCloud, 'users', uid, 'assets');
+    const headerSnap = await getDoc(doc(assetsCol, hash));
+    if (!headerSnap.exists()) return false;
+
+    const info = headerSnap.data();
+    let fullUrl = info.contentStr || '';
+    const chunkCount = Number(info.chunkCount || 0);
+
+    if (!fullUrl && chunkCount > 0) {
+      const chunkPromises = [];
+      for (let i = 0; i < chunkCount; i++) {
+        chunkPromises.push(getDoc(doc(assetsCol, `${hash}_c${i}`)));
+      }
+      const snaps = await Promise.all(chunkPromises);
+      const parts = [];
+      for (const s of snaps) {
+        if (!s.exists()) return false;
+        parts.push(s.data()?.contentStr || '');
+      }
+      fullUrl = parts.join('');
+    }
+
+    if (!fullUrl) return false;
+    const blob = window.soAssets.dataUrlToBlob(fullUrl);
+    if (!blob) return false;
+
+    await window.soAssets.putAssetRecordWithHash(hash, blob, {
+      mime: info.mime || blob.type,
+      width: info.width,
+      height: info.height,
+      createdAt: info.createdAt
+    });
+    await markAssetUploaded(hash);
+    window.hydrateAssetHashInDom?.(hash);
+    return true;
+  })();
+
+  inFlightAssetDownloads.set(hash, task);
+  try {
+    return await task;
+  } finally {
+    inFlightAssetDownloads.delete(hash);
+  }
+}
+
+window.downloadCloudAssetIfMissing = (hash) => {
+  if (!currentUser || !hash) return Promise.resolve(false);
+  return downloadAssetIfMissing(currentUser.uid, hash);
+};
+
+async function uploadAssetsForNote(uid, note) {
+  if (!uid || !note || typeof window.extractAssetHashesFromNote !== 'function') return;
+  const hashes = [...window.extractAssetHashesFromNote(note)];
+  if (!hashes.length) return;
+  const CONCURRENCY = 4;
+  for (let i = 0; i < hashes.length; i += CONCURRENCY) {
+    const slice = hashes.slice(i, i + CONCURRENCY);
+    await Promise.all(slice.map((h) => uploadAssetIfNeeded(uid, h)));
+  }
+}
+
+async function ensureLocalAssetsForNotes(uid, notes, priorityNoteId = null) {
+  if (!uid || !Array.isArray(notes) || !notes.length || typeof window.extractAssetHashesFromNote !== 'function') return;
+  const ordered = priorityNoteId
+    ? [...notes].sort((a, b) => (a?.id === priorityNoteId ? -1 : (b?.id === priorityNoteId ? 1 : 0)))
+    : notes;
+  const needed = new Set();
+  for (const n of ordered) {
+    for (const h of window.extractAssetHashesFromNote(n)) needed.add(h);
+  }
+  if (!needed.size) return;
+  const list = [...needed];
+  const CONCURRENCY = 4;
+  for (let i = 0; i < list.length; i += CONCURRENCY) {
+    const slice = list.slice(i, i + CONCURRENCY);
+    await Promise.all(slice.map((h) => downloadAssetIfMissing(uid, h).catch(() => false)));
+  }
+}
+
+/* ==========================================================================
+   ÇEVRİMDIŞI SENKRON KUYRUĞU (IndexedDB state -> pending_sync)
+   ========================================================================== */
+let pendingSyncQueue = { noteIds: [], deletedNoteIds: [], metaDirty: false, updatedAt: 0 };
+let pendingSyncLoaded = false;
+let pendingSyncSaveTimer = null;
+let isDrainingPendingQueue = false;
+
+function computeFastNoteStamp(note) {
+  if (!note) return '';
+  const trailSig = Array.isArray(note.folderTrail)
+    ? note.folderTrail.map(t => `${t.id}:${t.name}:${t.parentId || ''}:${t.order ?? ''}`).join('>')
+    : '';
+  return `${note.updatedAt || 0}|${note.folderId || ''}|${note.pinned ? 1 : 0}|${note.order ?? ''}|${note.title || ''}|${note.progressBlockId || ''}|${note.progressRatio || 0}|${(note.blocks || []).length}|${trailSig}`;
+}
+
+function normalizePendingQueue(raw) {
+  const noteIds = Array.isArray(raw?.noteIds) ? [...new Set(raw.noteIds.filter(Boolean).map(String))] : [];
+  const deletedNoteIds = Array.isArray(raw?.deletedNoteIds) ? [...new Set(raw.deletedNoteIds.filter(Boolean).map(String))] : [];
+  return {
+    noteIds,
+    deletedNoteIds,
+    metaDirty: Boolean(raw?.metaDirty),
+    updatedAt: Number(raw?.updatedAt || 0)
+  };
+}
+
+async function loadPendingSyncQueue() {
+  if (pendingSyncLoaded) return pendingSyncQueue;
+  let stored = null;
+  try {
+    if (typeof window.idbGetStateKey === 'function') {
+      stored = await window.idbGetStateKey(PENDING_SYNC_IDB_KEY);
+    }
+  } catch (_) {}
+  if (!stored) {
+    try {
+      const rawLs = localStorage.getItem(PENDING_SYNC_LS_FALLBACK);
+      if (rawLs) stored = JSON.parse(rawLs);
+    } catch (_) {}
+  }
+  if (stored && typeof stored === 'object') {
+    const loaded = normalizePendingQueue(stored);
+    pendingSyncQueue = {
+      noteIds: [...new Set([...loaded.noteIds, ...pendingSyncQueue.noteIds])],
+      deletedNoteIds: [...new Set([...loaded.deletedNoteIds, ...pendingSyncQueue.deletedNoteIds])],
+      metaDirty: Boolean(loaded.metaDirty || pendingSyncQueue.metaDirty),
+      updatedAt: Math.max(loaded.updatedAt, pendingSyncQueue.updatedAt)
+    };
+  }
+  pendingSyncLoaded = true;
+  return pendingSyncQueue;
+}
+
+async function persistPendingSyncQueueNow() {
+  if (pendingSyncSaveTimer) {
+    clearTimeout(pendingSyncSaveTimer);
+    pendingSyncSaveTimer = null;
+  }
+  const snapshot = normalizePendingQueue(pendingSyncQueue);
+  pendingSyncQueue = snapshot;
+  try {
+    if (typeof window.idbSetStateKey === 'function') {
+      await window.idbSetStateKey(PENDING_SYNC_IDB_KEY, snapshot);
+    }
+  } catch (_) {}
+  try {
+    if (snapshot.noteIds.length || snapshot.deletedNoteIds.length || snapshot.metaDirty) {
+      localStorage.setItem(PENDING_SYNC_LS_FALLBACK, JSON.stringify(snapshot));
+    } else {
+      localStorage.removeItem(PENDING_SYNC_LS_FALLBACK);
+    }
+  } catch (_) {}
+}
+
+function schedulePersistPendingSyncQueue() {
+  if (pendingSyncSaveTimer) clearTimeout(pendingSyncSaveTimer);
+  pendingSyncSaveTimer = setTimeout(() => { persistPendingSyncQueueNow(); }, 120);
+}
+
+function enqueuePendingNoteId(noteId) {
+  if (!noteId) return;
+  const id = String(noteId);
+  if (!pendingSyncQueue.noteIds.includes(id)) pendingSyncQueue.noteIds.push(id);
+  pendingSyncQueue.deletedNoteIds = pendingSyncQueue.deletedNoteIds.filter(d => d !== id);
+  pendingSyncQueue.metaDirty = true;
+  pendingSyncQueue.updatedAt = Date.now();
+}
+
+function enqueuePendingDeletedNoteId(noteId) {
+  if (!noteId) return;
+  const id = String(noteId);
+  if (!pendingSyncQueue.deletedNoteIds.includes(id)) pendingSyncQueue.deletedNoteIds.push(id);
+  pendingSyncQueue.noteIds = pendingSyncQueue.noteIds.filter(n => n !== id);
+  pendingSyncQueue.metaDirty = true;
+  pendingSyncQueue.updatedAt = Date.now();
+}
+
+let observedStampsInitialized = false;
+
+function recordLocalChangesToPendingQueue(localDb) {
+  if (!localDb || !Array.isArray(localDb.notes)) return;
+  const currentIds = new Set();
+  const now = Date.now();
+  for (const note of localDb.notes) {
+    if (!note || !note.id) continue;
+    currentIds.add(note.id);
+    const stamp = computeFastNoteStamp(note);
+    if (!observedStampsInitialized) {
+      lastObservedNoteStamps.set(note.id, stamp);
+      if (note.id === localDb.activeNoteId || (now - Number(note.updatedAt || 0)) < 15000) {
+        enqueuePendingNoteId(note.id);
+      }
+    } else if (lastObservedNoteStamps.get(note.id) !== stamp) {
+      lastObservedNoteStamps.set(note.id, stamp);
+      enqueuePendingNoteId(note.id);
+    }
+  }
+  observedStampsInitialized = true;
+  for (const [delId] of Object.entries(localDb.deletedNoteIds || {})) {
+    if (delId && !currentIds.has(delId)) {
+      lastObservedNoteStamps.delete(delId);
+      if (!pendingSyncQueue.deletedNoteIds.includes(delId)) {
+        enqueuePendingDeletedNoteId(delId);
+      }
+    }
+  }
+  pendingSyncQueue.metaDirty = true;
+  pendingSyncQueue.updatedAt = now;
+  schedulePersistPendingSyncQueue();
+}
+
+function snapshotObservedStamps(localDb) {
+  if (!localDb || !Array.isArray(localDb.notes)) return;
+  lastObservedNoteStamps.clear();
+  for (const note of localDb.notes) {
+    if (note && note.id) lastObservedNoteStamps.set(note.id, computeFastNoteStamp(note));
+  }
+  observedStampsInitialized = true;
+}
+
+window.getPendingSyncCount = () => (
+  (pendingSyncQueue.noteIds?.length || 0) +
+  (pendingSyncQueue.deletedNoteIds?.length || 0) +
+  (pendingSyncQueue.metaDirty ? 1 : 0)
+);
+
+function initPendingSyncOnReady() {
+  const start = async () => {
+    const initialDb = typeof window.waitForAppDbReady === 'function'
+      ? await window.waitForAppDbReady()
+      : window.getAppDb?.();
+    await loadPendingSyncQueue();
+    if (!observedStampsInitialized) snapshotObservedStamps(initialDb);
+  };
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', () => { start().catch(() => {}); }, { once: true });
+  } else {
+    start().catch(() => {});
+  }
+}
+initPendingSyncOnReady();
+
+window.addEventListener('pagehide', () => {
+  if (pendingSyncSaveTimer) persistPendingSyncQueueNow();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && pendingSyncSaveTimer) persistPendingSyncQueueNow();
+});
 
 function isSeedWelcomeNote(note) {
   if (!note) return false;
@@ -298,7 +658,7 @@ window.signOutGoogle = logoutGoogle;
 
 function buildMetaPayload(localDb) {
   return {
-    version: localDb.version || '4.12.1',
+    version: localDb.version || '4.13.1',
     folders: Array.isArray(localDb.folders) ? localDb.folders : [],
     foldersUpdatedAt: Number(localDb.foldersUpdatedAt || localDb.updatedAt || 0),
     deletedFolderIds: (localDb.deletedFolderIds && typeof localDb.deletedFolderIds === 'object') ? localDb.deletedFolderIds : {},
@@ -523,57 +883,172 @@ onAuthStateChanged(auth, (user) => {
       isApplyingRemote = true;
       window.setAppDb?.(mergedDb);
       isApplyingRemote = false;
+      snapshotObservedStamps(window.getAppDb?.() || mergedDb);
     }
 
-    checkDailyDriveBackup(window.getAppDb?.() || mergedDb);
+    // Uzaktan gelen notlardaki içerik-adresli görselleri arka planda indirip hydrate et
+    const currentDbAfterMerge = window.getAppDb?.() || mergedDb;
+    ensureLocalAssetsForNotes(user.uid, currentDbAfterMerge.notes || [], currentDbAfterMerge.activeNoteId).catch(() => {});
+
+    // Çevrimdışıyken biriken (tarayıcı kapanıp açılsa bile IDB'de saklanan) değişiklikleri sırayla gönder
+    if (!fromCache && navigator.onLine) {
+      drainPendingSyncQueue().catch(() => {});
+    }
+
+    checkDailyDriveBackup(currentDbAfterMerge);
   });
 });
 
+async function syncSingleNoteToCloud(dataCol, uid, note, localDb) {
+  if (!note || !note.id) return true;
+  let serializedNote = JSON.stringify(note);
+  let noteBytes = serializedNote.length > 450000 ? new Blob([serializedNote]).size : serializedNote.length;
+
+  // 900 KB sınırına yaklaşan notlardaki data:image görsellerini otomatik olarak içerik-adresli assets deposuna ayır
+  if (noteBytes >= 880 * 1024 && serializedNote.includes('data:image/') && typeof window.offloadDataImagesInNote === 'function') {
+    const offRes = await window.offloadDataImagesInNote(note);
+    if (offRes.changedCount > 0) {
+      note.updatedAt = Date.now();
+      serializedNote = JSON.stringify(note);
+      noteBytes = serializedNote.length > 450000 ? new Blob([serializedNote]).size : serializedNote.length;
+      if (localDb && typeof window.idbSetStateKey === 'function') {
+        window.idbSetStateKey('master_db', localDb).catch(() => {});
+      }
+      if (localDb?.activeNoteId === note.id) {
+        const ed = document.getElementById('editorContainer');
+        if (ed) window.hydrateAssetsInElement?.(ed);
+      }
+    }
+  }
+
+  // Not içindeki içerik-adresli görselleri (data-asset) önce users/{uid}/assets altına yükle
+  await uploadAssetsForNote(uid, note);
+
+  if (noteBytes > 980 * 1024) {
+    const warnMsg = `"${note.title || 'Adsız Not'}" notu metin boyutuyla 1 MB Firestore belge sınırını aşıyor (${Math.round(noteBytes / 1024)} KB) ve buluta gönderilemedi.`;
+    console.warn(warnMsg);
+    window.onCloudSyncStatus?.({ type: 'warn', code: 'note_too_large', noteId: note.id, message: warnMsg });
+    return false;
+  }
+
+  const h = fastHash(serializedNote);
+  if (lastSyncedNoteHashes.get(note.id) !== h) {
+    await setDoc(doc(dataCol, 'note_' + note.id), JSON.parse(serializedNote));
+    lastSyncedNoteHashes.set(note.id, h);
+  }
+  const stamp = computeFastNoteStamp(note);
+  lastCheckedNoteStamps.set(note.id, stamp);
+  lastObservedNoteStamps.set(note.id, stamp);
+  return true;
+}
+
+async function drainPendingSyncQueue() {
+  if (isDrainingPendingQueue || !navigator.onLine || !currentUser || isApplyingRemote || !hasInitialServerSnapshot) return;
+  await loadPendingSyncQueue();
+  if (!pendingSyncQueue.noteIds.length && !pendingSyncQueue.deletedNoteIds.length && !pendingSyncQueue.metaDirty) return;
+
+  const localDb = window.getAppDb?.();
+  if (!localDb || (lastSyncedNoteHashes.size === 0 && isSeedOnlyDb(localDb))) return;
+
+  isDrainingPendingQueue = true;
+  try {
+    window.ensureFolderTrailsSynced?.();
+    const dataCol = collection(dbCloud, 'users', currentUser.uid, 'data');
+    const notesById = new Map((localDb.notes || []).filter(n => n && n.id).map(n => [n.id, n]));
+
+    // 1. Bekleyen notları sırayla buluta gönder
+    const queuedNotes = [...pendingSyncQueue.noteIds];
+    for (const noteId of queuedNotes) {
+      if (!navigator.onLine) break;
+      const note = notesById.get(noteId);
+      if (note) {
+        await syncSingleNoteToCloud(dataCol, currentUser.uid, note, localDb);
+      }
+      pendingSyncQueue.noteIds = pendingSyncQueue.noteIds.filter(id => id !== noteId);
+      await persistPendingSyncQueueNow();
+    }
+
+    // 2. Bekleyen silme işlemlerini sırayla buluta uygula
+    const queuedDeletes = [...pendingSyncQueue.deletedNoteIds];
+    for (const delId of queuedDeletes) {
+      if (!navigator.onLine) break;
+      if (!notesById.has(delId)) {
+        await deleteDoc(doc(dataCol, 'note_' + delId));
+        lastSyncedNoteHashes.delete(delId);
+        lastCheckedNoteStamps.delete(delId);
+      }
+      pendingSyncQueue.deletedNoteIds = pendingSyncQueue.deletedNoteIds.filter(id => id !== delId);
+      await persistPendingSyncQueueNow();
+    }
+
+    // 3. Üst veriyi (klasörler, ayarlar, sıra) gönder
+    if (pendingSyncQueue.metaDirty && navigator.onLine) {
+      localDb.updatedAt = Math.max(Number(localDb.updatedAt || 0), Date.now());
+      const metaPayload = buildMetaPayload(localDb);
+      const metaHash = fastHash(JSON.stringify(metaPayload));
+      if (lastSyncedMetaHash !== metaHash) {
+        await setDoc(doc(dataCol, 'meta'), metaPayload);
+        lastSyncedMetaHash = metaHash;
+      }
+      pendingSyncQueue.metaDirty = false;
+      await persistPendingSyncQueueNow();
+    }
+  } catch (e) {
+    console.warn('Çevrimdışı senkron kuyruğu bağlantı bekliyor:', e);
+    await persistPendingSyncQueueNow();
+  } finally {
+    isDrainingPendingQueue = false;
+  }
+}
+window.flushPendingSyncQueue = drainPendingSyncQueue;
+
+window.addEventListener('online', () => {
+  setTimeout(() => {
+    drainPendingSyncQueue().catch(() => {});
+  }, 800);
+});
+
 async function flushCloudSync(localDb) {
-  if (!currentUser || isApplyingRemote || !localDb || !hasInitialServerSnapshot) return;
+  if (!localDb || isApplyingRemote) return;
+  await loadPendingSyncQueue();
+  recordLocalChangesToPendingQueue(localDb);
+  if (!navigator.onLine || !currentUser || !hasInitialServerSnapshot) {
+    await persistPendingSyncQueueNow();
+    return;
+  }
   if (lastSyncedNoteHashes.size === 0 && isSeedOnlyDb(localDb)) return;
   try {
     window.ensureFolderTrailsSynced?.();
     const dataCol = collection(dbCloud, 'users', currentUser.uid, 'data');
     const currentNoteIds = new Set();
 
-    // Yalnızca damgası değişen veya yeni eklenen notları serileştir ve buluta gönder (sıfır gereksiz CPU yükü)
+    // Yalnızca damgası değişen, yeni eklenen veya pending_sync kuyruğundaki notları serileştir ve gönder
     for (const note of (localDb.notes || [])) {
       if (!note || !note.id) continue;
       currentNoteIds.add(note.id);
-      const trailSig = Array.isArray(note.folderTrail)
-        ? note.folderTrail.map(t => `${t.id}:${t.name}:${t.parentId || ''}:${t.order ?? ''}`).join('>')
-        : '';
-      const stamp = `${note.updatedAt || 0}|${note.folderId || ''}|${note.pinned ? 1 : 0}|${note.order ?? ''}|${note.title || ''}|${note.progressBlockId || ''}|${note.progressRatio || 0}|${trailSig}`;
-      if (lastCheckedNoteStamps.get(note.id) === stamp && lastSyncedNoteHashes.has(note.id)) {
+      const stamp = computeFastNoteStamp(note);
+      const inQueue = pendingSyncQueue.noteIds.includes(note.id);
+      if (!inQueue && lastCheckedNoteStamps.get(note.id) === stamp && lastSyncedNoteHashes.has(note.id)) {
         continue;
       }
-
-      const serializedNote = JSON.stringify(note);
-      const noteBytes = serializedNote.length > 450000 ? new Blob([serializedNote]).size : serializedNote.length;
-
-      if (noteBytes > 980 * 1024) {
-        const warnMsg = `"${note.title || 'Adsız Not'}" notu 1 MB Firestore belge sınırına ulaştı (${Math.round(noteBytes / 1024)} KB) ve buluta gönderilemedi.`;
-        console.warn(warnMsg);
-        window.onCloudSyncStatus?.({ type: 'warn', code: 'note_too_large', noteId: note.id, message: warnMsg });
-        continue;
+      await syncSingleNoteToCloud(dataCol, currentUser.uid, note, localDb);
+      if (inQueue) {
+        pendingSyncQueue.noteIds = pendingSyncQueue.noteIds.filter(id => id !== note.id);
       }
-
-      const h = fastHash(serializedNote);
-      if (lastSyncedNoteHashes.get(note.id) !== h) {
-        await setDoc(doc(dataCol, 'note_' + note.id), JSON.parse(serializedNote));
-        lastSyncedNoteHashes.set(note.id, h);
-      }
-      lastCheckedNoteStamps.set(note.id, stamp);
     }
 
-    // Silinen notları buluttan kaldır (hem önbellekteki hem deletedNoteIds listesindeki)
-    const delIdsToPurge = new Set([...lastSyncedNoteHashes.keys(), ...Object.keys(localDb.deletedNoteIds || {})]);
+    // Silinen notları buluttan kaldır (hem önbellekteki hem deletedNoteIds hem de pending_sync listesindeki)
+    const delIdsToPurge = new Set([
+      ...lastSyncedNoteHashes.keys(),
+      ...Object.keys(localDb.deletedNoteIds || {}),
+      ...pendingSyncQueue.deletedNoteIds
+    ]);
     for (const prevId of delIdsToPurge) {
       if (!currentNoteIds.has(prevId)) {
         await deleteDoc(doc(dataCol, 'note_' + prevId)).catch(() => {});
         lastSyncedNoteHashes.delete(prevId);
         lastCheckedNoteStamps.delete(prevId);
+        pendingSyncQueue.deletedNoteIds = pendingSyncQueue.deletedNoteIds.filter(id => id !== prevId);
       }
     }
 
@@ -585,13 +1060,21 @@ async function flushCloudSync(localDb) {
       await setDoc(doc(dataCol, 'meta'), metaPayload);
       lastSyncedMetaHash = metaHash;
     }
+    pendingSyncQueue.metaDirty = false;
+    await persistPendingSyncQueueNow();
   } catch (e) {
     console.warn('Offline kuyruğunda bekliyor:', e);
+    await persistPendingSyncQueueNow();
   }
 }
 
 window.syncToCloud = (localDb, opts = {}) => {
-  if (!currentUser || isApplyingRemote || !localDb || !hasInitialServerSnapshot) return;
+  if (isApplyingRemote || !localDb) return;
+  recordLocalChangesToPendingQueue(localDb);
+  if (!navigator.onLine || !currentUser || !hasInitialServerSnapshot) {
+    if (opts && opts.immediate) persistPendingSyncQueueNow();
+    return;
+  }
   if (opts && opts.immediate) {
     if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
     return flushCloudSync(localDb);
@@ -679,6 +1162,7 @@ window.recoverCloudNotes = async () => {
     window.setAppDb?.(nextDb);
     isApplyingRemote = false;
     hasInitialServerSnapshot = true;
+    ensureLocalAssetsForNotes(currentUser.uid, restoredNotes, nextDb.activeNoteId).catch(() => {});
     await flushCloudSync(window.getAppDb?.() || nextDb);
 
     notifyCloudUI(`Buluttan ${foundMap.size} not bulundu; toplam ${restoredNotes.length} not ve klasörleri geri yüklendi!`);
@@ -801,6 +1285,7 @@ window.restoreCloudSnapshot = async (snapId) => {
   window.setAppDb?.(nextDb);
   isApplyingRemote = false;
   hasInitialServerSnapshot = true;
+  ensureLocalAssetsForNotes(currentUser.uid, restoredNotes, nextDb.activeNoteId).catch(() => {});
   await flushCloudSync(window.getAppDb?.() || nextDb);
   return true;
 };
@@ -820,11 +1305,17 @@ window.deleteCloudSnapshot = async (snapId) => {
 };
 
 window.deleteCloudNoteImmediately = async (note) => {
-  if (!currentUser || !note || !note.id) return false;
+  if (!note || !note.id) return false;
+  if (!currentUser || !navigator.onLine) {
+    enqueuePendingDeletedNoteId(note.id);
+    await persistPendingSyncQueueNow();
+    return false;
+  }
   try {
     const dataCol = collection(dbCloud, 'users', currentUser.uid, 'data');
     lastSyncedNoteHashes.delete(note.id);
     lastCheckedNoteStamps.delete(note.id);
+    lastObservedNoteStamps.delete(note.id);
     const batch = writeBatch(dbCloud);
     batch.delete(doc(dataCol, 'note_' + note.id));
 
@@ -855,9 +1346,14 @@ window.deleteCloudNoteImmediately = async (note) => {
       lastSyncedMetaHash = fastHash(JSON.stringify(metaPayload));
     }
     await batch.commit();
+    pendingSyncQueue.deletedNoteIds = pendingSyncQueue.deletedNoteIds.filter(id => id !== note.id);
+    pendingSyncQueue.noteIds = pendingSyncQueue.noteIds.filter(id => id !== note.id);
+    await persistPendingSyncQueueNow();
     return movedToTrash;
   } catch (err) {
-    console.warn('Anlık not silme bulut hatası:', err);
+    console.warn('Anlık not silme bulut hatası, çevrimdışı kuyruğa alındı:', err);
+    enqueuePendingDeletedNoteId(note.id);
+    await persistPendingSyncQueueNow();
     return false;
   }
 };
@@ -910,6 +1406,7 @@ window.restoreCloudTrashNote = async (noteId) => {
   window.setAppDb?.(nextDb);
   isApplyingRemote = false;
   hasInitialServerSnapshot = true;
+  ensureLocalAssetsForNotes(currentUser.uid, [target], target.id).catch(() => {});
   await deleteDoc(doc(dataCol, 'trash_' + noteId));
   await flushCloudSync(window.getAppDb?.() || nextDb);
   return true;
@@ -942,10 +1439,13 @@ async function checkDailyDriveBackup(data) {
       folderId = fRes.id;
     }
 
+    const drivePayload = typeof window.inlineAssetsInDb === 'function'
+      ? await window.inlineAssetsInDb(data).catch(() => data)
+      : data;
     const meta = { name: `DersStudyosu_Yedek_${today}.json`, parents: [folderId] };
     const form = new FormData();
     form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
-    form.append('file', new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    form.append('file', new Blob([JSON.stringify(drivePayload, null, 2)], { type: 'application/json' }));
 
     const up = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
       method: 'POST',
@@ -957,3 +1457,104 @@ async function checkDailyDriveBackup(data) {
     console.warn('Drive yedekleme atlandı:', e);
   }
 }
+
+/* ===== KULLANICI GERİ BİLDİRİM / RAPORLAMA (feedback_reports) ===== */
+const FEEDBACK_COLLECTION = 'feedback_reports';
+const VALID_FEEDBACK_CATEGORIES = new Set(['bug', 'missing', 'idea']);
+
+function getShortUserAgent() {
+  const ua = navigator.userAgent || '';
+  let os = 'Bilinmeyen OS';
+  if (/Android/i.test(ua)) os = 'Android';
+  else if (/iPhone|iPad|iPod/i.test(ua)) os = 'iOS';
+  else if (/Windows/i.test(ua)) os = 'Windows';
+  else if (/Mac OS X|Macintosh/i.test(ua)) os = 'macOS';
+  else if (/Linux/i.test(ua)) os = 'Linux';
+
+  let browser = 'Tarayıcı';
+  if (/Edg\//i.test(ua)) browser = 'Edge';
+  else if (/OPR\/|Opera/i.test(ua)) browser = 'Opera';
+  else if (/Firefox\//i.test(ua)) browser = 'Firefox';
+  else if (/Chrome\/|CriOS/i.test(ua)) browser = 'Chrome';
+  else if (/Safari\//i.test(ua)) browser = 'Safari';
+
+  return `${os} · ${browser}`;
+}
+
+function normalizeTimestampMs(val) {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (val && typeof val.toMillis === 'function') return val.toMillis();
+  if (typeof val === 'string') {
+    const parsed = Date.parse(val);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return 0;
+}
+
+window.submitFeedbackReport = async ({ category = 'bug', title = '', message = '' } = {}) => {
+  const cleanTitle = String(title || '').trim().slice(0, 160);
+  const cleanMessage = String(message || '').trim().slice(0, 4000);
+  if (!cleanTitle || !cleanMessage) {
+    return { ok: false, error: 'Başlık ve detay alanları zorunludur.' };
+  }
+  const cleanCategory = VALID_FEEDBACK_CATEGORIES.has(category) ? category : 'bug';
+  const payload = {
+    category: cleanCategory,
+    title: cleanTitle,
+    message: cleanMessage,
+    status: 'open',
+    createdAt: Date.now(),
+    appVersion: window.getAppDb?.()?.version || '4.13.1',
+    viewport: `${window.innerWidth || 0}x${window.innerHeight || 0}`,
+    userAgentShort: getShortUserAgent(),
+    senderEmail: currentUser?.email || 'anonim'
+  };
+  const colRef = collection(dbCloud, FEEDBACK_COLLECTION);
+  const docRef = await addDoc(colRef, payload);
+  return { ok: true, id: docRef.id };
+};
+
+window.listFeedbackReports = async () => {
+  if (!isOwnerAccount()) return [];
+  const colRef = collection(dbCloud, FEEDBACK_COLLECTION);
+  let snap;
+  try {
+    snap = await getDocsFromServer(colRef);
+  } catch (_) {
+    snap = await getDocs(colRef);
+  }
+  const items = [];
+  snap.forEach((docSnap) => {
+    const data = docSnap.data() || {};
+    items.push({
+      id: docSnap.id,
+      category: VALID_FEEDBACK_CATEGORIES.has(data.category) ? data.category : 'bug',
+      title: String(data.title || ''),
+      message: String(data.message || ''),
+      status: data.status === 'done' ? 'done' : 'open',
+      createdAt: normalizeTimestampMs(data.createdAt),
+      appVersion: String(data.appVersion || ''),
+      viewport: String(data.viewport || ''),
+      userAgentShort: String(data.userAgentShort || ''),
+      senderEmail: String(data.senderEmail || 'anonim')
+    });
+  });
+  items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  return items;
+};
+
+window.updateFeedbackReportStatus = async (id, status) => {
+  if (!isOwnerAccount() || !id) return false;
+  const nextStatus = status === 'done' ? 'done' : 'open';
+  await updateDoc(doc(dbCloud, FEEDBACK_COLLECTION, String(id)), {
+    status: nextStatus,
+    updatedAt: Date.now()
+  });
+  return true;
+};
+
+window.deleteFeedbackReport = async (id) => {
+  if (!isOwnerAccount() || !id) return false;
+  await deleteDoc(doc(dbCloud, FEEDBACK_COLLECTION, String(id)));
+  return true;
+};

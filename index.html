@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143528" />
-  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.12.1</title>
+  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.13.1</title>
 
   <!-- 8 Eğitim & Okuma Yazı Tipi (Offline'da sistem fontlarına sorunsuz düşer) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -17,10 +17,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/mhchem.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 
-  <!-- JSZip, PDF.js, Mammoth.js -->
-  <script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+  <!-- JSZip, PDF.js ve Mammoth.js açılışta değil, yalnızca ZIP/PDF/DOCX işleminde tembel yüklenir (ensureLazyLib) -->
 
   <link rel="stylesheet" href="./styles.css" />
 </head>
@@ -40,7 +37,7 @@
           </div>
           <div>
             <div class="brand-title">Sohbet Okulu</div>
-            <div class="brand-sub">Ders stüdyosu · v4.12.1</div>
+            <div class="brand-sub">Ders stüdyosu · v4.13.1</div>
           </div>
         </div>
         <button class="sidebar-collapse-icon" onclick="toggleSidebar()" title="Sol Paneli Daralt">◧</button>
@@ -96,6 +93,7 @@
           <button class="sb-footer-link" onclick="openTransferModal()">⇄ Aktarım araçları (.html / .pdf / .docx)</button>
           <button class="sb-footer-link" onclick="openWordExportModal()">📘 Humanize Word &amp; OMML (.docx)</button>
           <button class="sb-footer-link" onclick="openBackupModal()">⚙ Yedek ve sürüm notları</button>
+          <button class="sb-footer-link" id="btnOpenFeedbackModal" onclick="openFeedbackModal()" title="Hata, eksik veya öneri bildir">🐞 Raporla</button>
 
           <div class="account-bottom-card">
             <div class="user-status-info">
@@ -285,10 +283,10 @@
               <button class="stepper-btn" onclick="stepZoomPct(10)" title="Yakınlaştır">🔍+</button>
             </div>
 
-            <div class="font-stepper-box" title="Normal metni bozmadan yalnızca KaTeX formülleri ve fx çözüm bloklarını büyütür">
-              <button class="stepper-btn" onclick="stepMathScale(-10)" title="Formülleri Küçült">fx-</button>
+            <div class="font-stepper-box" aria-label="Formül Boyutu" title="Formül Boyutu (fx - / +) · Normal metni bozmadan yalnızca KaTeX formülleri ve fx çözüm bloklarını ölçekler">
+              <button class="stepper-btn" onclick="stepMathScale(-10)" title="Formül Boyutunu Küçült">fx -</button>
               <span id="mathScaleValueLabel" style="font-size:12.5px;font-weight:700;">fx %100</span>
-              <button class="stepper-btn" onclick="stepMathScale(10)" title="Formülleri Büyüt">fx+</button>
+              <button class="stepper-btn" onclick="stepMathScale(10)" title="Formül Boyutunu Büyüt">fx +</button>
             </div>
 
             <button class="reading-tool-row" id="btnFitScreenRow" onclick="toggleFitToScreen()">
@@ -358,6 +356,8 @@
       <button class="fmt-pill-btn" style="border-color:rgba(248,113,113,0.5);background:rgba(239,68,68,0.22);color:#fecaca;" onpointerdown="event.preventDefault();applyInlinePinAtSelection('red')" title="Seçili noktayı Anlamadım olarak işaretle">🔴 Anlamadım</button>
       <button class="fmt-pill-btn" style="border-color:rgba(250,204,21,0.5);background:rgba(234,179,8,0.22);color:#fef08a;" onpointerdown="event.preventDefault();applyInlinePinAtSelection('yellow')" title="Seçili noktayı Tekrar Bak olarak işaretle">🟡 Tekrar</button>
       <button class="fmt-pill-btn" style="border-color:rgba(192,132,252,0.5);background:rgba(168,85,247,0.22);color:#e9d5ff;" onpointerdown="event.preventDefault();applyInlinePinAtSelection('purple')" title="Seçili noktayı Önemli olarak işaretle">🟣 Önemli</button>
+      <button class="fmt-pill-btn" style="border-color:rgba(56,189,248,0.5);background:rgba(14,165,233,0.22);color:#bae6fd;" onpointerdown="event.preventDefault();wrapSelectionInInlineBox()" title="Seçili metni tam bulunduğu yerde kutuya al">📦 Kutuya Al</button>
+      <button class="fmt-pill-btn" style="border-color:rgba(52,211,153,0.5);background:rgba(16,185,129,0.22);color:#a7f3d0;" onpointerdown="event.preventDefault();convertSelectionToInlinePremise()" title="Seçili metni bulunduğu yerde satır içi ara öncül kutusuna çevir">💡 Öncül Yap</button>
       <button class="fmt-pill-btn" style="border-color:rgba(148,163,184,0.45);background:rgba(255,255,255,0.12);color:#f1f5f9;" onpointerdown="event.preventDefault();insertInlinePremiseAtSelection()" title="Tam bu noktaya Öncül / Ara Not kutusu ekle">📌 Öncül</button>
       <button class="fmt-pill-btn" style="border-color:rgba(148,163,184,0.45);background:rgba(255,255,255,0.12);color:#f1f5f9;" onpointerdown="event.preventDefault();triggerInlineImageAtSelection()" title="Tam bu noktaya Görsel / Fotoğraf ekle">📷 Görsel</button>
     </div>
@@ -449,11 +449,11 @@
     </div>
   </div>
 
-  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.12.1) -->
+  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.13.1) -->
   <div class="modal-backdrop" id="backupModal">
     <div class="modal-box" style="max-width:680px;">
       <div class="modal-head">
-        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.12.1)</strong>
+        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.13.1)</strong>
         <button class="card-mini-btn" onclick="closeModal('backupModal')">✕ Kapat</button>
       </div>
 
@@ -498,23 +498,32 @@
         <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📜 Sürüm Notları (Son 3 Güncelleme)</div>
 
         <div class="changelog-item">
-          <span class="changelog-ver">v4.12.1 — Çift Sürüm Tam ChatGPT Sohbet İçe Aktarma (Klasik + Neon NE 1.3.0 + Eklenti v4.9.0) (Güncel)</span>
-          Hem Klasik Stüdyo hem Neon Edition'a eksiksiz ChatGPT desteği eklendi: OpenAI <code>conversations.json</code>, <code>chat.html</code>, doğrudan <code>.zip</code> veri dışa aktarımı ve tekil ChatGPT <code>.json</code> dosyaları aramalı çoklu sohbet seçiciyle (ve ayrı <strong>💬 ChatGPT Arşivi</strong> klasör seçeneğiyle) aktarılır; Chrome eklentisi (<code>v4.9.0</code>) ve mobil bookmarklet <code>www.chatgpt.com</code>, <code>.sr-only</code>, web atıf hapları, <code>&lt;pre&gt;</code> dil başlıkları, PUA işaretleri ve çok satırlı <code>\[...\]</code> / <code>\(...\)</code> LaTeX formüllerini hatasız temizleyip korur.
+          <span class="changelog-ver">v4.13.1 — Tek Ana Sürüm Kesinleşmesi, Neon Yönlendirme &amp; Eklenti Tek Hedef (Güncel)</span>
+          Klasik sürüm tek ana sürüm olarak kesinleşti: <code>claude-analiz-neon-edition/</code> kullanılmayan dosyaları temizlenip <code>../</code> otomatik yönlendirmesine indirildi; <code>sw.js</code> eski <code>ne-v*</code> önbellek temizliğiyle <code>v4.13.1</code> sürümüne yükseltildi; Chrome eklentisi (<code>v4.9.3</code>) tek ana URL'ye sabitlendi ve kök dizine <code>CONTEXT.md</code> / <code>GUNLUK.md</code> proje hafıza dosyaları eklendi.
         </div>
 
         <div class="changelog-item">
+          <span class="changelog-ver">v4.13.0 — İçerik-Adresli Görsel Deposu (IDB/Firestore Assets) &amp; Geri Bildirim Modülü</span>
+          SHA-256 içerik-adresli yerel <code>IndexedDB</code> ve <code>users/{uid}/assets</code> bulut görsel senkronu eklendi; 900 KB sınırına yaklaşan notlardaki görseller otomatik dışsallaştırıldı ve <code>feedback_reports</code> kullanıcı geri bildirim/yönetici raporlama modülü devreye alındı.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.12.1 — Tam ChatGPT Sohbet İçe Aktarma &amp; /s/t_... Paylaşılan DOM Desteği</span>
+          OpenAI <code>conversations.json</code>, <code>chat.html</code>, doğrudan <code>.zip</code> veri dışa aktarımı ve tekil ChatGPT <code>.json</code> dosyaları aramalı çoklu sohbet seçiciyle (ve ayrı <strong>💬 ChatGPT Arşivi</strong> klasör seçeneğiyle) aktarılır; Chrome eklentisi ve mobil bookmarklet <code>www.chatgpt.com</code>, <code>/s/t_...</code>, <code>.sr-only</code>, web atıf hapları, <code>&lt;pre&gt;</code> dil başlıkları, PUA işaretleri ve çok satırlı <code>\[...\]</code> / <code>\(...\)</code> LaTeX formüllerini hatasız temizleyip korur.
+        </div>
+
+        <details style="margin-top:8px;">
+          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.11.0 → v1.0.0)</summary>
+          <div style="margin-top:8px;">
+        <div class="changelog-item">
           <span class="changelog-ver">v4.11.0 — Word Stüdyosu (Zero-Trace OMML): Paste &amp; Convert, Pre-Flight Audit, .docx Denetle &amp; Onar</span>
-          Paylaşımlı <code>word-export/</code> çekirdeği 3 sekmeli <strong>Word Stüdyosu</strong>na yükseltildi: <em>Not/Kart Aktar</em>, anlık iz yakalamalı <em>Serbest Metin &amp; Çeviri</em> ve gerçek <code>DEFLATE</code> destekli <em>.docx Denetle &amp; Cerrahi Otomatik Onar</em> (mevcut <code>&lt;w:rPr&gt;</code> stilleri, tablolar, üstbilgi, medya ve <code>&lt;m:oMath&gt;</code> denklemleri bozulmadan korunur). Bağımsız <code>audit-gate.js</code> ön denetim kapısı, çift sürüm (Klasik + Neon Edition <code>NE 1.2.0</code>) token tabanlı uyarlanabilir arayüz ve Chrome eklentisi <code>Zero-Trace Word</code> kopyalama eklendi.
+          Paylaşımlı <code>word-export/</code> çekirdeği 3 sekmeli <strong>Word Stüdyosu</strong>na yükseltildi: <em>Not/Kart Aktar</em>, anlık iz yakalamalı <em>Serbest Metin &amp; Çeviri</em> ve gerçek <code>DEFLATE</code> destekli <em>.docx Denetle &amp; Cerrahi Otomatik Onar</em> (mevcut <code>&lt;w:rPr&gt;</code> stilleri, tablolar, üstbilgi, medya ve <code>&lt;m:oMath&gt;</code> denklemleri bozulmadan korunur). Bağımsız <code>audit-gate.js</code> ön denetim kapısı ve Chrome eklentisi <code>Zero-Trace Word</code> kopyalama eklendi.
         </div>
 
         <div class="changelog-item">
           <span class="changelog-ver">v4.10.0 — Humanize Word &amp; Bilimsel Denklem (OMML) Dışa Aktarma Modülü</span>
           İzole <code>word-export/</code> Vanilla ES modülleriyle %100 istemci taraflı, sunucusuz Word çıktısı eklendi: AI izleri (<code>—</code> uzun tire, PDF/kaynak rozetleri, görünmez karakterler) temizlenir; sayı+birim ifadeleri düz gövde metnine, bilimsel gösterimler (<code>10⁻²</code>, <code>R²</code>) gerçek Word üst simgesine, formüller ise düzenlenebilir Office Math (<code>&lt;m:oMath&gt;</code> / <code>&lt;m:oMathPara&gt;</code>) ve saf MathML panosuna çevrilerek <code>.docx</code> veya <code>Ctrl+V</code> olarak aktarılır.
         </div>
-
-        <details style="margin-top:8px;">
-          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.9.2 → v1.0.0)</summary>
-          <div style="margin-top:8px;">
         <div class="changelog-item">
           <span class="changelog-ver">v4.9.2 — Modüler Kart Aktarım Ayrımı, Otomatik Denetim &amp; Tek Klasör GitHub Yayın Altyapısı</span>
           Orijinal kart kopyala/yapıştır, başka nota gönder/taşı ve akıllı HTML temizleyici <code>js/card-transfer.js</code> modülüne ayrıldı; <code>sw.js</code> önbelleği ve <code>kontrol_et.ps1</code> şablon kaçış denetimi güçlendirildi; her güncellemede otomatik tazelenen temiz <code>UPLOAD_EDILECEK/</code> yayın klasörü kuruldu.
@@ -786,5 +795,6 @@
   <script defer src="./js/media-tools.js"></script>
   <script defer src="./js/standalone-export.js"></script>
   <script defer src="./js/import-export.js"></script>
+  <script defer src="./js/feedback.js"></script>
 </body>
 </html>
