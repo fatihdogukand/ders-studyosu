@@ -658,7 +658,7 @@ window.signOutGoogle = logoutGoogle;
 
 function buildMetaPayload(localDb) {
   return {
-    version: localDb.version || '4.14.0',
+    version: localDb.version || '4.14.1',
     folders: Array.isArray(localDb.folders) ? localDb.folders : [],
     foldersUpdatedAt: Number(localDb.foldersUpdatedAt || localDb.updatedAt || 0),
     deletedFolderIds: (localDb.deletedFolderIds && typeof localDb.deletedFolderIds === 'object') ? localDb.deletedFolderIds : {},
@@ -1504,7 +1504,7 @@ window.submitFeedbackReport = async ({ category = 'bug', title = '', message = '
     message: cleanMessage,
     status: 'open',
     createdAt: Date.now(),
-    appVersion: window.getAppDb?.()?.version || '4.14.0',
+    appVersion: window.getAppDb?.()?.version || '4.14.1',
     viewport: `${window.innerWidth || 0}x${window.innerHeight || 0}`,
     userAgentShort: getShortUserAgent(),
     senderEmail: currentUser?.email || 'anonim'

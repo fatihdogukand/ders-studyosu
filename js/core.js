@@ -1,5 +1,5 @@
     /* ==========================================================================
-       SOHBET OKULU v4.14.0 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
+       SOHBET OKULU v4.14.1 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
        ========================================================================== */
     const MOBILE_MAX_W = 720, TABLET_MAX_W = 1180;
     const DB_KEY = 'ders_studyosu_db_v1';
@@ -19,7 +19,7 @@
     const ROMANS = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.'];
 
     let db = {
-      version: '4.14.0',
+      version: '4.14.1',
       folders: [],
       deletedFolderIds: {},
       deletedNoteIds: {},
@@ -983,7 +983,7 @@
 
       if (parsed) {
         db = {
-          version: '4.14.0',
+          version: '4.14.1',
           folders: Array.isArray(parsed.folders) ? parsed.folders : [],
           deletedFolderIds: (parsed.deletedFolderIds && typeof parsed.deletedFolderIds === 'object') ? parsed.deletedFolderIds : {},
           deletedNoteIds: (parsed.deletedNoteIds && typeof parsed.deletedNoteIds === 'object') ? parsed.deletedNoteIds : {},
@@ -1070,8 +1070,15 @@
           }
           saveDatabase(false);
           const nextActiveNote = getActiveNote();
-          const isEditingBody = Boolean(document.activeElement?.closest('#editorContainer'));
-          const activeNoteUnchanged = Boolean(prevActiveNote && nextActiveNote && prevActiveNote.id === nextActiveNote.id && (prevActiveNote.updatedAt || 0) === (nextActiveNote.updatedAt || 0));
+          const editorEl = document.getElementById('editorContainer');
+          const activeNoteUnchanged = Boolean(
+            prevActiveNote && nextActiveNote &&
+            prevActiveNote.id === nextActiveNote.id &&
+            (prevActiveNote.updatedAt || 0) === (nextActiveNote.updatedAt || 0) &&
+            prevActiveNote.title === nextActiveNote.title &&
+            (prevActiveNote.blocks?.length || 0) === (nextActiveNote.blocks?.length || 0) &&
+            editorEl && editorEl.children.length > 0
+          );
 
           if (activeInlineRename && document.querySelector('.sb-inline-rename-input')) {
             deferredSidebarRender = true;
@@ -1079,7 +1086,7 @@
             renderSidebar();
           }
 
-          if (isEditingBody && activeNoteUnchanged) {
+          if (activeNoteUnchanged) {
             applySettingsToDOM();
             refreshActiveCrumb();
           } else {
@@ -1440,7 +1447,7 @@
     });
 
     function saveDatabase(triggerCloud = true, immediatePersist = false) {
-      db.version = '4.14.0';
+      db.version = '4.14.1';
       if (triggerCloud) {
         db.updatedAt = Date.now();
         if (foldersDirty) {
@@ -1823,18 +1830,38 @@
     }
 
 
-    /* Görsel Viewport (Sanal Klavye + İki Parmak Zoom Yüksekliği) */
+    /* Görsel Viewport (Sanal Klavye + İki Parmak Zoom Yüksekliği — Yalnızca Dokunmatik/Mobil) */
     (function initVisualViewportMetrics() {
       const vv = window.visualViewport;
       if (!vv) return;
       let vvRaf = 0;
+      let lastVvH = -1;
+      let lastVvKb = -1;
+      const isTouchOrMobile = () => document.body.classList.contains('touch-ui') || document.body.classList.contains('is-mobile-ui');
       const syncVv = () => {
         vvRaf = 0;
-        const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
-        document.documentElement.style.setProperty('--vv-kb', kb + 'px');
-        document.documentElement.style.setProperty('--vv-h', Math.round(vv.height) + 'px');
+        if (!isTouchOrMobile()) {
+          if (lastVvH !== -1 || lastVvKb !== -1) {
+            document.documentElement.style.removeProperty('--vv-kb');
+            document.documentElement.style.removeProperty('--vv-h');
+            lastVvH = -1;
+            lastVvKb = -1;
+          }
+          return;
+        }
+        const nextKb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+        const nextH = Math.round(vv.height);
+        if (lastVvKb === -1 || Math.abs(nextKb - lastVvKb) >= 2) {
+          lastVvKb = nextKb;
+          document.documentElement.style.setProperty('--vv-kb', nextKb + 'px');
+        }
+        if (lastVvH === -1 || Math.abs(nextH - lastVvH) >= 2) {
+          lastVvH = nextH;
+          document.documentElement.style.setProperty('--vv-h', nextH + 'px');
+        }
       };
       const scheduleVv = () => {
+        if (!isTouchOrMobile()) return;
         if (!vvRaf) vvRaf = requestAnimationFrame(syncVv);
       };
       vv.addEventListener('resize', scheduleVv, { passive: true });

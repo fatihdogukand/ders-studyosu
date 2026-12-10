@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143528" />
-  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.14.0</title>
+  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.14.1</title>
 
   <!-- 8 Eğitim & Okuma Yazı Tipi (Offline'da sistem fontlarına sorunsuz düşer) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -37,7 +37,7 @@
           </div>
           <div>
             <div class="brand-title">Sohbet Okulu</div>
-            <div class="brand-sub">Ders stüdyosu · v4.14.0</div>
+            <div class="brand-sub">Ders stüdyosu · v4.14.1</div>
           </div>
         </div>
         <button class="sidebar-collapse-icon" onclick="toggleSidebar()" title="Sol Paneli Daralt">◧</button>
@@ -455,11 +455,11 @@
     </div>
   </div>
 
-  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.14.0) -->
+  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.14.1) -->
   <div class="modal-backdrop" id="backupModal">
     <div class="modal-box" style="max-width:680px;">
       <div class="modal-head">
-        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.14.0)</strong>
+        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.14.1)</strong>
         <button class="card-mini-btn" onclick="closeModal('backupModal')">✕ Kapat</button>
       </div>
 
@@ -504,7 +504,12 @@
         <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📜 Sürüm Notları (Son 3 Güncelleme)</div>
 
         <div class="changelog-item">
-          <span class="changelog-ver">v4.14.0 — Mobil Akıcılık, Kalıcı Okuma Modu, Tek-Kart Düzenleme &amp; Pinch-Zoom Uyumu (Güncel)</span>
+          <span class="changelog-ver">v4.14.1 — Sıfır Titreme (Layout Kararlılığı) &amp; Doğal Yatay Kaydırmalı Tablo/Formül (Güncel)</span>
+          PC ve mobilde yenileme/kaydırma sırasındaki satır git-gel titremesi kökten kesildi (<code>scrollbar-gutter: stable</code>, dokunmatik-özel <code>visualViewport</code> eşiği, aktif not değişmediğinde çift <code>renderEditor()</code> önlemi ve ilk kartlarda anlık KaTeX). Tablo ve formüllerde <code>transform: scale()</code> kaldırılıp temiz <code>.table-scroll-wrap</code> yatay kaydırmasına geçildi; mobilde sütun uzaması ve tablo altı hayalet boşluk tamamen giderildi.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.14.0 — Mobil Akıcılık, Kalıcı Okuma Modu, Tek-Kart Düzenleme &amp; Pinch-Zoom Uyumu</span>
           Dokunmatik cihazlarda varsayılan <strong>📖 Oku</strong> modu (tek kart için <code>✏️</code> anlık düzenleme), iPad/telefon alt sabit seçim şeridi, iki parmak yakınlaştırmada serbest yatay kaydırma, kısa ekran/zoom'da erişilebilir çekmece alt menüsü, Okuma Genişliği (Dar/Normal/Tam) ve sıfır yeniden çizimli vurgu/mod geçişi eklendi.
         </div>
 
@@ -513,14 +518,13 @@
           Klasik sürüm tek ana sürüm olarak kesinleşti: <code>claude-analiz-neon-edition/</code> kullanılmayan dosyaları temizlenip <code>../</code> otomatik yönlendirmesine indirildi; <code>sw.js</code> eski <code>ne-v*</code> önbellek temizliğiyle <code>v4.13.1</code> sürümüne yükseltildi; Chrome eklentisi (<code>v4.9.3</code>) tek ana URL'ye sabitlendi ve kök dizine <code>CONTEXT.md</code> / <code>GUNLUK.md</code> proje hafıza dosyaları eklendi.
         </div>
 
+        <details style="margin-top:8px;">
+          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.13.0 → v1.0.0)</summary>
+          <div style="margin-top:8px;">
         <div class="changelog-item">
           <span class="changelog-ver">v4.13.0 — İçerik-Adresli Görsel Deposu (IDB/Firestore Assets) &amp; Geri Bildirim Modülü</span>
           SHA-256 içerik-adresli yerel <code>IndexedDB</code> ve <code>users/{uid}/assets</code> bulut görsel senkronu eklendi; 900 KB sınırına yaklaşan notlardaki görseller otomatik dışsallaştırıldı ve <code>feedback_reports</code> kullanıcı geri bildirim/yönetici raporlama modülü devreye alındı.
         </div>
-
-        <details style="margin-top:8px;">
-          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.11.0 → v1.0.0)</summary>
-          <div style="margin-top:8px;">
         <div class="changelog-item">
           <span class="changelog-ver">v4.11.0 — Word Stüdyosu (Zero-Trace OMML): Paste &amp; Convert, Pre-Flight Audit, .docx Denetle &amp; Onar</span>
           Paylaşımlı <code>word-export/</code> çekirdeği 3 sekmeli <strong>Word Stüdyosu</strong>na yükseltildi: <em>Not/Kart Aktar</em>, anlık iz yakalamalı <em>Serbest Metin &amp; Çeviri</em> ve gerçek <code>DEFLATE</code> destekli <em>.docx Denetle &amp; Cerrahi Otomatik Onar</em> (mevcut <code>&lt;w:rPr&gt;</code> stilleri, tablolar, üstbilgi, medya ve <code>&lt;m:oMath&gt;</code> denklemleri bozulmadan korunur). Bağımsız <code>audit-gate.js</code> ön denetim kapısı ve Chrome eklentisi <code>Zero-Trace Word</code> kopyalama eklendi.

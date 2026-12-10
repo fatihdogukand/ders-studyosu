@@ -230,8 +230,8 @@
     /* FORMÜL VE GPT HTML ÖLÇEKLEME KALKANI */
     .katex, .katex * { font-family: KaTeX_Main, 'Times New Roman', serif !important; max-width: 100%; }
     .katex { font-size: calc(1.04em * var(--math-scale, 1)); line-height: 1.4; }
-    .katex-display { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: 6px 2px; margin: 8px 0; }
-    .katex-display > .katex { font-size: calc(1.12em * var(--math-scale, 1)); }
+    .katex-display { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; padding: 6px 2px; margin: 8px 0; }
+    .katex-display > .katex { font-size: calc(1.12em * var(--math-scale, 1)); max-width: none !important; }
     .math-focus {
       font-size: calc(1em * var(--math-scale, 1));
       font-family: var(--font-display), Georgia, serif;
@@ -491,7 +491,7 @@
        ÇALIŞMA ALANI & KOMPAKT NOT BAŞLIĞI
        ========================================================================== */
     .workspace-wrap { flex: 1; display: flex; overflow: hidden; position: relative; min-width: 0; }
-    .editor-scroll { flex: 1; min-width: 0; overflow-y: auto; overflow-x: clip; touch-action: pan-x pan-y pinch-zoom; padding: 14px 22px 120px; scroll-behavior: smooth; }
+    .editor-scroll { flex: 1; min-width: 0; overflow-y: auto; overflow-x: clip; scrollbar-gutter: stable; touch-action: pan-x pan-y pinch-zoom; padding: 14px 22px 120px; scroll-behavior: smooth; }
     .editor-container { width: 100%; max-width: var(--reading-max-w, 980px); margin: 0 auto; min-width: 0; touch-action: pan-x pan-y pinch-zoom; }
     body[data-read-width="narrow"] { --reading-max-w: 720px; }
     body[data-read-width="full"] { --reading-max-w: 100%; }
@@ -635,11 +635,13 @@
       background: var(--bg-subtle); border-radius: 0 10px 10px 0;
     }
     .card-content table, .premise-text-area table, .side-note-body table {
-      display: table; width: 100%; border-collapse: collapse; margin: 10px 0; table-layout: auto;
+      display: table; width: max-content; min-width: 100%; max-width: none !important;
+      border-collapse: collapse; margin: 10px 0; table-layout: auto;
     }
     .card-content th, .card-content td, .premise-text-area th, .premise-text-area td, .side-note-body th, .side-note-body td {
       border: 1px solid var(--border-soft); padding: 7px 10px; text-align: left; vertical-align: top;
-      word-break: normal; overflow-wrap: break-word;
+      min-width: 90px; max-width: 280px !important;
+      white-space: normal; word-break: normal; overflow-wrap: break-word;
     }
     .card-content th, .premise-text-area th { background: var(--bg-subtle); font-weight: 700; }
     table.so-tbl-fixed { table-layout: fixed !important; width: 100% !important; }
@@ -1349,56 +1351,49 @@
       touch-action: pan-x pan-y pinch-zoom;
     }
 
-    /* Akıllı Ekrana Sığdırma Sarmalayıcısı (Tablo, Formül, Kod) */
-    .fit-scale-wrapper {
+    /* Temiz Yatay Kaydırmalı Tablo Kapsayıcısı (transform: scale yok, hayalet boşluk yok) */
+    .table-scroll-wrap {
       position: relative;
-      width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
       max-width: 100%;
-      overflow: hidden;
-      margin: 8px 0;
+      margin: 10px 0;
+      touch-action: pan-x pan-y pinch-zoom;
     }
-    .fit-scale-inner {
-      transform-origin: top left;
-      display: inline-block;
+    .table-scroll-wrap > table {
+      width: max-content;
       min-width: 100%;
-    }
-    .fit-scale-inner table {
-      display: table !important;
-      width: max-content !important;
       max-width: none !important;
+      border-collapse: collapse;
       margin: 0 !important;
     }
-    .fit-scale-inner .katex-display {
-      overflow: visible !important;
-      width: max-content !important;
-      max-width: none !important;
-      margin: 0 !important;
-    }
-    .fit-scale-inner pre {
-      overflow: visible !important;
-      width: max-content !important;
-      max-width: none !important;
-      margin: 0 !important;
-    }
-    .fit-zoom-btn {
-      position: absolute;
-      right: 4px;
-      top: 4px;
-      z-index: 6;
-      height: 24px;
-      padding: 0 8px;
-      border-radius: 7px;
+    .fit-zoom-btn,
+    .table-scroll-wrap > .table-zoom-btn {
+      position: sticky;
+      left: calc(100% - 28px);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 22px;
+      padding: 0;
+      margin-bottom: 4px;
+      border-radius: 6px;
       border: 1px solid var(--border-soft);
       background: var(--bg-paper);
       color: var(--accent);
       font-family: inherit;
-      font-size: 11px;
+      font-size: 12px;
+      line-height: 1;
       font-weight: 700;
       cursor: pointer;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
-      opacity: 0.92;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.1);
+      opacity: 0.86;
+      z-index: 4;
     }
-    .fit-zoom-btn:hover { opacity: 1; background: var(--accent); color: #fff; }
+    .fit-zoom-btn:hover,
+    .table-scroll-wrap > .table-zoom-btn:hover { opacity: 1; background: var(--accent); color: #fff; }
 
     /* Tam Ekran Zoom & Kaydırma İnceleme Modalı */
     .zoom-inspect-viewport {
@@ -1633,9 +1628,11 @@
     .print-sim-stage .inline-photo-bar,
     .print-sim-stage .premise-box-head button,
     .print-sim-stage .side-note-head button { display: none !important; }
-    .print-sim-stage .fit-scale-wrapper { height: auto !important; overflow: visible !important; }
-    .print-sim-stage .fit-scale-inner { transform: none !important; width: 100% !important; display: block !important; }
-    .print-sim-stage table { display: table !important; width: 100% !important; font-size: 0.88em !important; }
+    .print-sim-stage .table-scroll-wrap { overflow: visible !important; width: 100% !important; max-width: 100% !important; }
+    .print-sim-stage table,
+    .print-sim-stage .table-scroll-wrap > table { display: table !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; font-size: 0.88em !important; }
+    .print-sim-stage th,
+    .print-sim-stage td { min-width: 0 !important; max-width: none !important; }
 
     /* A4 KAĞIT GÖRÜNÜM MODU (CANLI ÖNİZLEME & ÇALIŞMA) */
     body.a4-view-mode .editor-scroll { padding: 20px 16px 120px; }
@@ -1757,17 +1754,17 @@
       .independent-premise-box, .side-note-box, .inline-note-box, .inline-premise-box { break-inside: avoid !important; page-break-inside: avoid !important; }
       .allow-internal-break { break-inside: auto !important; page-break-inside: auto !important; }
       .page-break-before, .auto-page-break { break-before: page !important; page-break-before: always !important; }
-      .fit-scale-wrapper { height: auto !important; overflow: visible !important; }
-      .fit-scale-inner { transform: none !important; width: 100% !important; display: block !important; }
+      .table-scroll-wrap { overflow: visible !important; width: 100% !important; max-width: 100% !important; height: auto !important; }
+      .table-scroll-wrap > table,
       body.print-fit-tables .card-content table,
       body.print-fit-tables .premise-text-area table,
       body.print-fit-tables .side-note-body table {
-        display: table !important; width: 100% !important; max-width: 100% !important;
+        display: table !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important;
         font-size: 0.86em !important; border-collapse: collapse !important;
       }
       thead { display: table-header-group; }
       tr { break-inside: avoid; page-break-inside: avoid; }
-      th, td { border-color: #94a3b8 !important; word-break: normal !important; overflow-wrap: break-word !important; }
+      th, td { border-color: #94a3b8 !important; min-width: 0 !important; max-width: none !important; word-break: normal !important; overflow-wrap: break-word !important; }
     }
 
     /* SOL PANEL SATIR İÇİ ADLANDIRMA & YEDEKLEME KARTLARI & İPAD WEBKİT HIZLANDIRMA */

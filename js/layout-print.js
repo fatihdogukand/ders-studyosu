@@ -5,65 +5,61 @@
 
     function autoFitWideBlocksInContainer(rootEl) {
       if (!rootEl) return;
-      const fitEnabled = db.settings.fitToScreen !== false;
-      const targets = Array.from(rootEl.querySelectorAll('.card-content table, .card-content .katex-display, .card-content pre, .premise-text-area table, .premise-text-area .katex-display'));
-      if (!targets.length) return;
-      const targetSet = new Set(targets);
-      const measurements = [];
+      const tables = Array.from(rootEl.querySelectorAll('.card-content table, .premise-text-area table, .side-note-body table'));
+      if (!tables.length) return;
+      const tableSet = new Set(tables);
+      const wrapsToCheck = [];
 
-      // 1. Geçiş (yalnızca okuma — layout thrashing önlenir)
-      for (let i = 0; i < targets.length; i++) {
-        const el = targets[i];
-        if (el.closest('.fit-scale-wrapper')) continue;
-        let hasAncestorTarget = false;
-        let p = el.parentElement;
+      // 1. Geçiş: Henüz sarılmamış tabloları temiz .table-scroll-wrap kapsayıcısına al
+      for (let i = 0; i < tables.length; i++) {
+        const tbl = tables[i];
+        if (!tbl.isConnected || !tbl.parentNode) continue;
+        let hasAncestorTable = false;
+        let p = tbl.parentElement;
         while (p && p !== rootEl) {
-          if (targetSet.has(p)) { hasAncestorTarget = true; break; }
+          if (tableSet.has(p)) { hasAncestorTable = true; break; }
           p = p.parentElement;
         }
-        if (hasAncestorTarget) continue;
-        const parentBox = el.parentElement;
-        if (!parentBox) continue;
-        const availW = parentBox.clientWidth || (window.innerWidth - 48);
-        const naturalW = el.scrollWidth;
-        const naturalH = el.offsetHeight;
-        if (naturalW > availW + 6 && availW > 120) {
-          measurements.push({ el, availW, naturalW, naturalH });
+        if (hasAncestorTable) continue;
+
+        let wrap = tbl.parentElement?.classList?.contains('table-scroll-wrap') ? tbl.parentElement : null;
+        if (!wrap) {
+          wrap = document.createElement('div');
+          wrap.className = 'table-scroll-wrap';
+          tbl.parentNode.insertBefore(wrap, tbl);
+          wrap.appendChild(tbl);
+        }
+        if (!wrap.querySelector(':scope > .table-zoom-btn')) {
+          wrapsToCheck.push({ wrap, tbl });
         }
       }
 
-      // 2. Geçiş (yalnızca yazma)
-      for (let i = 0; i < measurements.length; i++) {
-        const { el, availW, naturalW, naturalH } = measurements[i];
-        if (!el.isConnected || el.closest('.fit-scale-wrapper') || !el.parentNode) continue;
+      if (!wrapsToCheck.length) return;
 
-        const wrap = document.createElement('div');
-        wrap.className = 'fit-scale-wrapper';
-        const inner = document.createElement('div');
-        inner.className = 'fit-scale-inner';
+      // 2. Geçiş (yalnızca okuma): Karttan taşan tabloları ölç
+      const wideWraps = [];
+      for (let i = 0; i < wrapsToCheck.length; i++) {
+        const item = wrapsToCheck[i];
+        if (item.wrap.scrollWidth > item.wrap.clientWidth + 6 && item.wrap.clientWidth > 120) {
+          wideWraps.push(item);
+        }
+      }
 
+      // 3. Geçiş (yalnızca yazma): Taşan tablolara sağ üstte metni örtmeyen küçük 🔍 inceleme düğmesi ekle
+      for (let i = 0; i < wideWraps.length; i++) {
+        const { wrap, tbl } = wideWraps[i];
+        if (!wrap.isConnected || wrap.querySelector(':scope > .table-zoom-btn')) continue;
         const zoomBtn = document.createElement('button');
         zoomBtn.type = 'button';
-        zoomBtn.className = 'fit-zoom-btn';
-        zoomBtn.textContent = '🔍 Büyüt';
-        zoomBtn.title = 'Tam ekran yakınlaştır ve kaydır';
+        zoomBtn.className = 'fit-zoom-btn table-zoom-btn';
+        zoomBtn.textContent = '🔍';
+        zoomBtn.title = 'Tam ekran tablo inceleyici';
+        zoomBtn.setAttribute('aria-label', 'Tam ekran tablo inceleyici');
         zoomBtn.onclick = (ev) => {
           ev.stopPropagation();
-          openZoomInspectHtml(el.outerHTML, el.tagName === 'TABLE' ? 'Tablo İnceleyici' : 'Formül / Blok İnceleyici');
+          openZoomInspectHtml(tbl.outerHTML, 'Tablo İnceleyici');
         };
-
-        el.parentNode.insertBefore(wrap, el);
-        inner.appendChild(el);
-        wrap.appendChild(inner);
-        wrap.appendChild(zoomBtn);
-
-        if (fitEnabled) {
-          const ratio = Math.max(0.42, Math.min(1, (availW - 4) / naturalW));
-          inner.style.transform = `scale(${ratio})`;
-          wrap.style.height = Math.ceil((naturalH || 60) * ratio + 6) + 'px';
-        } else {
-          wrap.style.overflowX = 'auto';
-        }
+        wrap.insertBefore(zoomBtn, tbl);
       }
     }
 

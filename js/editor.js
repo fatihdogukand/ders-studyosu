@@ -359,6 +359,11 @@
           parent.normalize();
         }
       });
+      clone.querySelectorAll('.table-scroll-wrap').forEach(wrap => {
+        const tbl = wrap.querySelector('table');
+        if (tbl) wrap.replaceWith(tbl);
+        else wrap.remove();
+      });
       clone.querySelectorAll('.fit-scale-wrapper').forEach(wrap => {
         const inner = wrap.querySelector('.fit-scale-inner');
         const target = inner ? inner.firstElementChild : null;
@@ -1150,8 +1155,8 @@
         };
       });
       renderMathInContainer(container);
+      autoFitWideBlocksInContainer(container);
       requestAnimationFrame(() => {
-        autoFitWideBlocksInContainer(container);
         renderA4PageGuides();
         if (inNoteSearchOpen && inNoteSearchQuery.trim()) {
           applyInNoteSearchHighlights(false);
@@ -1346,10 +1351,10 @@
         if (_runKatexElement(area)) renderedAny = true;
       }
 
-      rowEl.dataset.mathHash = _computeRowMathHash(rowEl);
       if (renderedAny && typeof autoFitWideBlocksInContainer === 'function') {
         autoFitWideBlocksInContainer(rowEl);
       }
+      rowEl.dataset.mathHash = _computeRowMathHash(rowEl);
     }
 
     function _ensureKatexLazyObserver() {
@@ -1361,9 +1366,8 @@
           const rowEl = entry.target;
           _katexLazyObserver.unobserve(rowEl);
           renderMathNowForRow(rowEl, false);
-          requestAnimationFrame(() => typeof autoFitWideBlocksInContainer === 'function' && autoFitWideBlocksInContainer(rowEl));
         }
-      }, { rootMargin: '400px 0px' });
+      }, { rootMargin: '600px 0px' });
       return _katexLazyObserver;
     }
 
@@ -1390,13 +1394,17 @@
       if (el.id === 'editorContainer' && !opts.eager) {
         const rows = el.querySelectorAll('.block-row');
         const obs = _ensureKatexLazyObserver();
+        const eagerCount = Math.min(rows.length, 4);
+        for (let i = 0; i < eagerCount; i++) {
+          renderMathNowForRow(rows[i], false);
+        }
         if (obs) {
           obs.disconnect();
-          for (let i = 0; i < rows.length; i++) {
+          for (let i = eagerCount; i < rows.length; i++) {
             obs.observe(rows[i]);
           }
         } else {
-          for (let i = 0; i < rows.length; i++) {
+          for (let i = eagerCount; i < rows.length; i++) {
             renderMathNowForRow(rows[i], false);
           }
         }
