@@ -20,7 +20,7 @@
       return out;
     }
     function buildStandaloneNoteHtml(note) {
-      const APP_VER = '4.13.1';
+      const APP_VER = '4.14.0';
       const safeTitle = escapeHtml(note.title || 'Ders Notu');
       const liveCss = getLiveAppCssText();
       const standaloneExtraCss = `

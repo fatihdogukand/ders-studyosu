@@ -1749,13 +1749,12 @@
       await loadDatabase();
       applyViewportModeClass();
       updateNetworkBadge();
-      if (isMobileUI() || window.innerWidth <= 1080) {
+      if (isMobileUI() || window.innerWidth <= TABLET_MAX_W) {
         document.getElementById('workspaceWrap').classList.add('right-collapsed');
       }
       if (isMobileUI()) {
         librarySectionCollapsed = true;
         footerSectionCollapsed = true;
-        mobileReadOnly = true;
         document.getElementById('appShell').classList.add('sidebar-collapsed');
       }
       const edScroll = document.getElementById('editorScroll');

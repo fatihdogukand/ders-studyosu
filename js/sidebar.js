@@ -65,6 +65,9 @@
     function toggleFooterSectionCollapse() {
       footerSectionCollapsed = !footerSectionCollapsed;
       renderSidebar();
+      if (!footerSectionCollapsed) {
+        requestAnimationFrame(() => document.getElementById('sbFooterBody')?.scrollIntoView({ block: 'nearest' }));
+      }
     }
 
     function toggleSidebarItemMenu(e, menuKey) {

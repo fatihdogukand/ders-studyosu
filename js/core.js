@@ -1,6 +1,7 @@
     /* ==========================================================================
-       SOHBET OKULU v4.13.1 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
+       SOHBET OKULU v4.14.0 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
        ========================================================================== */
+    const MOBILE_MAX_W = 720, TABLET_MAX_W = 1180;
     const DB_KEY = 'ders_studyosu_db_v1';
     const IDB_NAME = 'SohbetOkuluMasterIDB';
     let _uidSeq = 0;
@@ -18,7 +19,7 @@
     const ROMANS = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.'];
 
     let db = {
-      version: '4.13.1',
+      version: '4.14.0',
       folders: [],
       deletedFolderIds: {},
       deletedNoteIds: {},
@@ -34,6 +35,9 @@
         spotlightOn: false,
         sortMode: 'updated',
         a4View: false,
+        readModeTouch: true,
+        readModeDesktop: false,
+        readingWidth: 'normal',
         quickTools: DEFAULT_QUICK_TOOLS
       }
     };
@@ -51,9 +55,9 @@
     let deferredSidebarRender = false;
     let folderSingleClickTimer = null;
     let mobileNavBarExpanded = false;
-    let librarySectionCollapsed = window.innerWidth <= 640;
-    let footerSectionCollapsed = window.innerWidth <= 640;
-    let mobileReadOnly = window.innerWidth <= 640;
+    let librarySectionCollapsed = window.innerWidth <= MOBILE_MAX_W;
+    let footerSectionCollapsed = window.innerWidth <= MOBILE_MAX_W;
+    let editingBlockId = null;
     let inNoteSearchOpen = false;
     let inNoteSearchQuery = '';
     let inNoteMatchElements = [];
@@ -193,14 +197,42 @@
       const mode = db.settings?.viewportMode || 'auto';
       if (mode === 'mobile') return true;
       if (mode === 'desktop') return false;
-      return window.innerWidth <= 640;
+      return window.innerWidth <= MOBILE_MAX_W;
+    }
+
+    function isTouchDeviceClass() {
+      return isMobileUI() || (db.settings?.viewportMode !== 'desktop' && (window.innerWidth <= TABLET_MAX_W || window.matchMedia('(pointer: coarse)').matches));
+    }
+
+    function isReadMode() {
+      return isTouchDeviceClass() ? db.settings?.readModeTouch !== false : db.settings?.readModeDesktop === true;
+    }
+
+    function isCardEditable(blockId) {
+      return !isReadMode() || (Boolean(blockId) && editingBlockId === blockId);
+    }
+
+    function isSidebarOverlay() {
+      return document.body.classList.contains('sidebar-overlay');
     }
 
     function applyViewportModeClass() {
       const mob = isMobileUI();
+      const mode = db.settings?.viewportMode || 'auto';
+      const w = window.innerWidth;
+      const isTablet = !mob && mode !== 'desktop' && w > MOBILE_MAX_W && w <= TABLET_MAX_W;
+      const isCoarse = window.matchMedia('(pointer: coarse)').matches;
+      const wasOverlay = document.body.classList.contains('sidebar-overlay');
+      const nextOverlay = mob || (isTablet && window.innerHeight > w);
       document.body.classList.toggle('is-mobile-ui', mob);
+      document.body.classList.toggle('is-tablet-ui', isTablet);
+      document.body.classList.toggle('touch-ui', isCoarse);
+      document.body.classList.toggle('sidebar-overlay', nextOverlay);
+      if (!wasOverlay && nextOverlay) {
+        document.getElementById('appShell')?.classList.add('sidebar-collapsed');
+      }
       const sel = document.getElementById('viewportModeSelect');
-      if (sel) sel.value = db.settings?.viewportMode || 'auto';
+      if (sel) sel.value = mode;
     }
 
     function setViewportMode(mode) {
@@ -209,13 +241,13 @@
       if (isMobileUI()) {
         librarySectionCollapsed = true;
         footerSectionCollapsed = true;
-        mobileReadOnly = true;
         document.getElementById('workspaceWrap')?.classList.add('right-collapsed');
       } else {
         librarySectionCollapsed = false;
         footerSectionCollapsed = false;
-        mobileReadOnly = false;
-        document.getElementById('appShell')?.classList.remove('sidebar-collapsed');
+        if (!isSidebarOverlay()) {
+          document.getElementById('appShell')?.classList.remove('sidebar-collapsed');
+        }
       }
       updateDrawerBackdrop();
       saveDatabase();
@@ -226,8 +258,13 @@
     window.addEventListener('resize', () => {
       if (resizeUiTimer) clearTimeout(resizeUiTimer);
       resizeUiTimer = setTimeout(() => {
+        const prevRead = isReadMode();
         applyViewportModeClass();
         updateDrawerBackdrop();
+        if (isReadMode() !== prevRead) {
+          applySettingsToDOM();
+          applyReadModeToDom();
+        }
       }, 90);
     }, { passive: true });
 
@@ -946,7 +983,7 @@
 
       if (parsed) {
         db = {
-          version: '4.13.1',
+          version: '4.14.0',
           folders: Array.isArray(parsed.folders) ? parsed.folders : [],
           deletedFolderIds: (parsed.deletedFolderIds && typeof parsed.deletedFolderIds === 'object') ? parsed.deletedFolderIds : {},
           deletedNoteIds: (parsed.deletedNoteIds && typeof parsed.deletedNoteIds === 'object') ? parsed.deletedNoteIds : {},
@@ -966,6 +1003,9 @@
             mathScalePct: Number(parsed.settings?.mathScalePct || 100),
             fitToScreen: parsed.settings?.fitToScreen !== false,
             a4View: Boolean(parsed.settings?.a4View),
+            readModeTouch: parsed.settings?.readModeTouch !== false,
+            readModeDesktop: Boolean(parsed.settings?.readModeDesktop),
+            readingWidth: ['narrow', 'normal', 'full'].includes(parsed.settings?.readingWidth) ? parsed.settings.readingWidth : 'normal',
             quickTools: Array.isArray(parsed.settings?.quickTools) && parsed.settings.quickTools.length
               ? parsed.settings.quickTools : DEFAULT_QUICK_TOOLS
           }
@@ -1353,6 +1393,7 @@
         db.notes = entry.map(cloneNoteFast);
       }
       selectedBlockIds.clear();
+      editingBlockId = null;
       if (!db.notes.some(n => n.id === db.activeNoteId)) {
         db.activeNoteId = db.notes[0]?.id || null;
       }
@@ -1399,7 +1440,7 @@
     });
 
     function saveDatabase(triggerCloud = true, immediatePersist = false) {
-      db.version = '4.13.1';
+      db.version = '4.14.0';
       if (triggerCloud) {
         db.updatedAt = Date.now();
         if (foldersDirty) {
@@ -1505,11 +1546,19 @@
       if (a4Tag) a4Tag.textContent = a4On ? 'Açık ✓' : 'Kapalı';
       if (a4Row) a4Row.classList.toggle('active-tool', a4On);
 
+      const readOn = isReadMode();
+      document.body.classList.toggle('read-mode', readOn);
       const lockBtn = document.getElementById('btnMobileReadLock');
       if (lockBtn) {
-        lockBtn.classList.toggle('active', !mobileReadOnly);
-        lockBtn.textContent = mobileReadOnly ? '📖 Okuma' : '✏️ Düzenle';
+        lockBtn.classList.toggle('active', !readOn);
+        lockBtn.textContent = readOn ? '📖 Oku' : '✏️ Düzenle';
       }
+
+      const rw = ['narrow', 'normal', 'full'].includes(db.settings.readingWidth) ? db.settings.readingWidth : 'normal';
+      document.body.dataset.readWidth = rw;
+      document.getElementById('readWidthNarrowBtn')?.classList.toggle('active', rw === 'narrow');
+      document.getElementById('readWidthNormalBtn')?.classList.toggle('active', rw === 'normal');
+      document.getElementById('readWidthFullBtn')?.classList.toggle('active', rw === 'full');
 
       document.getElementById('themeSelect').value = db.settings.theme;
       document.getElementById('fontSelect').value = db.settings.font;
@@ -1619,8 +1668,50 @@
       }
     }
 
-    function toggleMobileReadLock() {
-      mobileReadOnly = !mobileReadOnly;
+    function applyReadModeToDom() {
+      const readOn = isReadMode();
+      const container = document.getElementById('editorContainer');
+      if (container) {
+        container.querySelectorAll('.block-row').forEach(row => {
+          const rowBlockId = row.id ? row.id.replace(/^row_/, '') : '';
+          const editable = isCardEditable(rowBlockId);
+          row.classList.toggle('single-editing', readOn && Boolean(rowBlockId) && editingBlockId === rowBlockId);
+          row.querySelectorAll('.card-content, .premise-text-area, .side-note-body').forEach(el => {
+            el.contentEditable = editable ? 'true' : 'false';
+          });
+          row.querySelectorAll('.side-note-box').forEach(el => {
+            el.draggable = !readOn;
+          });
+          const editBtn = row.querySelector('.card-edit-btn');
+          if (editBtn) editBtn.textContent = (readOn && editingBlockId === rowBlockId) ? '✓' : '✏️';
+        });
+        const titleInp = container.querySelector('.note-title-input');
+        if (titleInp) titleInp.readOnly = readOn;
+      }
+    }
+
+    function toggleReadMode() {
+      if (document.activeElement && typeof document.activeElement.blur === 'function') {
+        document.activeElement.blur();
+      }
+      editingBlockId = null;
+      if (isTouchDeviceClass()) {
+        db.settings.readModeTouch = !(db.settings.readModeTouch !== false);
+      } else {
+        db.settings.readModeDesktop = !(db.settings.readModeDesktop === true);
+      }
+      saveDatabase();
+      applySettingsToDOM();
+      applyReadModeToDom();
+      const pop = document.getElementById('selectionPopover');
+      if (pop) pop.style.display = 'none';
+    }
+    const toggleMobileReadLock = toggleReadMode;
+
+    function setReadingWidth(mode) {
+      if (!['narrow', 'normal', 'full'].includes(mode)) return;
+      db.settings.readingWidth = mode;
+      saveDatabase();
       applySettingsToDOM();
       renderEditor();
     }
@@ -1732,9 +1823,29 @@
     }
 
 
+    /* Görsel Viewport (Sanal Klavye + İki Parmak Zoom Yüksekliği) */
+    (function initVisualViewportMetrics() {
+      const vv = window.visualViewport;
+      if (!vv) return;
+      let vvRaf = 0;
+      const syncVv = () => {
+        vvRaf = 0;
+        const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+        document.documentElement.style.setProperty('--vv-kb', kb + 'px');
+        document.documentElement.style.setProperty('--vv-h', Math.round(vv.height) + 'px');
+      };
+      const scheduleVv = () => {
+        if (!vvRaf) vvRaf = requestAnimationFrame(syncVv);
+      };
+      vv.addEventListener('resize', scheduleVv, { passive: true });
+      vv.addEventListener('scroll', scheduleVv, { passive: true });
+      syncVv();
+    })();
+
     /* Sanal Klavye & Odak Durumu Algılama (Mobilde Alt Bar Çakışmasını Önler) */
     document.addEventListener('focusin', (e) => {
-      if (window.innerWidth <= 840 && (e.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName))) {
+      if (window.innerWidth <= TABLET_MAX_W && (e.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName))) {
+        if (e.target.isContentEditable && isReadMode() && !editingBlockId) return;
         document.body.classList.add('kb-open');
       }
     });
@@ -1807,21 +1918,21 @@
       const bd = document.getElementById('drawerBackdrop');
       if (!bd) return;
       const isMobile = isMobileUI();
-      const isTablet = window.innerWidth <= 1080;
+      const isTablet = window.innerWidth <= TABLET_MAX_W;
       const sbOpen = !document.getElementById('appShell').classList.contains('sidebar-collapsed');
       const rdOpen = !document.getElementById('workspaceWrap').classList.contains('right-collapsed');
-      bd.classList.toggle('visible', (isMobile && sbOpen) || ((isMobile || isTablet) && rdOpen));
+      bd.classList.toggle('visible', (isSidebarOverlay() && sbOpen) || ((isMobile || isTablet) && rdOpen));
     }
 
     function closeMobileDrawers() {
-      if (isMobileUI()) document.getElementById('appShell').classList.add('sidebar-collapsed');
-      if (isMobileUI() || window.innerWidth <= 1080) document.getElementById('workspaceWrap').classList.add('right-collapsed');
+      if (isSidebarOverlay()) document.getElementById('appShell').classList.add('sidebar-collapsed');
+      if (isMobileUI() || window.innerWidth <= TABLET_MAX_W) document.getElementById('workspaceWrap').classList.add('right-collapsed');
       updateDrawerBackdrop();
     }
 
     function toggleSidebar() {
       document.getElementById('appShell').classList.toggle('sidebar-collapsed');
-      if (isMobileUI() && !document.getElementById('appShell').classList.contains('sidebar-collapsed')) {
+      if (isSidebarOverlay() && !document.getElementById('appShell').classList.contains('sidebar-collapsed')) {
         document.getElementById('workspaceWrap').classList.add('right-collapsed');
       }
       updateDrawerBackdrop();
@@ -1829,7 +1940,7 @@
 
     function toggleRightDrawer() {
       document.getElementById('workspaceWrap').classList.toggle('right-collapsed');
-      if (isMobileUI() && !document.getElementById('workspaceWrap').classList.contains('right-collapsed')) {
+      if (isSidebarOverlay() && !document.getElementById('workspaceWrap').classList.contains('right-collapsed')) {
         document.getElementById('appShell').classList.add('sidebar-collapsed');
       }
       renderRightDrawer();

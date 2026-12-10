@@ -509,29 +509,41 @@
        KALIN, İTALİK, ALTI ÇİZİLİ + MOBİL UYUMLU FOSFORLU KALEM MOTORU
        ========================================================================== */
     let selDebounceTimer = null;
-    document.addEventListener('mouseup', showSelectionBarIfNeeded);
-    document.addEventListener('keyup', showSelectionBarIfNeeded);
-    document.addEventListener('touchend', () => setTimeout(showSelectionBarIfNeeded, 110));
-    document.addEventListener('selectionchange', () => {
+    let lastToolRange = null;
+    function scheduleSelectionBar(delay = 0) {
       if (selDebounceTimer) clearTimeout(selDebounceTimer);
-      selDebounceTimer = setTimeout(showSelectionBarIfNeeded, 120);
-    });
+      selDebounceTimer = setTimeout(showSelectionBarIfNeeded, delay);
+    }
+    document.addEventListener('mouseup', () => scheduleSelectionBar(0));
+    document.addEventListener('keyup', () => scheduleSelectionBar(0));
+    document.addEventListener('touchend', () => scheduleSelectionBar(110), { passive: true });
+    document.addEventListener('selectionchange', () => scheduleSelectionBar(120));
 
     function showSelectionBarIfNeeded() {
       rememberCardCaretIfAny();
       const sel = window.getSelection();
       const pop = document.getElementById('selectionPopover');
+      if (!pop) return;
       if (!sel || sel.isCollapsed || !sel.toString().trim()) {
         pop.style.display = 'none';
         return;
       }
       const range = sel.getRangeAt(0);
       const anchorNode = range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement;
+      const editorArea = anchorNode?.closest?.('.card-content, .premise-text-area, .side-note-body');
+      if (!editorArea) {
+        pop.style.display = 'none';
+        return;
+      }
+      lastToolRange = range.cloneRange();
+      if (typeof rememberInlineBoxSelection === 'function') rememberInlineBoxSelection(range);
+      pop.classList.toggle('in-editable', Boolean(anchorNode?.closest?.('[contenteditable="true"]')));
+
       const inMainCard = Boolean(anchorNode?.closest?.('.card-content'));
       const subRow = document.getElementById('selPopCardSubTools');
       if (subRow) subRow.style.display = inMainCard ? 'flex' : 'none';
 
-      if (isMobileUI()) {
+      if (isMobileUI() || document.body.classList.contains('touch-ui')) {
         pop.style.display = 'flex';
         return;
       }
@@ -667,6 +679,7 @@
 
       document.getElementById('selectionPopover').style.display = 'none';
       if (sel) sel.removeAllRanges();
+      if (typeof isReadMode === 'function' && isReadMode()) editingBlockId = blockId;
       saveBlockHtml(blockId, extractCleanEditorHtml(cardContent));
       renderEditor();
       requestAnimationFrame(() => {
@@ -776,8 +789,14 @@
 
     function applyHighlight(cls) {
       const sel = window.getSelection();
-      if (!sel || sel.isCollapsed || !sel.rangeCount) return;
-      const range = sel.getRangeAt(0);
+      let range = null;
+      if (sel && !sel.isCollapsed && sel.rangeCount) {
+        range = sel.getRangeAt(0);
+      } else if (lastToolRange && lastToolRange.startContainer?.isConnected && lastToolRange.endContainer?.isConnected) {
+        range = lastToolRange.cloneRange();
+        try { sel?.removeAllRanges(); sel?.addRange(range); } catch (_) {}
+      }
+      if (!range || range.collapsed) return;
       const editableEl = (range.commonAncestorContainer.nodeType === 1
         ? range.commonAncestorContainer
         : range.commonAncestorContainer.parentElement)?.closest('.card-content, .premise-text-area, .side-note-body');
@@ -836,18 +855,26 @@
 
       editableEl.querySelectorAll('mark').forEach(m => { if (!m.textContent.trim()) m.remove(); });
       syncEditableContainer(editableEl);
-      renderEditor();
-      sel.removeAllRanges();
+      if (activeMultiFilters.size || db.settings.spotlightOn) renderEditor();
+      lastToolRange = null;
+      sel?.removeAllRanges();
       document.getElementById('selectionPopover').style.display = 'none';
     }
 
     function removeHighlight() {
       const sel = window.getSelection();
-      if (!sel || !sel.rangeCount) {
+      let range = null;
+      if (sel && sel.rangeCount && !sel.isCollapsed) {
+        range = sel.getRangeAt(0);
+      } else if (lastToolRange && lastToolRange.startContainer?.isConnected && lastToolRange.endContainer?.isConnected) {
+        range = lastToolRange.cloneRange();
+      } else if (sel && sel.rangeCount) {
+        range = sel.getRangeAt(0);
+      }
+      if (!range) {
         document.getElementById('selectionPopover').style.display = 'none';
         return;
       }
-      const range = sel.getRangeAt(0);
       const anchorEl = (range.commonAncestorContainer.nodeType === 1
         ? range.commonAncestorContainer
         : range.commonAncestorContainer.parentElement);
@@ -867,8 +894,9 @@
           m.remove();
         });
         syncEditableContainer(editableEl);
-        renderEditor();
+        if (activeMultiFilters.size || db.settings.spotlightOn) renderEditor();
       }
+      lastToolRange = null;
       document.getElementById('selectionPopover').style.display = 'none';
     }
 

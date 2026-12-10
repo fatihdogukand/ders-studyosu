@@ -89,7 +89,7 @@
         if (fallbackBlockId) scrollToBlock(fallbackBlockId);
         return;
       }
-      if (window.innerWidth <= 1080) closeMobileDrawers();
+      if (window.innerWidth <= TABLET_MAX_W) closeMobileDrawers();
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       el.style.transition = 'box-shadow 0.25s ease';
       el.style.boxShadow = '0 0 0 3px var(--accent)';
@@ -99,7 +99,7 @@
     function scrollToBlock(blockId) {
       const row = document.getElementById('row_' + blockId);
       if (!row) return;
-      if (window.innerWidth <= 1080) closeMobileDrawers();
+      if (window.innerWidth <= TABLET_MAX_W) closeMobileDrawers();
       row.scrollIntoView({ behavior: 'smooth', block: 'center' });
       const card = row.querySelector('.lesson-card');
       if (card) {
@@ -128,6 +128,7 @@
       grip.setPointerCapture(e.pointerId);
 
       const onMove = (ev) => {
+        if ((window.visualViewport?.scale || 1) > 1.02) return;
         const nextW = Math.max(180, Math.round(startW + (ev.clientX - startX)));
         const nextH = Math.max(54, Math.round(startH + (ev.clientY - startY)));
         box.style.width = nextW + 'px';
@@ -800,11 +801,16 @@
       const topPinBadge = document.getElementById('topbarPinBadge');
 
       if (!note) {
+        editingBlockId = null;
         document.getElementById('topbarCrumb').textContent = 'Kütüphanem / Sohbet Okulu';
         if (topPinBadge) topPinBadge.textContent = '0';
         container.innerHTML = `<div style="text-align:center;padding:60px 20px;color:var(--text-muted);">Sol panelden yeni bir ders notu oluşturun.</div>`;
         renderRightDrawer();
         return;
+      }
+
+      if (editingBlockId && !note.blocks.some(b => b.id === editingBlockId)) {
+        editingBlockId = null;
       }
 
       document.getElementById('topbarCrumb').textContent = note.isQuickPool
@@ -837,7 +843,7 @@
         <!-- KOMPAKT NOT BAŞLIĞI + KÜÇÜK İSTATİSTİKLER & 1MB SINIR GÖSTERGESİ -->
         <header class="note-header-compact">
           <div class="note-header-title-wrap">
-            <input class="note-title-input" value="${escapeAttr(note.title)}" oninput="scheduleNoteTitleSync(this.value)" onchange="updateNoteTitle(this.value)" placeholder="Ders veya Konu Başlığı..." />
+            <input class="note-title-input" value="${escapeAttr(note.title)}" ${isReadMode() ? 'readonly' : ''} oninput="scheduleNoteTitleSync(this.value)" onchange="updateNoteTitle(this.value)" placeholder="Ders veya Konu Başlığı..." />
             <div class="note-tiny-stats">
               <span>${new Date(note.updatedAt).toLocaleDateString('tr-TR', { day:'numeric', month:'short', year:'numeric' })}</span>
               <span>·</span>
@@ -936,7 +942,7 @@
         const isPassed = parkurStats.doneIdx > idx;
 
         html += `
-          <div class="block-row ${hasPin ? 'has-pin' : ''} ${hasHl ? 'has-highlight' : ''} ${blk.pageBreak ? 'page-break-before' : ''} ${blk.sideNotesHidden ? 'side-notes-hidden' : ''} ${!isVisible ? 'filtered-out' : ''}" id="row_${blk.id}">
+          <div class="block-row ${hasPin ? 'has-pin' : ''} ${hasHl ? 'has-highlight' : ''} ${blk.pageBreak ? 'page-break-before' : ''} ${blk.sideNotesHidden ? 'side-notes-hidden' : ''} ${!isVisible ? 'filtered-out' : ''} ${isReadMode() && editingBlockId === blk.id ? 'single-editing' : ''}" id="row_${blk.id}">
             <article class="lesson-card ${isBulkSel ? 'bulk-selected' : ''} ${isCheckpoint ? 'is-checkpoint' : isPassed ? 'is-passed' : ''}" data-pin="${blk.pin || ''}">
               <div class="card-toolbar">
                 <div class="card-left-meta">
@@ -946,9 +952,10 @@
                   ${blk.pageBreak ? `<span class="card-optional-tag" title="PDF sayfa kesmesi aktif">📄 Sayfa Kesmesi</span>` : ''}
                 </div>
                 <div class="card-actions">
+                  <button class="card-mini-btn card-edit-btn" onpointerdown="event.preventDefault()" onclick="toggleSingleCardEdit('${blk.id}')" title="Yalnız bu kartı düzenle">${editingBlockId === blk.id ? '✓' : '✏️'}</button>
                   ${note.blocks.length > 1 ? `
-                    <button class="card-mini-btn" onclick="moveSingleBlock(${idx}, -1)" title="Kartı Yukarı Taşı" ${idx === 0 ? 'disabled style="opacity:0.35;"' : ''}>↑</button>
-                    <button class="card-mini-btn" onclick="moveSingleBlock(${idx}, 1)" title="Kartı Aşağı Taşı" ${idx === note.blocks.length - 1 ? 'disabled style="opacity:0.35;"' : ''}>↓</button>
+                    <button class="card-mini-btn card-move-btn" onclick="moveSingleBlock(${idx}, -1)" title="Kartı Yukarı Taşı" ${idx === 0 ? 'disabled style="opacity:0.35;"' : ''}>↑</button>
+                    <button class="card-mini-btn card-move-btn" onclick="moveSingleBlock(${idx}, 1)" title="Kartı Aşağı Taşı" ${idx === note.blocks.length - 1 ? 'disabled style="opacity:0.35;"' : ''}>↓</button>
                   ` : ''}
                   <button class="card-mini-btn" onclick="copySingleStudioCard('${blk.id}')" title="Kartı Orijinal Yapısıyla Kopyala">📋</button>
                   <button class="card-mini-btn" onclick="openSendBlocksToNoteModal(['${blk.id}'])" title="Bu Kartı Başka Nota Gönder / Taşı">📤</button>
@@ -956,7 +963,7 @@
                   <button class="card-mini-btn ${blk.pin === 'red' ? 'pin-active' : ''}" onclick="toggleBlockPin('${blk.id}', 'red')" title="Anlamadım">🔴 <span class="pin-label-text">Anlamadım</span></button>
                   <button class="card-mini-btn ${blk.pin === 'yellow' ? 'pin-active' : ''}" onclick="toggleBlockPin('${blk.id}', 'yellow')" title="Tekrar">🟡 <span class="pin-label-text">Tekrar</span></button>
                   <button class="card-mini-btn ${blk.pin === 'purple' ? 'pin-active' : ''}" onclick="toggleBlockPin('${blk.id}', 'purple')" title="Önemli">🟣 <span class="pin-label-text">Önemli</span></button>
-                  <button class="card-mini-btn" onclick="addSideNote('${blk.id}', 'right')" title="Sağa Yan Not Ekle">📝</button>
+                  <button class="card-mini-btn card-sidenote-btn" onclick="addSideNote('${blk.id}', 'right')" title="Sağa Yan Not Ekle">📝</button>
                   <button class="card-mini-btn" onclick="toggleCardDropdown(event, '${blk.id}')" title="Diğer Kart Seçenekleri">•••</button>
 
                   <!-- AÇILIR METİN AÇIKLAMALI KART SEÇENEKLERİ MENÜSÜ -->
@@ -1023,8 +1030,7 @@
                 </div>
               ` : ''}
 
-              <div class="card-content" contenteditable="${isMobileUI() && mobileReadOnly ? 'false' : 'true'}"
-                   ondblclick="if(isMobileUI() && mobileReadOnly){toggleMobileReadLock();}"
+              <div class="card-content" contenteditable="${isCardEditable(blk.id) ? 'true' : 'false'}"
                    onfocus="setFocusTarget('card', '${blk.id}')"
                    onpaste="handleSmartPaste(event, '${blk.id}')"
                    onblur="saveBlockHtml('${blk.id}', extractCleanEditorHtml(this), this)">${blk.html}</div>
@@ -1049,8 +1055,7 @@
                           </div>
                         </div>
                         <div class="premise-box-content">
-                          <div class="premise-text-area" contenteditable="${isMobileUI() && mobileReadOnly ? 'false' : 'true'}"
-                               ondblclick="if(isMobileUI() && mobileReadOnly){toggleMobileReadLock();}"
+                          <div class="premise-text-area" contenteditable="${isCardEditable(blk.id) ? 'true' : 'false'}"
                                onfocus="setFocusTarget('premise', '${blk.id}', null, '${pr.id}')"
                                onblur="updateIndependentPremiseHtml('${blk.id}', '${pr.id}', extractCleanEditorHtml(this), this)">${pr.html}</div>
                           ${pr.mediaHtml ? `<div class="premise-media-area">${pr.mediaHtml}</div>` : ''}
@@ -1160,7 +1165,7 @@
       const offsetTop = Number(sn.offsetTop || 0);
       const customStyle = `${pos === 'right' && offsetTop > 0 ? `margin-top:${offsetTop}px;` : ''}${sn.customW ? `width:${sn.customW};` : ''}${sn.customH ? `height:${sn.customH};` : ''}`;
       return `
-        <div class="side-note-box" style="${customStyle}" draggable="true"
+        <div class="side-note-box" style="${customStyle}" draggable="${isReadMode() ? 'false' : 'true'}"
              ondragstart="onSideDragStart(event, '${blockId}', '${sn.id}')"
              ondragend="onSideDragEnd()">
           <div class="side-note-head" title="Uzun kartın yanında istediğiniz hizaya getirin veya sağ alt köşeden çekerek boyutlandırın">
@@ -1177,8 +1182,7 @@
               <button class="card-mini-btn" onclick="deleteSideNote('${blockId}', '${sn.id}')" title="Sil">✕</button>
             </div>
           </div>
-          <div class="side-note-body" contenteditable="${isMobileUI() && mobileReadOnly ? 'false' : 'true'}"
-               ondblclick="if(isMobileUI() && mobileReadOnly){toggleMobileReadLock();}"
+          <div class="side-note-body" contenteditable="${isCardEditable(blockId) ? 'true' : 'false'}"
                onfocus="setFocusTarget('side', '${blockId}', '${sn.id}')"
                onblur="updateSideNoteHtml('${blockId}', '${sn.id}', extractCleanEditorHtml(this), this)">${sn.html ?? escapeHtml(sn.text || '')}</div>
           <span class="touch-resize-grip" onpointerdown="startTouchBoxResize(event, 'side', '${blockId}', '${sn.id}')" title="Sürükleyerek Boyutlandır">↘</span>
@@ -1357,6 +1361,7 @@
           const rowEl = entry.target;
           _katexLazyObserver.unobserve(rowEl);
           renderMathNowForRow(rowEl, false);
+          requestAnimationFrame(() => typeof autoFitWideBlocksInContainer === 'function' && autoFitWideBlocksInContainer(rowEl));
         }
       }, { rootMargin: '400px 0px' });
       return _katexLazyObserver;
@@ -1633,15 +1638,83 @@
       return { cardContent: sCard, row, blockId, note, blk };
     }
 
-    document.addEventListener('selectionchange', () => {
-      const sel = window.getSelection();
-      if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
-      const range = sel.getRangeAt(0);
+    function finishSingleCardEdit() {
+      if (!editingBlockId) return;
+      const prevId = editingBlockId;
+      const row = document.getElementById('row_' + prevId);
+      editingBlockId = null;
+      if (row) {
+        const act = document.activeElement;
+        if (act && row.contains(act) && typeof act.blur === 'function') {
+          act.blur();
+        }
+        const cc = row.querySelector('.card-content');
+        if (cc) {
+          saveBlockHtml(prevId, extractCleanEditorHtml(cc), cc);
+        }
+        row.classList.remove('single-editing');
+        const editable = isCardEditable(prevId) ? 'true' : 'false';
+        row.querySelectorAll('.card-content, .premise-text-area, .side-note-body').forEach(el => {
+          el.contentEditable = editable;
+        });
+        const btn = row.querySelector('.card-edit-btn');
+        if (btn) btn.textContent = '✏️';
+      }
+    }
+
+    function toggleSingleCardEdit(blockId) {
+      if (!isReadMode()) return;
+      if (editingBlockId === blockId) {
+        finishSingleCardEdit();
+        return;
+      }
+      if (editingBlockId) finishSingleCardEdit();
+      editingBlockId = blockId;
+      const row = document.getElementById('row_' + blockId);
+      if (!row) return;
+      row.classList.add('single-editing');
+      row.querySelectorAll('.card-content, .premise-text-area, .side-note-body').forEach(el => {
+        el.contentEditable = 'true';
+      });
+      const btn = row.querySelector('.card-edit-btn');
+      if (btn) btn.textContent = '✓';
+      const cc = row.querySelector('.card-content');
+      if (cc) {
+        cc.focus({ preventScroll: true });
+        try {
+          const r = document.createRange();
+          r.selectNodeContents(cc);
+          r.collapse(false);
+          const s = window.getSelection();
+          s?.removeAllRanges();
+          s?.addRange(r);
+        } catch (_) {}
+      }
+    }
+
+    document.addEventListener('focusout', () => {
+      if (!editingBlockId) return;
+      const targetId = editingBlockId;
+      setTimeout(() => {
+        if (editingBlockId !== targetId) return;
+        const row = document.getElementById('row_' + targetId);
+        const active = document.activeElement;
+        if (active) {
+          if (row && row.contains(active)) return;
+          if (active.closest('#selectionPopover, #contextualPopover, .contextual-popover, .modal-backdrop.open, .modal-overlay, .modal, [role="dialog"], .card-dropdown-menu.open')) return;
+        }
+        if (document.querySelector('.modal-backdrop.open, .modal-overlay.open, .contextual-popover.open, [role="dialog"]')) return;
+        finishSingleCardEdit();
+      }, 150);
+    });
+
+    function rememberInlineBoxSelection(range) {
+      if (!range) return;
       const resolved = resolveInlineBoxSelection(range);
       if (resolved) {
         lastInlineBoxSelection = { range: range.cloneRange(), blockId: resolved.blockId };
       }
-    });
+    }
 
     function getInlineBoxSelectionContext() {
       const sel = window.getSelection();

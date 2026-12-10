@@ -6,44 +6,65 @@
     function autoFitWideBlocksInContainer(rootEl) {
       if (!rootEl) return;
       const fitEnabled = db.settings.fitToScreen !== false;
-      const targets = rootEl.querySelectorAll('.card-content table, .card-content .katex-display, .card-content pre, .premise-text-area table, .premise-text-area .katex-display');
-      targets.forEach(el => {
-        if (el.closest('.fit-scale-wrapper')) return;
+      const targets = Array.from(rootEl.querySelectorAll('.card-content table, .card-content .katex-display, .card-content pre, .premise-text-area table, .premise-text-area .katex-display'));
+      if (!targets.length) return;
+      const targetSet = new Set(targets);
+      const measurements = [];
+
+      // 1. Geçiş (yalnızca okuma — layout thrashing önlenir)
+      for (let i = 0; i < targets.length; i++) {
+        const el = targets[i];
+        if (el.closest('.fit-scale-wrapper')) continue;
+        let hasAncestorTarget = false;
+        let p = el.parentElement;
+        while (p && p !== rootEl) {
+          if (targetSet.has(p)) { hasAncestorTarget = true; break; }
+          p = p.parentElement;
+        }
+        if (hasAncestorTarget) continue;
         const parentBox = el.parentElement;
-        if (!parentBox) return;
+        if (!parentBox) continue;
         const availW = parentBox.clientWidth || (window.innerWidth - 48);
         const naturalW = el.scrollWidth;
         const naturalH = el.offsetHeight;
         if (naturalW > availW + 6 && availW > 120) {
-          const wrap = document.createElement('div');
-          wrap.className = 'fit-scale-wrapper';
-          const inner = document.createElement('div');
-          inner.className = 'fit-scale-inner';
-
-          const zoomBtn = document.createElement('button');
-          zoomBtn.type = 'button';
-          zoomBtn.className = 'fit-zoom-btn';
-          zoomBtn.textContent = '🔍 Büyüt';
-          zoomBtn.title = 'Tam ekran yakınlaştır ve kaydır';
-          zoomBtn.onclick = (ev) => {
-            ev.stopPropagation();
-            openZoomInspectHtml(el.outerHTML, el.tagName === 'TABLE' ? 'Tablo İnceleyici' : 'Formül / Blok İnceleyici');
-          };
-
-          el.parentNode.insertBefore(wrap, el);
-          inner.appendChild(el);
-          wrap.appendChild(inner);
-          wrap.appendChild(zoomBtn);
-
-          if (fitEnabled) {
-            const ratio = Math.max(0.42, Math.min(1, (availW - 4) / naturalW));
-            inner.style.transform = `scale(${ratio})`;
-            wrap.style.height = Math.ceil((naturalH || 60) * ratio + 6) + 'px';
-          } else {
-            wrap.style.overflowX = 'auto';
-          }
+          measurements.push({ el, availW, naturalW, naturalH });
         }
-      });
+      }
+
+      // 2. Geçiş (yalnızca yazma)
+      for (let i = 0; i < measurements.length; i++) {
+        const { el, availW, naturalW, naturalH } = measurements[i];
+        if (!el.isConnected || el.closest('.fit-scale-wrapper') || !el.parentNode) continue;
+
+        const wrap = document.createElement('div');
+        wrap.className = 'fit-scale-wrapper';
+        const inner = document.createElement('div');
+        inner.className = 'fit-scale-inner';
+
+        const zoomBtn = document.createElement('button');
+        zoomBtn.type = 'button';
+        zoomBtn.className = 'fit-zoom-btn';
+        zoomBtn.textContent = '🔍 Büyüt';
+        zoomBtn.title = 'Tam ekran yakınlaştır ve kaydır';
+        zoomBtn.onclick = (ev) => {
+          ev.stopPropagation();
+          openZoomInspectHtml(el.outerHTML, el.tagName === 'TABLE' ? 'Tablo İnceleyici' : 'Formül / Blok İnceleyici');
+        };
+
+        el.parentNode.insertBefore(wrap, el);
+        inner.appendChild(el);
+        wrap.appendChild(inner);
+        wrap.appendChild(zoomBtn);
+
+        if (fitEnabled) {
+          const ratio = Math.max(0.42, Math.min(1, (availW - 4) / naturalW));
+          inner.style.transform = `scale(${ratio})`;
+          wrap.style.height = Math.ceil((naturalH || 60) * ratio + 6) + 'px';
+        } else {
+          wrap.style.overflowX = 'auto';
+        }
+      }
     }
 
     /* ==========================================================================

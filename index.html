@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143528" />
-  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.13.1</title>
+  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.14.0</title>
 
   <!-- 8 Eğitim & Okuma Yazı Tipi (Offline'da sistem fontlarına sorunsuz düşer) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -37,7 +37,7 @@
           </div>
           <div>
             <div class="brand-title">Sohbet Okulu</div>
-            <div class="brand-sub">Ders stüdyosu · v4.13.1</div>
+            <div class="brand-sub">Ders stüdyosu · v4.14.0</div>
           </div>
         </div>
         <button class="sidebar-collapse-icon" onclick="toggleSidebar()" title="Sol Paneli Daralt">◧</button>
@@ -114,13 +114,13 @@
       <header class="topbar">
         <div class="topbar-left">
           <button class="sidebar-reopen-btn" onclick="toggleSidebar()" title="Kütüphane Panelini Aç">◧</button>
-          <button class="tool-btn" onclick="createNewNoteInActiveFolder()" title="Aktif klasöre otomatik numaralı yeni not ekle">+ Yeni Not</button>
+          <button class="tool-btn" onclick="createNewNoteInActiveFolder()" title="Aktif klasöre otomatik numaralı yeni not ekle">+ <span class="tb-lbl">Yeni Not</span></button>
           <span class="topbar-note-crumb" id="topbarCrumb">Kütüphanem / Sohbet Okulu</span>
         </div>
         <div class="topbar-right">
-          <button class="tool-btn mobile-only-btn" id="btnMobileReadLock" onclick="toggleMobileReadLock()" title="Okuma / Düzenleme kilidini değiştir">📖 Okuma</button>
-          <button class="tool-btn mobile-only-btn" id="btnMobileInNoteSearch" onclick="toggleInNoteSearchBar()" title="Bu not içinde ara">🔍 Ara</button>
-          <button class="tool-btn mobile-only-btn" onclick="exportActiveNoteHtml()" title="Aktif notu HTML olarak indir veya paylaş">📄 HTML</button>
+          <button class="tool-btn read-mode-btn" id="btnMobileReadLock" onclick="toggleReadMode()" title="Okuma / Düzenleme modu">📖 Oku</button>
+          <button class="tool-btn mobile-only-btn" id="btnMobileInNoteSearch" onclick="toggleInNoteSearchBar()" title="Bu not içinde ara">🔍 <span class="tb-lbl">Ara</span></button>
+          <button class="tool-btn mobile-only-btn" onclick="exportActiveNoteHtml()" title="Aktif notu HTML olarak indir veya paylaş">📄 <span class="tb-lbl">HTML</span></button>
           <span class="net-status-pill" id="netStatusPill" title="Çevrimiçi / Çevrimdışı çalışma durumu">🌐 Çevrimiçi</span>
 
           <div class="battery-pill" id="globalBatteryPill" onclick="triggerManualCloudSync()" title="Toplam depolama kapasitesi kullanımı">
@@ -289,6 +289,12 @@
               <button class="stepper-btn" onclick="stepMathScale(10)" title="Formül Boyutunu Büyüt">fx +</button>
             </div>
 
+            <div class="font-stepper-box" aria-label="Okuma Genişliği" title="Not okuma sütun genişliği">
+              <button class="stepper-btn" id="readWidthNarrowBtn" onclick="setReadingWidth('narrow')" title="Dar okuma sütunu (720px)">Dar</button>
+              <button class="stepper-btn active" id="readWidthNormalBtn" onclick="setReadingWidth('normal')" title="Normal okuma sütunu (980px)">Normal</button>
+              <button class="stepper-btn" id="readWidthFullBtn" onclick="setReadingWidth('full')" title="Tam genişlik">Tam</button>
+            </div>
+
             <button class="reading-tool-row" id="btnFitScreenRow" onclick="toggleFitToScreen()">
               <span>📐 Tablo & formülleri sığdır</span>
               <span id="fitScreenStateTag" style="font-size:11px;font-weight:700;">Açık ✓</span>
@@ -345,9 +351,9 @@
       <button class="hl-swatch" style="background:#f9a8d4;" onpointerdown="event.preventDefault();applyHighlight('hl-pink')" title="Pembe Vurgu"></button>
       <button class="mini-icon-btn" style="color:#fff;font-size:13px;padding:4px 7px;" onpointerdown="event.preventDefault();removeHighlight()" title="Vurguyu Temizle">✕</button>
       <span style="width:1px;height:18px;background:rgba(255,255,255,0.25);margin:0 1px;"></span>
-      <button class="fmt-btn" onpointerdown="event.preventDefault();applyTextStyle('bold')" title="Kalın (Ctrl+B)"><strong>B</strong></button>
-      <button class="fmt-btn" onpointerdown="event.preventDefault();applyTextStyle('italic')" title="İtalik (Ctrl+I)"><em>I</em></button>
-      <button class="fmt-btn" onpointerdown="event.preventDefault();applyTextStyle('underline')" title="Altı Çizili (Ctrl+U)"><u>U</u></button>
+      <button class="fmt-btn" data-edit-only onpointerdown="event.preventDefault();applyTextStyle('bold')" title="Kalın (Ctrl+B)"><strong>B</strong></button>
+      <button class="fmt-btn" data-edit-only onpointerdown="event.preventDefault();applyTextStyle('italic')" title="İtalik (Ctrl+I)"><em>I</em></button>
+      <button class="fmt-btn" data-edit-only onpointerdown="event.preventDefault();applyTextStyle('underline')" title="Altı Çizili (Ctrl+U)"><u>U</u></button>
       <button class="fmt-btn" onpointerdown="event.preventDefault();toggleMathFocusSelection()" title="Formül / Çözüm Olarak Büyüt (fx)"><strong>fx</strong></button>
       <button class="fmt-btn" onpointerdown="event.preventDefault();placeProgressMarkerAtSelection()" title="Buraya Geldim İşaretçisi (Marker) Koy">🚩</button>
       <button class="fmt-pill-btn" onpointerdown="event.preventDefault();splitCardAtSelection()" title="Kartı Buradan Kes (İkiye Böl)">✂️ Kes</button>
@@ -358,8 +364,8 @@
       <button class="fmt-pill-btn" style="border-color:rgba(192,132,252,0.5);background:rgba(168,85,247,0.22);color:#e9d5ff;" onpointerdown="event.preventDefault();applyInlinePinAtSelection('purple')" title="Seçili noktayı Önemli olarak işaretle">🟣 Önemli</button>
       <button class="fmt-pill-btn" style="border-color:rgba(56,189,248,0.5);background:rgba(14,165,233,0.22);color:#bae6fd;" onpointerdown="event.preventDefault();wrapSelectionInInlineBox()" title="Seçili metni tam bulunduğu yerde kutuya al">📦 Kutuya Al</button>
       <button class="fmt-pill-btn" style="border-color:rgba(52,211,153,0.5);background:rgba(16,185,129,0.22);color:#a7f3d0;" onpointerdown="event.preventDefault();convertSelectionToInlinePremise()" title="Seçili metni bulunduğu yerde satır içi ara öncül kutusuna çevir">💡 Öncül Yap</button>
-      <button class="fmt-pill-btn" style="border-color:rgba(148,163,184,0.45);background:rgba(255,255,255,0.12);color:#f1f5f9;" onpointerdown="event.preventDefault();insertInlinePremiseAtSelection()" title="Tam bu noktaya Öncül / Ara Not kutusu ekle">📌 Öncül</button>
-      <button class="fmt-pill-btn" style="border-color:rgba(148,163,184,0.45);background:rgba(255,255,255,0.12);color:#f1f5f9;" onpointerdown="event.preventDefault();triggerInlineImageAtSelection()" title="Tam bu noktaya Görsel / Fotoğraf ekle">📷 Görsel</button>
+      <button class="fmt-pill-btn" data-edit-only style="border-color:rgba(148,163,184,0.45);background:rgba(255,255,255,0.12);color:#f1f5f9;" onpointerdown="event.preventDefault();insertInlinePremiseAtSelection()" title="Tam bu noktaya Öncül / Ara Not kutusu ekle">📌 Öncül</button>
+      <button class="fmt-pill-btn" data-edit-only style="border-color:rgba(148,163,184,0.45);background:rgba(255,255,255,0.12);color:#f1f5f9;" onpointerdown="event.preventDefault();triggerInlineImageAtSelection()" title="Tam bu noktaya Görsel / Fotoğraf ekle">📷 Görsel</button>
     </div>
   </div>
   <input type="file" id="inlineSelectionImageInput" accept="image/*" hidden onchange="handleInlineSelectionImageUpload(event)" />
@@ -449,11 +455,11 @@
     </div>
   </div>
 
-  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.13.1) -->
+  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.14.0) -->
   <div class="modal-backdrop" id="backupModal">
     <div class="modal-box" style="max-width:680px;">
       <div class="modal-head">
-        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.13.1)</strong>
+        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.14.0)</strong>
         <button class="card-mini-btn" onclick="closeModal('backupModal')">✕ Kapat</button>
       </div>
 
@@ -498,18 +504,18 @@
         <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📜 Sürüm Notları (Son 3 Güncelleme)</div>
 
         <div class="changelog-item">
-          <span class="changelog-ver">v4.13.1 — Tek Ana Sürüm Kesinleşmesi, Neon Yönlendirme &amp; Eklenti Tek Hedef (Güncel)</span>
+          <span class="changelog-ver">v4.14.0 — Mobil Akıcılık, Kalıcı Okuma Modu, Tek-Kart Düzenleme &amp; Pinch-Zoom Uyumu (Güncel)</span>
+          Dokunmatik cihazlarda varsayılan <strong>📖 Oku</strong> modu (tek kart için <code>✏️</code> anlık düzenleme), iPad/telefon alt sabit seçim şeridi, iki parmak yakınlaştırmada serbest yatay kaydırma, kısa ekran/zoom'da erişilebilir çekmece alt menüsü, Okuma Genişliği (Dar/Normal/Tam) ve sıfır yeniden çizimli vurgu/mod geçişi eklendi.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.13.1 — Tek Ana Sürüm Kesinleşmesi, Neon Yönlendirme &amp; Eklenti Tek Hedef</span>
           Klasik sürüm tek ana sürüm olarak kesinleşti: <code>claude-analiz-neon-edition/</code> kullanılmayan dosyaları temizlenip <code>../</code> otomatik yönlendirmesine indirildi; <code>sw.js</code> eski <code>ne-v*</code> önbellek temizliğiyle <code>v4.13.1</code> sürümüne yükseltildi; Chrome eklentisi (<code>v4.9.3</code>) tek ana URL'ye sabitlendi ve kök dizine <code>CONTEXT.md</code> / <code>GUNLUK.md</code> proje hafıza dosyaları eklendi.
         </div>
 
         <div class="changelog-item">
           <span class="changelog-ver">v4.13.0 — İçerik-Adresli Görsel Deposu (IDB/Firestore Assets) &amp; Geri Bildirim Modülü</span>
           SHA-256 içerik-adresli yerel <code>IndexedDB</code> ve <code>users/{uid}/assets</code> bulut görsel senkronu eklendi; 900 KB sınırına yaklaşan notlardaki görseller otomatik dışsallaştırıldı ve <code>feedback_reports</code> kullanıcı geri bildirim/yönetici raporlama modülü devreye alındı.
-        </div>
-
-        <div class="changelog-item">
-          <span class="changelog-ver">v4.12.1 — Tam ChatGPT Sohbet İçe Aktarma &amp; /s/t_... Paylaşılan DOM Desteği</span>
-          OpenAI <code>conversations.json</code>, <code>chat.html</code>, doğrudan <code>.zip</code> veri dışa aktarımı ve tekil ChatGPT <code>.json</code> dosyaları aramalı çoklu sohbet seçiciyle (ve ayrı <strong>💬 ChatGPT Arşivi</strong> klasör seçeneğiyle) aktarılır; Chrome eklentisi ve mobil bookmarklet <code>www.chatgpt.com</code>, <code>/s/t_...</code>, <code>.sr-only</code>, web atıf hapları, <code>&lt;pre&gt;</code> dil başlıkları, PUA işaretleri ve çok satırlı <code>\[...\]</code> / <code>\(...\)</code> LaTeX formüllerini hatasız temizleyip korur.
         </div>
 
         <details style="margin-top:8px;">
