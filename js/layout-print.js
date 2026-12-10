@@ -345,6 +345,7 @@
       document.body.appendChild(sim);
 
       const PAGE_H = 980;
+      const ATOMIC_MAX_H = Math.round(PAGE_H * 0.85);
       const UNIT_MIN_USED = 220; // Boş sayfa önleme eşiği: sayfa başında en az 220px içerik yoksa zorla bölme
       const simHeader = sim.querySelector('.note-header-compact');
       const simRows = [...sim.querySelectorAll(':scope > .block-row:not(.filtered-out)')];
@@ -353,6 +354,7 @@
       const breakTargets = [];
       const keepWithNextTargets = [];
       const atomicCards = [];
+      const longBoxes = [];
 
       const advanceFlow = (h) => {
         if (!h || h <= 0) return;
@@ -376,7 +378,7 @@
 
         const liveCard = liveRow.querySelector('.lesson-card');
         const simCard = simRow.querySelector('.lesson-card');
-        if (liveCard && simCard && simCard.offsetHeight <= 220) {
+        if (liveCard && simCard && simCard.offsetHeight <= ATOMIC_MAX_H) {
           atomicCards.push(liveCard);
         }
 
@@ -408,12 +410,14 @@
           }
         }
 
-        liveRow.querySelectorAll('.independent-premise-box').forEach((_, pi) => {
+        liveRow.querySelectorAll('.independent-premise-box').forEach((liveP, pi) => {
           const simP = simRow.querySelectorAll('.independent-premise-box')[pi];
+          if (simP && simP.offsetHeight > ATOMIC_MAX_H) longBoxes.push(liveP);
           advanceFlow((simP?.offsetHeight || 60) + 8);
         });
-        liveRow.querySelectorAll('.side-note-box').forEach((_, si) => {
+        liveRow.querySelectorAll('.side-note-box').forEach((liveS, si) => {
           const simS = simRow.querySelectorAll('.side-note-box')[si];
+          if (simS && simS.offsetHeight > ATOMIC_MAX_H) longBoxes.push(liveS);
           advanceFlow((simS?.offsetHeight || 60) + 8);
         });
       }
@@ -425,6 +429,7 @@
         breakTargets,
         keepWithNextTargets,
         atomicCards,
+        longBoxes,
         headingCount: keepWithNextTargets.length
       };
     }
@@ -438,6 +443,7 @@
         plan.atomicCards.forEach(c => c?.classList.add('print-atomic-card'));
         plan.keepWithNextTargets.forEach(el => el?.classList.add('print-keep-with-next'));
       }
+      (plan.longBoxes || []).forEach(b => b?.classList.add('allow-internal-break'));
       plan.breakTargets.forEach(t => {
         if (!t.el) return;
         t.el.classList.add('auto-page-break');
@@ -468,8 +474,8 @@
            <div style="margin-top:4px;color:var(--text-muted);">Yalnızca sizin eklediğiniz manuel sayfa kesmeleri uygulanır; liste ve paragraflar tarayıcı akışıyla dolar.</div>`;
       } else {
         const modeText = strategy === 'smart-book'
-          ? 'Kart kenarlıkları baskıda kaldırılır ve içerik boşluksuz ders kitabı gibi akar.'
-          : 'Kart kutuları korunur, ancak uzun kartlar sayfa sonuna dev boşluk bırakmadan içeriden bölünür.';
+          ? 'Kart çerçeveleri ve renk vurguları korunarak boşluksuz ders notu akışı uygulanır.'
+          : 'Kart kutuları ve renk vurguları korunur; bir sayfadan uzun kartlar kesilmeden içeriden bölünür.';
         box.innerHTML = `<div><strong>Tahmini Çıktı:</strong> ~${plan.pageCount} A4 sayfası</div>
            <div style="margin-top:4px;color:var(--text-muted);">${modeText} <strong>${plan.headingCount}</strong> başlık/soru kökü altındaki liste ve şıklarla birleştirildi${unitBreakOn ? `, <strong>${plan.autoBreaksCount}</strong> ünite başlangıcına yeni sayfa eklendi` : ''}.</div>`;
       }
@@ -508,6 +514,26 @@
       window.addEventListener('afterprint', cleanup);
       setTimeout(() => window.print(), 40);
     }
+
+    let nativePrintPrepared = false;
+    window.addEventListener('beforeprint', () => {
+      if (document.querySelector('.print-atomic-card, .allow-internal-break, .print-keep-with-next')) return;
+      const container = document.getElementById('editorContainer');
+      if (!container) return;
+      const maxAtomicH = 830;
+      container.querySelectorAll('.block-row:not(.filtered-out) .lesson-card').forEach(card => {
+        if (card.offsetHeight > 0 && card.offsetHeight <= maxAtomicH) card.classList.add('print-atomic-card');
+      });
+      container.querySelectorAll('.block-row:not(.filtered-out) .independent-premise-box, .block-row:not(.filtered-out) .side-note-box').forEach(box => {
+        if (box.offsetHeight > maxAtomicH) box.classList.add('allow-internal-break');
+      });
+      nativePrintPrepared = true;
+    });
+    window.addEventListener('afterprint', () => {
+      if (!nativePrintPrepared) return;
+      nativePrintPrepared = false;
+      clearAutoPageBreaks();
+    });
 
     function openZoomInspectHtml(rawInnerHtml, title = '🔍 Yakınlaştır & İncele') {
       const stage = document.getElementById('zoomInspectStage');

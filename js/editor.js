@@ -375,6 +375,13 @@
         const ann = k.querySelector('annotation[encoding="application/x-tex"]');
         if (ann) k.replaceWith(document.createTextNode('$' + ann.textContent + '$'));
       });
+      clone.querySelectorAll('img[data-asset]').forEach(img => {
+        const hash = img.getAttribute('data-asset');
+        const src = img.getAttribute('src') || '';
+        if (hash && (src.startsWith('blob:') || src.startsWith('data:image/'))) {
+          img.removeAttribute('src');
+        }
+      });
       return clone.innerHTML;
     }
 
@@ -1128,7 +1135,14 @@
       }
       container.querySelectorAll('.inline-photo-card img').forEach(im => {
         im.style.cursor = 'zoom-in';
-        im.onclick = () => openPhotoLightbox(im.src);
+        im.onclick = async () => {
+          const h = im.getAttribute('data-asset');
+          if (h && !im.getAttribute('src')) {
+            const url = await window.soAssets?.getAssetObjectUrl?.(h, { fetchCloud: true });
+            if (url) im.setAttribute('src', url);
+          }
+          if (im.getAttribute('src')) openPhotoLightbox(im.src);
+        };
       });
       renderMathInContainer(container);
       requestAnimationFrame(() => {
@@ -1181,11 +1195,13 @@
     }
 
     function addIndependentPremise(blockId) {
-      const blk = getActiveNote()?.blocks.find(b => b.id === blockId);
+      const note = getActiveNote();
+      const blk = note?.blocks.find(b => b.id === blockId);
       if (!blk) return;
       ensureIndependentPremises(blk);
       blk.premisesHidden = false;
       blk.premises.push({ id: 'pr_' + Date.now(), align: 'full', customW: '', customH: '', html: 'Öncül metnini yazın veya dikte edin...', mediaHtml: '' });
+      note.updatedAt = Date.now();
       saveDatabase(); renderEditor();
     }
 
@@ -1204,15 +1220,18 @@
 
     function updateIndependentPremiseHtml(blockId, prId, html, sourceEl = null) {
       if (suppressBlurSaveDepth > 0 || (sourceEl && !sourceEl.isConnected)) return;
-      const blk = getActiveNote()?.blocks.find(b => b.id === blockId);
+      const note = getActiveNote();
+      const blk = note?.blocks.find(b => b.id === blockId);
       const pr = blk?.premises?.find(p => p.id === prId);
-      if (pr && pr.html !== html) { pr.html = html; saveDatabase(); }
+      if (pr && pr.html !== html) { pr.html = html; note.updatedAt = Date.now(); saveDatabase(); }
     }
 
     function deleteIndependentPremise(blockId, prId) {
-      const blk = getActiveNote()?.blocks.find(b => b.id === blockId);
+      const note = getActiveNote();
+      const blk = note?.blocks.find(b => b.id === blockId);
       if (!blk?.premises) return;
       blk.premises = blk.premises.filter(p => p.id !== prId);
+      note.updatedAt = Date.now();
       saveDatabase(); renderEditor();
     }
 
@@ -1251,19 +1270,141 @@
       saveDatabase(); renderEditor();
     }
 
-    function renderMathInContainer(el) {
-      if (!el || typeof renderMathInElement !== 'function') return;
+    let _katexLazyObserver = null;
+    let _katexLoadRetryBound = false;
+
+    function _fastMathHash(str) {
+      const s = String(str || '');
+      let h = 2166136261;
+      for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0).toString(36) + '_' + s.length;
+    }
+
+    function _runKatexElement(el) {
+      if (!el || typeof window.renderMathInElement !== 'function') return false;
+      const txt = el.textContent || '';
+      if (!/\$|\\\(|\\\[/.test(txt)) return false;
       try {
-        renderMathInElement(el, {
+        window.renderMathInElement(el, {
           delimiters: [
             { left: '$$', right: '$$', display: true },
-            { left: '$', right: '$', display: false },
+            { left: '\\[', right: '\\]', display: true },
             { left: '\\(', right: '\\)', display: false },
-            { left: '\\[', right: '\\]', display: true }
+            { left: '$', right: '$', display: false }
           ],
-          throwOnError: false
+          throwOnError: false,
+          ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
         });
-      } catch (e) {}
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function _computeRowMathHash(rowEl) {
+      const areas = rowEl.querySelectorAll('.card-content, .premise-text-area, .side-note-body');
+      let acc = '';
+      for (let i = 0; i < areas.length; i++) {
+        acc += areas[i].innerHTML + '\u0000';
+      }
+      return _fastMathHash(acc);
+    }
+
+    function renderMathNowForRow(rowEl, force = false) {
+      if (!rowEl) return;
+      // Görünür/yaklaşan karttaki içerik-adresli görselleri de otomatik hydrate et
+      if (typeof window.hydrateAssetsInElement === 'function') {
+        window.hydrateAssetsInElement(rowEl);
+      }
+      if (typeof window.renderMathInElement !== 'function') {
+        if (!_katexLoadRetryBound) {
+          _katexLoadRetryBound = true;
+          window.addEventListener('load', () => {
+            _katexLoadRetryBound = false;
+            const c = document.getElementById('editorContainer');
+            if (c) renderMathInContainer(c);
+          }, { once: true });
+        }
+        return;
+      }
+
+      const preHash = _computeRowMathHash(rowEl);
+      if (!force && rowEl.dataset.mathHash === preHash) return;
+
+      const areas = rowEl.querySelectorAll('.card-content, .premise-text-area, .side-note-body');
+      let renderedAny = false;
+      for (let i = 0; i < areas.length; i++) {
+        const area = areas[i];
+        if (!force && document.activeElement && area.contains(document.activeElement)) continue;
+        if (_runKatexElement(area)) renderedAny = true;
+      }
+
+      rowEl.dataset.mathHash = _computeRowMathHash(rowEl);
+      if (renderedAny && typeof autoFitWideBlocksInContainer === 'function') {
+        autoFitWideBlocksInContainer(rowEl);
+      }
+    }
+
+    function _ensureKatexLazyObserver() {
+      if (_katexLazyObserver || typeof IntersectionObserver === 'undefined') return _katexLazyObserver;
+      _katexLazyObserver = new IntersectionObserver((entries) => {
+        for (let i = 0; i < entries.length; i++) {
+          const entry = entries[i];
+          if (!entry.isIntersecting) continue;
+          const rowEl = entry.target;
+          _katexLazyObserver.unobserve(rowEl);
+          renderMathNowForRow(rowEl, false);
+        }
+      }, { rootMargin: '400px 0px' });
+      return _katexLazyObserver;
+    }
+
+    function renderAllMathNow() {
+      const container = document.getElementById('editorContainer');
+      if (!container) return;
+      if (_katexLazyObserver) _katexLazyObserver.disconnect();
+      const rows = container.querySelectorAll('.block-row');
+      for (let i = 0; i < rows.length; i++) {
+        renderMathNowForRow(rows[i], true);
+      }
+      if (typeof window.hydrateAssetsInElement === 'function') {
+        window.hydrateAssetsInElement(container);
+      }
+    }
+    window.renderAllMathNow = renderAllMathNow;
+
+    window.addEventListener('beforeprint', () => {
+      renderAllMathNow();
+    });
+
+    function renderMathInContainer(el, opts = {}) {
+      if (!el) return;
+      if (el.id === 'editorContainer' && !opts.eager) {
+        const rows = el.querySelectorAll('.block-row');
+        const obs = _ensureKatexLazyObserver();
+        if (obs) {
+          obs.disconnect();
+          for (let i = 0; i < rows.length; i++) {
+            obs.observe(rows[i]);
+          }
+        } else {
+          for (let i = 0; i < rows.length; i++) {
+            renderMathNowForRow(rows[i], false);
+          }
+        }
+        return;
+      }
+      if (el.classList?.contains('block-row')) {
+        renderMathNowForRow(el, Boolean(opts.force));
+        return;
+      }
+      _runKatexElement(el);
+      if (typeof window.hydrateAssetsInElement === 'function') {
+        window.hydrateAssetsInElement(el);
+      }
     }
 
 
@@ -1423,14 +1564,16 @@
 
     function updateSideNoteHtml(blockId, snId, html, sourceEl = null) {
       if (suppressBlurSaveDepth > 0 || (sourceEl && !sourceEl.isConnected)) return;
-      const blk = getActiveNote()?.blocks.find(b => b.id === blockId);
+      const note = getActiveNote();
+      const blk = note?.blocks.find(b => b.id === blockId);
       const sn = blk?.sideNotes?.find(s => s.id === snId);
-      if (sn && sn.html !== html) { sn.html = html; saveDatabase(); }
+      if (sn && sn.html !== html) { sn.html = html; note.updatedAt = Date.now(); saveDatabase(); }
     }
 
     function deleteSideNote(blockId, snId) {
-      const blk = getActiveNote()?.blocks.find(b => b.id === blockId);
-      if (blk?.sideNotes) { blk.sideNotes = blk.sideNotes.filter(s => s.id !== snId); saveDatabase(); renderEditor(); }
+      const note = getActiveNote();
+      const blk = note?.blocks.find(b => b.id === blockId);
+      if (blk?.sideNotes) { blk.sideNotes = blk.sideNotes.filter(s => s.id !== snId); note.updatedAt = Date.now(); saveDatabase(); renderEditor(); }
     }
 
     function addCardAtEnd() { const note = getActiveNote(); if (note) insertCardAfter(note.blocks.length - 1); }
@@ -1464,6 +1607,351 @@
           showStudioToast('Kart silindi.', '↩ Geri Al', () => undoLastAction(), 4500);
         }
       });
+    }
+
+    /* ==========================================================================
+       SEÇİLİ METNİ YERİNDE KUTUYA AL & ÖNCÜL YAP (KATEX-GÜVENLİ + UNDO DESTEKLİ)
+       ========================================================================== */
+    let lastInlineBoxSelection = null; // { range, blockId }
+    const INLINE_BOX_GUARD_SELECTOR = '.inline-pin-head, .inline-premise-head, .inline-premise-box-head, .inline-box-unwrap-btn, .so-progress-marker, .fit-zoom-btn';
+    const INLINE_BOX_BLOCK_TAGS = new Set(['P', 'DIV', 'UL', 'OL', 'LI', 'TABLE', 'BLOCKQUOTE', 'PRE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'HR']);
+
+    function resolveInlineBoxSelection(range) {
+      if (!range || range.collapsed) return null;
+      const sEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+      const eEl = range.endContainer.nodeType === 1 ? range.endContainer : range.endContainer.parentElement;
+      if (!sEl || !eEl) return null;
+      if (sEl.closest(INLINE_BOX_GUARD_SELECTOR) || eEl.closest(INLINE_BOX_GUARD_SELECTOR)) return null;
+      const sCard = sEl.closest('.card-content');
+      const eCard = eEl.closest('.card-content');
+      if (!sCard || sCard !== eCard) return null;
+      const row = sCard.closest('.block-row');
+      const blockId = row?.id?.replace('row_', '');
+      const note = getActiveNote();
+      const blk = note?.blocks?.find(b => b.id === blockId);
+      if (!note || !blk || !blockId) return null;
+      return { cardContent: sCard, row, blockId, note, blk };
+    }
+
+    document.addEventListener('selectionchange', () => {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
+      const range = sel.getRangeAt(0);
+      const resolved = resolveInlineBoxSelection(range);
+      if (resolved) {
+        lastInlineBoxSelection = { range: range.cloneRange(), blockId: resolved.blockId };
+      }
+    });
+
+    function getInlineBoxSelectionContext() {
+      const sel = window.getSelection();
+      let range = null;
+      if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+        range = sel.getRangeAt(0);
+      } else if (
+        lastInlineBoxSelection?.range &&
+        lastInlineBoxSelection.range.startContainer?.isConnected &&
+        lastInlineBoxSelection.range.endContainer?.isConnected
+      ) {
+        range = lastInlineBoxSelection.range;
+      }
+      if (!range) return null;
+      const resolved = resolveInlineBoxSelection(range);
+      if (!resolved) return null;
+      return { range, sel, ...resolved };
+    }
+
+    function snapTextOffsetOutsideRawMath(textNode, offset, isStart) {
+      if (!textNode || textNode.nodeType !== Node.TEXT_NODE) return offset;
+      const txt = textNode.nodeValue || '';
+      if (!txt || (!txt.includes('$') && !txt.includes('\\(') && !txt.includes('\\['))) return offset;
+      const mathRe = /\$\$[\s\S]+?\$\$|\$(?!\s)[^$\n]+?(?<!\s)\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)/g;
+      let m;
+      while ((m = mathRe.exec(txt)) !== null) {
+        const mStart = m.index;
+        const mEnd = m.index + m[0].length;
+        if (offset > mStart && offset < mEnd) {
+          return isStart ? mStart : mEnd;
+        }
+      }
+      return offset;
+    }
+
+    function expandRangeForKatexSafety(rawRange, cardContent) {
+      const range = rawRange.cloneRange();
+
+      // 1) Başlangıç/bitiş düğümü bir .katex veya .katex-display içindeyse tam formülü kapsa
+      const sEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+      const sKatex = sEl?.closest('.katex-display') || sEl?.closest('.katex');
+      if (sKatex && cardContent.contains(sKatex)) {
+        range.setStartBefore(sKatex);
+      }
+
+      const eEl = range.endContainer.nodeType === 1 ? range.endContainer : range.endContainer.parentElement;
+      const eKatex = eEl?.closest('.katex-display') || eEl?.closest('.katex');
+      if (eKatex && cardContent.contains(eKatex)) {
+        range.setEndAfter(eKatex);
+      }
+
+      // 2) TreeWalker / intersectsNode mantığıyla aralığa kısmen giren tüm KaTeX düğümlerini bütünle
+      const allKatex = cardContent.querySelectorAll('.katex-display, .katex');
+      for (const kn of allKatex) {
+        if (kn.closest('.katex-display') && !kn.classList.contains('katex-display')) continue;
+        if (typeof range.intersectsNode === 'function' && range.intersectsNode(kn)) {
+          const kr = document.createRange();
+          kr.selectNode(kn);
+          if (range.compareBoundaryPoints(Range.START_TO_START, kr) > 0) {
+            range.setStartBefore(kn);
+          }
+          if (range.compareBoundaryPoints(Range.END_TO_END, kr) < 0) {
+            range.setEndAfter(kn);
+          }
+        }
+      }
+
+      // 3) Ham $...$ / $$...$$ / \(...\) / \[...\] metin düğümü sınırlarını bölme
+      if (range.startContainer.nodeType === Node.TEXT_NODE) {
+        const safeStart = snapTextOffsetOutsideRawMath(range.startContainer, range.startOffset, true);
+        if (safeStart !== range.startOffset) range.setStart(range.startContainer, safeStart);
+      }
+      if (range.endContainer.nodeType === Node.TEXT_NODE) {
+        const safeEnd = snapTextOffsetOutsideRawMath(range.endContainer, range.endOffset, false);
+        if (safeEnd !== range.endOffset) range.setEnd(range.endContainer, safeEnd);
+      }
+
+      return range;
+    }
+
+    function hasMeaningfulFragment(frag) {
+      if (!frag) return false;
+      for (const node of frag.childNodes) {
+        if (hasMeaningfulCardNode(node)) return true;
+      }
+      return false;
+    }
+
+    function insertInlineBoxAtRange(safeRange, cardContent, boxEl, bodyEl) {
+      const midFrag = safeRange.extractContents();
+      if (!hasMeaningfulFragment(midFrag)) return false;
+
+      bodyEl.appendChild(midFrag);
+      safeRange.insertNode(boxEl);
+
+      // Eğer kutu <p> veya <h1>..<h6> içine düştüyse üst bloku tam o noktadan temizce ikiye ayır
+      let splitHost = boxEl.parentElement?.closest('p, h1, h2, h3, h4, h5, h6');
+      while (splitHost && cardContent.contains(splitHost) && splitHost !== cardContent) {
+        const hostParent = splitHost.parentNode;
+        if (!hostParent) break;
+
+        const beforeRange = document.createRange();
+        beforeRange.setStart(splitHost, 0);
+        beforeRange.setEndBefore(boxEl);
+        const beforeFrag = beforeRange.extractContents();
+
+        const afterRange = document.createRange();
+        afterRange.setStartAfter(boxEl);
+        afterRange.setEnd(splitHost, splitHost.childNodes.length);
+        const afterFrag = afterRange.extractContents();
+
+        if (hasMeaningfulFragment(beforeFrag)) {
+          const beforeClone = splitHost.cloneNode(false);
+          beforeClone.removeAttribute('id');
+          beforeClone.appendChild(beforeFrag);
+          hostParent.insertBefore(beforeClone, splitHost);
+        }
+
+        hostParent.insertBefore(boxEl, splitHost);
+
+        if (hasMeaningfulFragment(afterFrag)) {
+          const afterClone = splitHost.cloneNode(false);
+          afterClone.removeAttribute('id');
+          afterClone.appendChild(afterFrag);
+          hostParent.insertBefore(afterClone, splitHost);
+        }
+
+        splitHost.remove();
+        splitHost = boxEl.parentElement?.closest('p, h1, h2, h3, h4, h5, h6');
+      }
+
+      // Seçim sonucu kutunun hemen önünde/arkasında boş kalan paragraf/etiket artığını temizle
+      [boxEl.previousSibling, boxEl.nextSibling].forEach(sib => {
+        if (sib && sib.nodeType === 1 && !hasMeaningfulCardNode(sib)) {
+          sib.remove();
+        }
+      });
+
+      return true;
+    }
+
+    function unwrapInlineContainerElement(boxEl, bodySelector, toastText) {
+      const cardContent = boxEl?.closest('.card-content');
+      const row = cardContent?.closest('.block-row');
+      const blockId = row?.id?.replace('row_', '');
+      if (!boxEl || !cardContent || !blockId) return;
+
+      pushUndo('active');
+      const parent = boxEl.parentNode;
+      const bodyEl = boxEl.querySelector(bodySelector);
+
+      if (bodyEl && parent) {
+        const hasBlockChild = [...bodyEl.children].some(ch => INLINE_BOX_BLOCK_TAGS.has(ch.tagName));
+        if (parent === cardContent && !hasBlockChild && bodyEl.childNodes.length > 0) {
+          const p = document.createElement('p');
+          while (bodyEl.firstChild) p.appendChild(bodyEl.firstChild);
+          parent.insertBefore(p, boxEl);
+        } else {
+          while (bodyEl.firstChild) parent.insertBefore(bodyEl.firstChild, boxEl);
+        }
+      }
+
+      boxEl.remove();
+      if (parent) parent.normalize();
+
+      const pop = document.getElementById('selectionPopover');
+      if (pop) pop.style.display = 'none';
+      saveBlockHtml(blockId, extractCleanEditorHtml(cardContent));
+      renderEditor();
+      showStudioToast(toastText, '↩ Geri Al', () => undoLastAction(), 4000);
+    }
+
+    function wrapSelectionInInlineBox() {
+      const ctx = getInlineBoxSelectionContext();
+      if (!ctx) return showLocalNotice('Kutuya almak için kart içinde metin seçin.');
+      const { range, sel, cardContent, blockId } = ctx;
+
+      const sEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+      if (sEl?.closest('.inline-note-box')) {
+        return showLocalNotice('Seçili metin zaten bir kutu içinde.');
+      }
+
+      const safeRange = expandRangeForKatexSafety(range, cardContent);
+      pushUndo('active');
+
+      const box = document.createElement('div');
+      box.className = 'inline-note-box';
+      box.id = uid('ibox');
+
+      const unwrapBtn = document.createElement('button');
+      unwrapBtn.type = 'button';
+      unwrapBtn.className = 'inline-box-unwrap-btn';
+      unwrapBtn.setAttribute('contenteditable', 'false');
+      unwrapBtn.setAttribute('onclick', 'unwrapInlineNoteBox(this)');
+      unwrapBtn.title = 'Kutuyu çöz (metin kalır)';
+      unwrapBtn.textContent = '✕';
+
+      const body = document.createElement('div');
+      body.className = 'inline-note-box-body';
+
+      box.appendChild(unwrapBtn);
+      box.appendChild(body);
+
+      if (!insertInlineBoxAtRange(safeRange, cardContent, box, body)) {
+        return showLocalNotice('Kutuya alınacak geçerli metin bulunamadı.');
+      }
+
+      const pop = document.getElementById('selectionPopover');
+      if (pop) pop.style.display = 'none';
+      if (sel) sel.removeAllRanges();
+      lastInlineBoxSelection = null;
+
+      saveBlockHtml(blockId, extractCleanEditorHtml(cardContent));
+      renderEditor();
+      showStudioToast('📦 Seçili metin bulunduğu yerde kutuya alındı.', '↩ Geri Al', () => undoLastAction(), 4000);
+    }
+
+    function unwrapInlineNoteBox(btn) {
+      const box = btn?.closest('.inline-note-box');
+      if (!box) return;
+      unwrapInlineContainerElement(box, '.inline-note-box-body', 'Kutu çözüldü (metin korundu).');
+    }
+
+    function convertSelectionToInlinePremise() {
+      const ctx = getInlineBoxSelectionContext();
+      if (!ctx) return showLocalNotice('Öncül yapmak için kart içinde metin seçin.');
+      const { range, sel, cardContent, blockId } = ctx;
+
+      const sEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+      if (sEl?.closest('.inline-premise-box')) {
+        return showLocalNotice('Seçili metin zaten bir ara öncül kutusu içinde.');
+      }
+
+      const safeRange = expandRangeForKatexSafety(range, cardContent);
+      pushUndo('active');
+
+      const box = document.createElement('div');
+      box.className = 'inline-premise-box';
+      box.id = uid('ipbox');
+
+      const head = document.createElement('div');
+      head.className = 'inline-premise-box-head';
+      head.setAttribute('contenteditable', 'false');
+      head.innerHTML = `
+        <span class="inline-premise-box-title">💡 Ara Öncül</span>
+        <span class="inline-premise-box-actions">
+          <button type="button" class="inline-premise-promote-btn" onclick="promoteInlinePremiseToBlock(this)" title="Kartın bağımsız öncüller (block.premises) alanına taşı">⬆️ Öncüllere Taşı</button>
+          <button type="button" class="inline-box-unwrap-btn" onclick="unwrapInlinePremiseBox(this)" title="Öncül kutusunu çöz (metin kalır)">✕</button>
+        </span>
+      `;
+
+      const body = document.createElement('div');
+      body.className = 'inline-premise-box-body';
+
+      box.appendChild(head);
+      box.appendChild(body);
+
+      if (!insertInlineBoxAtRange(safeRange, cardContent, box, body)) {
+        return showLocalNotice('Öncül yapılacak geçerli metin bulunamadı.');
+      }
+
+      const pop = document.getElementById('selectionPopover');
+      if (pop) pop.style.display = 'none';
+      if (sel) sel.removeAllRanges();
+      lastInlineBoxSelection = null;
+
+      saveBlockHtml(blockId, extractCleanEditorHtml(cardContent));
+      renderEditor();
+      showStudioToast('💡 Seçili metin ara öncül kutusuna çevrildi.', '↩ Geri Al', () => undoLastAction(), 4000);
+    }
+
+    function unwrapInlinePremiseBox(btn) {
+      const box = btn?.closest('.inline-premise-box');
+      if (!box) return;
+      unwrapInlineContainerElement(box, '.inline-premise-box-body', 'Öncül kutusu çözüldü (metin korundu).');
+    }
+
+    function promoteInlinePremiseToBlock(btn) {
+      const box = btn?.closest('.inline-premise-box');
+      const cardContent = box?.closest('.card-content');
+      const row = cardContent?.closest('.block-row');
+      const blockId = row?.id?.replace('row_', '');
+      const note = getActiveNote();
+      const blk = note?.blocks?.find(b => b.id === blockId);
+      if (!box || !cardContent || !blk) return;
+
+      const bodyEl = box.querySelector('.inline-premise-box-body');
+      const premiseHtml = (bodyEl ? extractCleanEditorHtml(bodyEl) : '').trim();
+      if (!premiseHtml) return showLocalNotice('Taşınacak öncül içeriği boş.');
+
+      pushUndo('active');
+      box.remove();
+      blk.html = extractCleanEditorHtml(cardContent);
+      ensureIndependentPremises(blk);
+      blk.premisesHidden = false;
+      blk.premises.push({
+        id: 'pr_' + Date.now(),
+        align: 'full',
+        customW: '',
+        customH: '',
+        html: premiseHtml,
+        mediaHtml: ''
+      });
+      note.updatedAt = Date.now();
+
+      const pop = document.getElementById('selectionPopover');
+      if (pop) pop.style.display = 'none';
+      saveDatabase();
+      renderEditor();
+      showStudioToast('⬆️ Öncül kartın bağımsız öncüller alanına taşındı.', '↩ Geri Al', () => undoLastAction(), 4500);
     }
 
     /* ==========================================================================

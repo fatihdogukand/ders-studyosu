@@ -4,35 +4,7 @@
   }
 
   const STUDIO_ORIGIN = 'https://fatihdogukand.github.io';
-  const STUDIO_TARGETS = {
-    neon: {
-      id: 'neon',
-      shortLabel: '⚡ Neon',
-      name: 'Neon Edition',
-      url: `${STUDIO_ORIGIN}/ders-studyosu/claude-analiz-neon-edition/`
-    },
-    classic: {
-      id: 'classic',
-      shortLabel: '📘 Klasik',
-      name: 'Klasik Stüdyo',
-      url: `${STUDIO_ORIGIN}/ders-studyosu/`
-    }
-  };
-  const TARGET_STORAGE_KEY = 'sohbet_okulu_ext_target';
-  const loadSavedTarget = () => {
-    try {
-      const v = localStorage.getItem(TARGET_STORAGE_KEY);
-      if (v === 'classic' || v === 'neon') return v;
-    } catch (e) {}
-    return 'neon';
-  };
-  let activeTargetKey = loadSavedTarget();
-  const getActiveTarget = () => STUDIO_TARGETS[activeTargetKey] || STUDIO_TARGETS.neon;
-  const setActiveTarget = (key) => {
-    if (!STUDIO_TARGETS[key]) return;
-    activeTargetKey = key;
-    try { localStorage.setItem(TARGET_STORAGE_KEY, key); } catch (e) {}
-  };
+  const STUDIO_URL = `${STUDIO_ORIGIN}/ders-studyosu/`;
 
   const escapeHtml = (str) => String(str || '')
     .replace(/&/g, '&amp;')
@@ -40,6 +12,335 @@
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+
+  /* ============================================================================
+     AKILLI GÖRSEL TESPİTİ, SHADOW DOM TARAMASI VE CANVAS JPEG SIKIŞTIRMA
+     ============================================================================ */
+  const IMG_MIN_PX = 48;
+  const IMG_MAX_WIDTH = 1400;
+  const IMG_MAX_HEIGHT = 2800;
+  const IMG_INIT_QUALITY = 0.78;
+  const IMG_TARGET_MAX_BYTES = 120 * 1024;
+  const liveImgBySrc = new Map();
+  const processedImageCache = new Map();
+
+  const getBestImageSrc = (img) => {
+    if (!img) return '';
+    const raw = (img.currentSrc || img.src || img.getAttribute('src') || img.getAttribute('data-src') || '').trim();
+    if (!raw) return '';
+    if (/^(javascript|vbscript|data:text\/html)/i.test(raw.replace(/\s+/g, ''))) return '';
+    return raw;
+  };
+
+  const isContentImage = (img) => {
+    if (!img || img.tagName !== 'IMG') return false;
+    const src = getBestImageSrc(img);
+    if (!src) return false;
+
+    if (img.closest(
+      'nav, header, footer, aside, [data-sohbet-okulu-ui], ' +
+      '.message-actions, .response-footer, .feedback-buttons, .citation-marker, .citations-container, ' +
+      '[data-testid*="avatar"], [data-testid*="favicon"], [class*="avatar"], [class*="profile-pic"], [class*="profile-photo"], [class*="favicon"], ' +
+      'button[aria-label*="profil" i], button[aria-label*="avatar" i], button[aria-label*="hesap" i], button[aria-label*="account" i]'
+    )) {
+      return false;
+    }
+
+    const alt = (img.getAttribute('alt') || '').trim();
+    const metaSig = `${img.className || ''} ${img.id || ''} ${img.getAttribute('data-testid') || ''} ${img.getAttribute('aria-label') || ''}`;
+    if (/^(user|chatgpt|gemini|claude|assistant|avatar|profile|profil|logo|icon|bot|model)$/i.test(alt)) return false;
+    if (/avatar|profile[\s_-]?(pic|photo|img|image)|profil[\s_-]?foto|favicon/i.test(alt)) return false;
+    if (/avatar|profile[-_]?(pic|photo|img|image)|user[-_]?icon|favicon|brand[-_]?logo|model[-_]?icon|sparkle[-_]?icon/i.test(metaSig)) return false;
+    if (/gravatar\.com|\/s2\/favicons|favicon\.ico|lh\d+\.googleusercontent\.com\/a(?:-)?\/|googleusercontent\.com\/ogw\/|googleusercontent\.com\/-\//i.test(src)) {
+      return false;
+    }
+
+    try {
+      const st = getComputedStyle(img);
+      if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) === 0) return false;
+    } catch (e) {}
+
+    const rect = img.getBoundingClientRect ? img.getBoundingClientRect() : { width: 0, height: 0 };
+    const nw = img.naturalWidth || 0;
+    const nh = img.naturalHeight || 0;
+    const attrW = parseFloat(img.getAttribute('width') || '0') || 0;
+    const attrH = parseFloat(img.getAttribute('height') || '0') || 0;
+
+    if ((rect.width > 0 || rect.height > 0) && (rect.width < IMG_MIN_PX || rect.height < IMG_MIN_PX)) return false;
+    if ((nw > 0 || nh > 0) && (nw < IMG_MIN_PX || nh < IMG_MIN_PX)) return false;
+    if (rect.width === 0 && rect.height === 0 && nw === 0 && nh === 0 && (attrW > 0 || attrH > 0) && (attrW < IMG_MIN_PX || attrH < IMG_MIN_PX)) {
+      return false;
+    }
+    return true;
+  };
+
+  const collectShadowImages = (shadowRoot, out = []) => {
+    if (!shadowRoot) return out;
+    const nodes = shadowRoot.querySelectorAll('*');
+    for (const n of nodes) {
+      if (n.tagName === 'IMG') out.push(n);
+      if (n.shadowRoot) collectShadowImages(n.shadowRoot, out);
+    }
+    return out;
+  };
+
+  const hasShadowContentImage = (root) => {
+    if (!root) return false;
+    const nodes = [root, ...root.querySelectorAll('*')];
+    for (const n of nodes) {
+      if (n.shadowRoot) {
+        const imgs = collectShadowImages(n.shadowRoot);
+        if (imgs.some(isContentImage)) return true;
+      }
+    }
+    return false;
+  };
+
+  const estimateDataUrlBytes = (dataUrl) => {
+    const comma = dataUrl.indexOf(',');
+    const b64Len = comma >= 0 ? dataUrl.length - comma - 1 : dataUrl.length;
+    return Math.round(b64Len * 0.75);
+  };
+
+  const compressLoadedImageToJpeg = (img) => {
+    const nw = img.naturalWidth || img.width || 0;
+    const nh = img.naturalHeight || img.height || 0;
+    if (nw < IMG_MIN_PX || nh < IMG_MIN_PX) {
+      return { ok: false, reason: 'too-small' };
+    }
+
+    const encodeAt = (w, h, quality) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      return canvas.toDataURL('image/jpeg', quality);
+    };
+
+    let targetW = nw;
+    let targetH = nh;
+    if (targetW > IMG_MAX_WIDTH) {
+      targetH = Math.max(1, Math.round(targetH * (IMG_MAX_WIDTH / targetW)));
+      targetW = IMG_MAX_WIDTH;
+    }
+    if (targetH > IMG_MAX_HEIGHT) {
+      targetW = Math.max(1, Math.round(targetW * (IMG_MAX_HEIGHT / targetH)));
+      targetH = IMG_MAX_HEIGHT;
+    }
+
+    let dataUrl;
+    try {
+      dataUrl = encodeAt(targetW, targetH, IMG_INIT_QUALITY);
+    } catch (err) {
+      if (err && (err.name === 'SecurityError' || /tainted|cross-origin/i.test(String(err.message || '')))) {
+        return { ok: false, tainted: true };
+      }
+      throw err;
+    }
+
+    if (estimateDataUrlBytes(dataUrl) > IMG_TARGET_MAX_BYTES) {
+      for (const q of [0.68, 0.58, 0.48, 0.40]) {
+        dataUrl = encodeAt(targetW, targetH, q);
+        if (estimateDataUrlBytes(dataUrl) <= IMG_TARGET_MAX_BYTES) break;
+      }
+    }
+
+    if (estimateDataUrlBytes(dataUrl) > 150 * 1024 && targetW > 960) {
+      const smallW = 960;
+      const smallH = Math.max(1, Math.round(targetH * (smallW / targetW)));
+      for (const q of [0.64, 0.52, 0.42]) {
+        dataUrl = encodeAt(smallW, smallH, q);
+        if (estimateDataUrlBytes(dataUrl) <= IMG_TARGET_MAX_BYTES) break;
+      }
+    }
+
+    return { ok: true, dataUrl };
+  };
+
+  const loadImageElement = (src, crossOrigin = null) => new Promise((resolve, reject) => {
+    const img = new Image();
+    if (crossOrigin) img.crossOrigin = crossOrigin;
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error('Görsel yükleme zaman aşımı'));
+    }, 15000);
+    const cleanup = () => {
+      clearTimeout(timer);
+      img.onload = null;
+      img.onerror = null;
+    };
+    img.onload = () => {
+      cleanup();
+      resolve(img);
+    };
+    img.onerror = () => {
+      cleanup();
+      reject(new Error('Görsel yüklenemedi'));
+    };
+    img.src = src;
+  });
+
+  const fetchBlobAsDataUrlInPage = async (blobUrl) => {
+    const resp = await fetch(blobUrl);
+    if (!resp.ok) throw new Error(`Blob HTTP ${resp.status}`);
+    const blob = await resp.blob();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Blob okunamadı'));
+      reader.readAsDataURL(blob);
+    });
+  };
+
+  const fetchImageViaBackground = (url) => new Promise((resolve) => {
+    try {
+      chrome.runtime.sendMessage({ type: 'FETCH_IMAGE_DATA_URL', url }, (resp) => {
+        if (chrome.runtime.lastError) {
+          resolve({ ok: false, error: chrome.runtime.lastError.message || 'Arka plan iletişim hatası' });
+          return;
+        }
+        resolve(resp || { ok: false, error: 'Boş arka plan yanıtı' });
+      });
+    } catch (err) {
+      resolve({ ok: false, error: String(err && err.message ? err.message : err) });
+    }
+  });
+
+  const resolveImageToCompressedJpeg = async (src) => {
+    if (!src) return null;
+    if (processedImageCache.has(src)) return processedImageCache.get(src);
+
+    try {
+      // 1. data:image/... doğrudan canvas sıkıştırmasına gider
+      if (/^data:image\//i.test(src)) {
+        const loaded = await loadImageElement(src);
+        const res = compressLoadedImageToJpeg(loaded);
+        if (res.ok) {
+          processedImageCache.set(src, res.dataUrl);
+          return res.dataUrl;
+        }
+        return null;
+      }
+
+      // 2. blob: URL'leri sayfa içinde doğrudan veya fetch ile sıkıştır
+      if (/^blob:/i.test(src)) {
+        const live = liveImgBySrc.get(src);
+        if (live && live.complete && live.naturalWidth >= IMG_MIN_PX && live.naturalHeight >= IMG_MIN_PX) {
+          const res = compressLoadedImageToJpeg(live);
+          if (res.ok) {
+            processedImageCache.set(src, res.dataUrl);
+            return res.dataUrl;
+          }
+          if (res.reason === 'too-small') return null;
+        }
+        const blobDataUrl = await fetchBlobAsDataUrlInPage(src);
+        const loaded = await loadImageElement(blobDataUrl);
+        const res = compressLoadedImageToJpeg(loaded);
+        if (res.ok) {
+          processedImageCache.set(src, res.dataUrl);
+          return res.dataUrl;
+        }
+        return null;
+      }
+
+      // 3. http(s) görseller: önce canlı DOM / aynı köken dene, tainted ise background.js ile çek
+      let sameOrigin = false;
+      try {
+        sameOrigin = new URL(src, location.href).origin === location.origin;
+      } catch (e) {}
+
+      const live = liveImgBySrc.get(src);
+      if (live && live.complete && live.naturalWidth > 0 && live.naturalHeight > 0) {
+        const res = compressLoadedImageToJpeg(live);
+        if (res.ok) {
+          processedImageCache.set(src, res.dataUrl);
+          return res.dataUrl;
+        }
+        if (res.reason === 'too-small') return null;
+        // res.tainted === true ise aşağıda background.js köprüsüne düşer
+      }
+
+      if (sameOrigin) {
+        try {
+          const loaded = await loadImageElement(src);
+          const res = compressLoadedImageToJpeg(loaded);
+          if (res.ok) {
+            processedImageCache.set(src, res.dataUrl);
+            return res.dataUrl;
+          }
+          if (res.reason === 'too-small') return null;
+        } catch (e) {}
+      }
+
+      const bgRes = await fetchImageViaBackground(src);
+      if (bgRes && bgRes.ok && bgRes.dataUrl) {
+        const loaded = await loadImageElement(bgRes.dataUrl);
+        const res = compressLoadedImageToJpeg(loaded);
+        if (res.ok) {
+          processedImageCache.set(src, res.dataUrl);
+          return res.dataUrl;
+        }
+        return null;
+      }
+
+      // Son çare: host_permissions dışında ama CORS'a açık CDN görselleri için anonymous yükleme dene
+      try {
+        const loaded = await loadImageElement(src, 'anonymous');
+        const res = compressLoadedImageToJpeg(loaded);
+        if (res.ok) {
+          processedImageCache.set(src, res.dataUrl);
+          return res.dataUrl;
+        }
+        return null;
+      } catch (anonErr) {
+        console.warn('[Sohbet Okulu] Görsel indirilemedi, atlanıyor:', src, bgRes?.error || anonErr);
+        return null;
+      }
+    } catch (err) {
+      console.warn('[Sohbet Okulu] Görsel işlenemedi, atlanıyor:', src, err);
+      return null;
+    }
+  };
+
+  const processImagesInCards = async (cards, onProgress) => {
+    const parsed = cards.map(card => {
+      const container = document.createElement('div');
+      container.innerHTML = card.html;
+      const imgs = [...container.querySelectorAll('img')].filter(im => Boolean((im.getAttribute('src') || '').trim()));
+      return { card, container, imgs };
+    });
+
+    const allTasks = [];
+    parsed.forEach(item => {
+      item.imgs.forEach(im => allTasks.push({ im, src: (im.getAttribute('src') || '').trim() }));
+    });
+
+    const total = allTasks.length;
+    if (total === 0) return { cards, total: 0, skipped: 0 };
+
+    let skipped = 0;
+    for (let i = 0; i < total; i++) {
+      const { im, src } = allTasks[i];
+      if (typeof onProgress === 'function') onProgress(i + 1, total);
+      const jpegDataUrl = await resolveImageToCompressedJpeg(src);
+      if (jpegDataUrl) {
+        im.setAttribute('src', jpegDataUrl);
+        im.removeAttribute('srcset');
+      } else {
+        skipped++;
+        im.remove();
+      }
+    }
+
+    const updatedCards = parsed.map(({ card, container }) => ({
+      ...card,
+      html: container.innerHTML.trim()
+    }));
+    return { cards: updatedCards, total, skipped };
+  };
 
   const getHostType = () => {
     const h = location.hostname;
@@ -105,7 +406,7 @@
           if (el.matches('textarea, [contenteditable="true"]') || el.closest('[contenteditable="true"]')) return false;
         }
         const txt = (el.innerText || el.textContent || '').trim();
-        const hasRealMedia = Boolean(el.querySelector('table, .katex, math, img:not([alt="User"]):not([alt="ChatGPT"]):not([data-testid*="avatar"])'));
+        const hasRealMedia = Boolean(el.querySelector('table, .katex, math, img:not([alt="User"]):not([alt="ChatGPT"]):not([data-testid*="avatar"])')) || hasShadowContentImage(el);
         return txt.length > 0 || hasRealMedia;
       });
       const topLevel = raw.filter(el => !raw.some(other => other !== el && other.contains(el)));
@@ -217,10 +518,42 @@
     const clone = el.cloneNode(true);
     const cloneNodes = [clone, ...clone.querySelectorAll('*')];
 
-    // Başlık ve kalın vurgu ipuçlarını taşınabilir işaretlere çevir
+    // Başlık/kalın vurgu ipuçları + içerik görselleri (light DOM ve shadow DOM) işaretleme
     origNodes.forEach((orig, i) => {
       const cNode = cloneNodes[i];
       if (!cNode) return;
+
+      if (orig.tagName === 'IMG') {
+        if (isContentImage(orig)) {
+          const bestSrc = getBestImageSrc(orig);
+          cNode.setAttribute('src', bestSrc);
+          cNode.setAttribute('data-so-keep-img', '1');
+          if (orig.complete && orig.naturalWidth >= IMG_MIN_PX && orig.naturalHeight >= IMG_MIN_PX) {
+            liveImgBySrc.set(bestSrc, orig);
+          }
+        } else {
+          cNode.setAttribute('data-so-drop-img', '1');
+        }
+        return;
+      }
+
+      if (orig.shadowRoot) {
+        const shadowImgs = collectShadowImages(orig.shadowRoot);
+        shadowImgs.forEach(sImg => {
+          if (!isContentImage(sImg)) return;
+          const bestSrc = getBestImageSrc(sImg);
+          const injected = document.createElement('img');
+          injected.setAttribute('src', bestSrc);
+          const sAlt = (sImg.getAttribute('alt') || '').trim();
+          if (sAlt) injected.setAttribute('alt', sAlt);
+          injected.setAttribute('data-so-keep-img', '1');
+          if (sImg.complete && sImg.naturalWidth >= IMG_MIN_PX && sImg.naturalHeight >= IMG_MIN_PX) {
+            liveImgBySrc.set(bestSrc, sImg);
+          }
+          cNode.appendChild(injected);
+        });
+      }
+
       if (orig.closest('.katex, mjx-container, math, [class*="math"], .sr-only, pre, code, button, svg')) return;
       const st = getComputedStyle(orig);
       const fs = parseFloat(st.fontSize);
@@ -265,8 +598,22 @@
     });
 
     // 2. Eklenti arayüzü, platform butonları, ekran okuyucu başlıkları, SVG ve atıf rozetlerini temizle
+    clone.querySelectorAll('[data-so-drop-img="1"]').forEach(im => im.remove());
+
+    // Gemini vb. platformlarda içerik görselleri tıklanabilir <button> / [role="button"] içine sarılabiliyor: görseli kurtar
+    clone.querySelectorAll('button, [role="button"]').forEach(btn => {
+      const keptImgs = [...btn.querySelectorAll('img[data-so-keep-img="1"]')];
+      if (keptImgs.length) {
+        const frag = document.createDocumentFragment();
+        keptImgs.forEach(im => frag.appendChild(im));
+        btn.replaceWith(frag);
+      } else {
+        btn.remove();
+      }
+    });
+
     clone.querySelectorAll(
-      '[data-sohbet-okulu-ui], script, style, nav, header, footer, aside, form, textarea, [contenteditable="true"], button, mat-icon, svg, [role="button"], ' +
+      '[data-sohbet-okulu-ui], script, style, nav, header, footer, aside, form, textarea, [contenteditable="true"], mat-icon, svg, ' +
       '.sr-only, .message-actions, .response-footer, .feedback-buttons, .copy-button, .copy-btn, ' +
       '.citation-marker, .citations-container, sup.citation, mat-chip, ' +
       '[data-testid*="copy"], [data-testid*="citation"], [data-testid="webpage-citation-pill"], ' +
@@ -457,6 +804,7 @@
 
     .content { outline: none; width: 100%; max-width: 100%; overflow-wrap: break-word; }
     .content * { max-width: 100% !important; box-sizing: border-box; }
+    .content img { max-width: 100%; height: auto; border-radius: 8px; margin: 8px 0; display: block; }
     .content p { margin: 0 0 10px 0; }
     .content p:last-child { margin-bottom: 0; }
     .content h1, .content h2, .content h3, .content h4 { color: var(--heading); margin: 14px 0 7px; line-height: 1.32; }
@@ -487,7 +835,7 @@
       .card { border: none !important; border-bottom: 1px solid #e5e7eb !important; border-radius: 0; padding: 10px 0; margin-bottom: 10px; }
       .card.page-break-before { break-before: page; page-break-before: always; margin-top: 0; }
       .card.page-break-before::before { display: none !important; }
-      tr, pre, blockquote, .katex-display { break-inside: avoid; page-break-inside: avoid; }
+      tr, pre, blockquote, img, .katex-display { break-inside: avoid; page-break-inside: avoid; }
     }
   </style>
 </head>
@@ -631,6 +979,7 @@
   let boundUrl = location.href;
   let pickMode = false;
   let isLoadingAll = false;
+  let isProcessingImages = false;
   let stopLoadingFlag = false;
   let cachedCards = [];
   const cachedKeySet = new Set();
@@ -667,6 +1016,8 @@
       el.style.outlineOffset = '';
     });
     selectedElements.clear();
+    liveImgBySrc.clear();
+    processedImageCache.clear();
     pickMode = false;
     isLoadingAll = false;
     stopLoadingFlag = true;
@@ -707,47 +1058,76 @@
     return picked;
   };
 
-  const triggerHtmlDownload = (cards, suffix = '') => {
+  const triggerHtmlDownload = async (cards, suffix = '') => {
+    if (isProcessingImages) return;
     if (!cards.length) return alert('İndirilecek mesaj bulunamadı.');
-    const { cleanTitle, fileName } = getSmartTitleAndFile(cards);
-    const finalName = suffix ? fileName.replace(/\.html$/i, `_${suffix}.html`) : fileName;
-    const html = buildStandaloneHtml(cards, cleanTitle);
-    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = finalName;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    isProcessingImages = true;
+    btnSend.disabled = true;
+    btnDownload.disabled = true;
+    try {
+      const { cards: finalCards, skipped } = await processImagesInCards(cards, (cur, tot) => {
+        statusEl.textContent = `Görseller işleniyor ${cur}/${tot}...`;
+      });
+      const { cleanTitle, fileName } = getSmartTitleAndFile(finalCards);
+      const finalName = suffix ? fileName.replace(/\.html$/i, `_${suffix}.html`) : fileName;
+      const html = buildStandaloneHtml(finalCards, cleanTitle);
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = finalName;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      if (skipped > 0) {
+        statusEl.textContent = `HTML indirildi (${skipped} görsel atlandı)`;
+        setTimeout(() => { if (!isProcessingImages) refreshBarUI(); }, 3000);
+      }
+    } finally {
+      isProcessingImages = false;
+      btnSend.disabled = false;
+      btnDownload.disabled = false;
+      if (!/atlandı/.test(statusEl.textContent || '')) refreshBarUI();
+    }
   };
 
-  const sendCardsToStudio = (cards, targetMode = null) => {
+  const sendCardsToStudio = async (cards, targetMode = null) => {
+    if (isProcessingImages) return;
     if (!cards.length) return alert('Gönderilecek mesaj bulunamadı.');
     if (activeTransferCleanup) {
       try { activeTransferCleanup(); } catch (e) {}
     }
 
     const { cleanTitle } = getSmartTitleAndFile(cards);
-    const studioHtml = cards.map(c =>
-      `<div class="card ${c.isUser ? 'user' : 'ai'}"><div class="content">${c.html}</div></div>`
-    ).join('');
-    const plainText = cards.map(c => `${c.isUser ? 'Soru' : 'Ders Notu'}: ${c.txt}`).join('\n\n---\n\n');
-
     const tid = 'ext_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
     const params = new URLSearchParams({ incoming: '1', tid });
-    const targetInfo = getActiveTarget();
-    const studioWin = window.open(`${targetInfo.url}?${params.toString()}`, '_blank');
+    // Açılır pencere engelleyicisine takılmamak için sekmeyi tıklama anında senkron aç
+    const studioWin = window.open(`${STUDIO_URL}?${params.toString()}`, '_blank');
     if (!studioWin) {
       alert('Açılır pencere tarayıcı tarafından engellendi. Bu site için açılır pencerelere izin verin.');
       return;
     }
 
     let sent = false;
+    let studioReadyReceived = false;
+    let preparedPayload = null;
+    let expireTimer = null;
     const expectedUrl = location.href;
+
     const cleanupMsg = () => {
       window.removeEventListener('message', onStudioMessage);
-      clearTimeout(expireTimer);
+      if (expireTimer) clearTimeout(expireTimer);
       activeTransferCleanup = null;
+    };
+
+    const tryFlushPayload = () => {
+      if (sent || !studioReadyReceived || !preparedPayload) return;
+      if (studioWin.closed) {
+        cleanupMsg();
+        return;
+      }
+      sent = true;
+      studioWin.postMessage(preparedPayload, STUDIO_ORIGIN);
+      cleanupMsg();
     };
 
     const onStudioMessage = (e) => {
@@ -759,8 +1139,28 @@
       if (!isReady) return;
       if (d && typeof d === 'object' && d.tid && d.tid !== tid) return;
 
-      sent = true;
-      const payload = {
+      studioReadyReceived = true;
+      tryFlushPayload();
+    };
+
+    activeTransferCleanup = cleanupMsg;
+    window.addEventListener('message', onStudioMessage);
+
+    isProcessingImages = true;
+    btnSend.disabled = true;
+    btnDownload.disabled = true;
+    let skippedCount = 0;
+    try {
+      const { cards: finalCards, skipped } = await processImagesInCards(cards, (cur, tot) => {
+        statusEl.textContent = `Görseller işleniyor ${cur}/${tot}...`;
+      });
+      skippedCount = skipped;
+      const studioHtml = finalCards.map(c =>
+        `<div class="card ${c.isUser ? 'user' : 'ai'}"><div class="content">${c.html}</div></div>`
+      ).join('');
+      const plainText = finalCards.map(c => `${c.isUser ? 'Soru' : 'Ders Notu'}: ${c.txt}`).join('\n\n---\n\n');
+
+      preparedPayload = {
         type: 'IMPORT_NOTE',
         transferId: tid,
         sourceUrl: expectedUrl,
@@ -768,18 +1168,25 @@
         html: studioHtml,
         text: plainText
       };
-      if (targetMode) payload.target = targetMode;
+      if (targetMode) preparedPayload.target = targetMode;
 
-      studioWin.postMessage(payload, STUDIO_ORIGIN);
-      cleanupMsg();
-    };
-
-    const expireTimer = setTimeout(() => {
-      if (!sent) cleanupMsg();
-    }, 25000);
-
-    activeTransferCleanup = cleanupMsg;
-    window.addEventListener('message', onStudioMessage);
+      tryFlushPayload();
+      if (!sent) {
+        expireTimer = setTimeout(() => {
+          if (!sent) cleanupMsg();
+        }, 25000);
+      }
+    } finally {
+      isProcessingImages = false;
+      btnSend.disabled = false;
+      btnDownload.disabled = false;
+      if (skippedCount > 0) {
+        statusEl.textContent = `Gönderildi (${skippedCount} görsel atlandı)`;
+        setTimeout(() => { if (!isProcessingImages) refreshBarUI(); }, 3000);
+      } else {
+        refreshBarUI();
+      }
+    }
   };
 
   /* ============================================================================
@@ -853,20 +1260,6 @@
         display: inline-grid; place-items: center; font-size: 13px;
       }
       #sohbet-okulu-ext-bar button.so-icon-btn:hover { background: rgba(255,255,255,0.2); color: #fff; }
-      #sohbet-okulu-ext-bar .so-target-switch {
-        display: inline-flex; align-items: center; gap: 2px;
-        background: rgba(0,0,0,0.26); border: 1px solid rgba(255,255,255,0.14);
-        border-radius: 9px; padding: 2px;
-      }
-      #sohbet-okulu-ext-bar .so-target-btn {
-        border: none; background: transparent; color: #b7d0c3;
-        height: 24px; padding: 0 8px; border-radius: 7px;
-        font-family: inherit; font-size: 11px; font-weight: 600; cursor: pointer;
-        transition: background 140ms ease, color 140ms ease;
-      }
-      #sohbet-okulu-ext-bar .so-target-btn.active {
-        background: #d9e89c; color: #143528; font-weight: 700;
-      }
       #sohbet-okulu-ext-bar.minimized .so-actions { display: none; }
     `;
     document.head.appendChild(st);
@@ -891,10 +1284,6 @@
         </div>
       </div>
       <div style="display:flex;gap:5px;align-items:center;">
-        <div class="so-target-switch" role="group" aria-label="Hedef Uygulama Sürümü">
-          <button class="so-target-btn" id="soBtnTargetNeon" type="button" title="Neon Edition'a gönder (/claude-analiz-neon-edition/)">⚡ Neon</button>
-          <button class="so-target-btn" id="soBtnTargetClassic" type="button" title="Klasik Stüdyo'ya gönder (/ders-studyosu/)">📘 Klasik</button>
-        </div>
         <button class="so-icon-btn" id="soBtnMin" title="Küçült / Genişlet">▾</button>
         <button class="so-icon-btn" id="soBtnClose" title="Kapat">✕</button>
       </div>
@@ -910,8 +1299,6 @@
   `;
 
   const statusEl = bar.querySelector('#soExtStatus');
-  const btnTargetNeon = bar.querySelector('#soBtnTargetNeon');
-  const btnTargetClassic = bar.querySelector('#soBtnTargetClassic');
   const btnMin = bar.querySelector('#soBtnMin');
   const btnClose = bar.querySelector('#soBtnClose');
   const btnLoadAll = bar.querySelector('#soBtnLoadAll');
@@ -930,7 +1317,9 @@
     const sc = findScrollContainer(getTurnElements()[0]);
     const hasHiddenAbove = sc && (sc.scrollTop > 80 || sc.scrollHeight > sc.clientHeight * 1.6);
 
-    if (isLoadingAll) {
+    if (isProcessingImages) {
+      // Görseller işlenirken ilerleme metnini ezme
+    } else if (isLoadingAll) {
       statusEl.textContent = `Eski mesajlar yükleniyor... (${allCards.length} mesaj)`;
     } else if (selCards.length > 0) {
       statusEl.textContent = `${cleanTitle} · ${selCards.length} mesaj seçili (toplam ${allCards.length})`;
@@ -946,22 +1335,14 @@
     btnPick.textContent = pickMode ? `☑️ Seçim Açık (${selCards.length})` : (selCards.length ? `☑️ Seçili (${selCards.length})` : '☑️ Mesaj Seç');
     btnPick.classList.toggle('warn', pickMode);
 
-    const targetInfo = getActiveTarget();
-    btnTargetNeon.classList.toggle('active', targetInfo.id === 'neon');
-    btnTargetClassic.classList.toggle('active', targetInfo.id === 'classic');
-
     if (selCards.length > 0) {
-      btnSend.textContent = targetInfo.id === 'neon'
-        ? `📩 Neon Nota Ekle (${selCards.length})`
-        : `📩 Klasiğe Ekle (${selCards.length})`;
+      btnSend.textContent = `📩 Stüdyoya Ekle (${selCards.length})`;
       btnDownload.textContent = `📥 Seçileni İndir (${selCards.length})`;
     } else {
-      btnSend.textContent = targetInfo.id === 'neon'
-        ? `🚀 Neon'a Gönder (${allCards.length})`
-        : `🚀 Klasiğe Gönder (${allCards.length})`;
+      btnSend.textContent = `🚀 Stüdyoya Gönder (${allCards.length})`;
       btnDownload.textContent = `📥 HTML İndir (${allCards.length})`;
     }
-    btnSend.title = `${targetInfo.name} (${targetInfo.url}) uygulamasına gönder`;
+    btnSend.title = `Sohbet Okulu (${STUDIO_URL}) uygulamasına gönder`;
   };
 
   const toggleTurnSelection = (el) => {
@@ -996,16 +1377,6 @@
   };
   document.addEventListener('click', onPageClickForPick, true);
 
-  btnTargetNeon.onclick = () => {
-    setActiveTarget('neon');
-    refreshBarUI();
-  };
-
-  btnTargetClassic.onclick = () => {
-    setActiveTarget('classic');
-    refreshBarUI();
-  };
-
   btnMin.onclick = () => {
     const min = bar.classList.toggle('minimized');
     btnMin.textContent = min ? '▴' : '▾';
@@ -1033,6 +1404,7 @@
   };
 
   btnLoadAll.onclick = async () => {
+    if (isProcessingImages) return;
     if (isLoadingAll) {
       stopLoadingFlag = true;
       return;
@@ -1200,6 +1572,8 @@
       el.style.outlineOffset = '';
     });
     selectedElements.clear();
+    liveImgBySrc.clear();
+    processedImageCache.clear();
     if (activeTransferCleanup) {
       try { activeTransferCleanup(); } catch (e) {}
     }

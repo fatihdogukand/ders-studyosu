@@ -2,9 +2,13 @@
   "manifest_version": 3,
   "name": "Sohbet Okulu — Sohbet Yakalayıcı",
   "short_name": "Sohbet Okulu",
-  "version": "4.9.1",
-  "description": "Gemini, NotebookLM, ChatGPT ve Claude sohbetlerini KaTeX formülleri ve tablolarla Sohbet Okulu (Neon Edition / Klasik) uygulamasına aktarır, Zero-Trace Word panosuna kopyalar veya HTML indirir.",
+  "version": "4.9.3",
+  "description": "Gemini, NotebookLM, ChatGPT ve Claude sohbetlerini KaTeX formülleri, tablolar ve sıkıştırılmış görsellerle Sohbet Okulu uygulamasına aktarır, Zero-Trace Word panosuna kopyalar veya HTML indirir.",
   "permissions": ["scripting", "activeTab"],
+  "host_permissions": [
+    "https://*.googleusercontent.com/*",
+    "https://lh3.googleusercontent.com/*"
+  ],
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",

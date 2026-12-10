@@ -2,12 +2,22 @@
 
 ## Eklenti Kapsamı ve Bağlantı Kuralları
 * **Hedef Platformlar:** Gemini (`gemini.google.com`), NotebookLM (`notebook.google.com` / `notebooklm.google.com`) (ek olarak ChatGPT ve Claude sohbet sayfaları)
-* **Ana Uygulama Köprüsü:** Sohbet Okulu Neon Edition (`https://fatihdogukand.github.io/ders-studyosu/claude-analiz-neon-edition/?incoming=1&tid=...`) ve Klasik Stüdyo (`https://fatihdogukand.github.io/ders-studyosu/?incoming=1&tid=...`) ile `STUDIO_READY` ve `IMPORT_NOTE` mesajlaşması; yerel veri ve bulut senkronizasyonuyla uyumlu çıktı üretimi
+* **Ana Uygulama Köprüsü:** Sohbet Okulu (`https://fatihdogukand.github.io/ders-studyosu/?incoming=1&tid=...`) ile `STUDIO_READY` ve `IMPORT_NOTE` mesajlaşması; yerel veri ve bulut senkronizasyonuyla uyumlu çıktı üretimi
 * **İçerik ve Boyut Kuralları:** KaTeX formülleri (`+ mhchem`), tablolar, listeler ve `A–E` şıkları bozulmamalı; dev Base64 gömme yapılmamalı; sohbet başlığı ve tarihle (`Konu_Basligi_YYYY-AA-GG.html`) dosya adı üretilmeli
 
 ---
 
 ## Güncelleme Kayıtları
+
+### [Kayıt 6 — Tek Ana Hedef URL Sabitlemesi (`v4.9.3`)] — 2026-12-10
+* **Tarih / Sürüm:** 2026-12-10 · Eklenti `v4.9.3`
+* **Tek Hedef Sadeleştirme (`eklenti/export.js`, `eklenti/manifest.json`):** Üst çubuktaki **⚡ Neon / 📘 Klasik** çift hedef seçicisi ve `localStorage` hedef anahtarı kaldırıldı; tüm aktarımlar doğrudan ana Sohbet Okulu adresine (`https://fatihdogukand.github.io/ders-studyosu/`) sabitlendi.
+
+### [Kayıt 5 — Akıllı Görsel Yakalama, CORS Köprüsü ve Sıkıştırılmış JPEG Data URL Aktarımı (`v4.9.2`)] — 2026-12-10
+* **Tarih / Sürüm:** 2026-12-10 · Eklenti `v4.9.2`
+* **Akıllı Görsel Tespiti & Shadow DOM (`eklenti/export.js`):** Avatar, profil fotoğrafı, buton ikonu ve `48x48 px`'ten küçük UI görselleri elendi; mesaj içindeki `img[src]`, `googleusercontent.com`, `blob:`, `data:image` ve açık `shadowRoot` içi gerçek içerik görselleri (tıklanabilir buton içine sarılı Gemini görselleri dahil) kurtarılarak yakalandı.
+* **İndirme ve Hafif JPEG Sıkıştırma (`eklenti/export.js`, `eklenti/background.js`, `eklenti/manifest.json`):** `blob:` ve aynı kökenli görseller sayfa içi `canvas` ile beyaz zeminli, en fazla `1400px` genişlikli JPEG (`quality ~0.78`, hedef `~80–120 KB`) Data URL'e dönüştürüldü; CORS nedeniyle canvas'ı kirleten (`tainted`) `googleusercontent.com` görselleri `chrome.runtime.sendMessage` -> `background.js` (`fetch(url, { credentials: 'include' })`) köprüsüyle çekilip aynı sıkıştırmadan geçirildi. `manifest.json` içine `https://*.googleusercontent.com/*` ve `https://lh3.googleusercontent.com/*` `host_permissions` eklendi.
+* **Hata Toleransı & Durum Geri Bildirimi:** Tekil görsel indirilemezse aktarım kesilmeden yalnız o görsel atlanıp uyarı loglanır; işlem sırasında eklenti çubuğunda `Görseller işleniyor X/Y...` ilerlemesi gösterilir ve açılır pencere engelleyicisine takılmadan `STUDIO_READY` el sıkışması korunur.
 
 ### [Kayıt 4 — ChatGPT Paylaşılan/Yeni DOM (`/s/t_...`, `.markdown`/`.prose`, `main` fallback) Desteği (`v4.9.1`)] — 2026-12-05
 * **Tarih / Sürüm:** 2026-12-05 · Eklenti `v4.9.1`

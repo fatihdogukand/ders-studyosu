@@ -53,21 +53,37 @@
       return files.find(f => f && f.type && f.type.startsWith('image/')) || null;
     }
 
-    function buildInlinePhotoCardElement(src) {
+    function buildInlinePhotoCardElement(src, assetHash = '') {
       const photoId = uid('img');
       const wrap = document.createElement('div');
       wrap.className = 'inline-photo-card';
       wrap.id = photoId;
       wrap.setAttribute('contenteditable', 'false');
+      const assetAttr = assetHash ? ` data-asset="${assetHash}"` : '';
+      const srcAttr = src ? ` src="${src}"` : '';
       wrap.innerHTML = `
         <div class="inline-photo-bar">
           <button class="card-mini-btn" onclick="rotateInlineImage('${photoId}')">↻</button>
           <button class="card-mini-btn" onclick="openCropModalForInline('${photoId}')">✂️</button>
           <button class="card-mini-btn" onclick="removeInlineImage('${photoId}')">✕</button>
         </div>
-        <img src="${src}" data-rot="0" alt="Ders görseli" style="cursor:zoom-in;" onclick="openPhotoLightbox(this.src)" title="Tam ekran büyütmek için dokun" />
+        <img${assetAttr}${srcAttr} data-rot="0" alt="Ders görseli" style="cursor:zoom-in;" onclick="openPhotoLightbox(this.src)" title="Tam ekran büyütmek için dokun" />
       `;
       return wrap;
+    }
+
+    async function storeCompressedImageAsAsset(dataUrl) {
+      if (!dataUrl || typeof window.soAssets?.storeAssetDataUrl !== 'function') {
+        return { hash: '', src: dataUrl };
+      }
+      try {
+        const hash = await window.soAssets.storeAssetDataUrl(dataUrl);
+        if (!hash) return { hash: '', src: dataUrl };
+        const objUrl = await window.soAssets.getAssetObjectUrl(hash, { fetchCloud: false });
+        return { hash, src: objUrl || dataUrl };
+      } catch (_) {
+        return { hash: '', src: dataUrl };
+      }
     }
 
     function compressImageSourceToTarget(srcOrBlob, targetKb = 55) {
@@ -100,8 +116,11 @@
       });
     }
 
-    async function compressEmbeddedImagesInContainer(rootEl, targetKb = 55, { wrapBareImages = false, forceAllNonJpeg = false } = {}) {
+    async function compressEmbeddedImagesInContainer(rootEl, targetKb = 55, { wrapBareImages = false, forceAllNonJpeg = false, offloadToAssets = null } = {}) {
       if (!rootEl) return 0;
+      const shouldOffload = offloadToAssets === null
+        ? Boolean(window.soAssets && !rootEl.matches('#smartPasteRichZone'))
+        : Boolean(offloadToAssets && window.soAssets);
       const imgs = [...rootEl.querySelectorAll('img[src^="data:image/"]')];
       let changedCount = 0;
       const sizeLimitChars = Math.round(targetKb * 1550);
@@ -109,16 +128,28 @@
         const src = img.getAttribute('src') || '';
         if (!src || /^data:image\/svg\+xml/i.test(src)) continue;
         const needsCompress = src.length > sizeLimitChars || (forceAllNonJpeg && !/^data:image\/jpeg/i.test(src)) || /^data:image\/(png|bmp|tiff|webp)/i.test(src) && src.length > 70000;
+        let finalSrc = src;
         if (needsCompress) {
           const compressed = await compressImageSourceToTarget(src, targetKb);
           if (compressed && compressed.length < src.length) {
+            finalSrc = compressed;
             img.setAttribute('src', compressed);
             changedCount++;
           }
         }
+        let assetHash = '';
+        if (shouldOffload) {
+          const stored = await storeCompressedImageAsAsset(finalSrc);
+          if (stored.hash) {
+            assetHash = stored.hash;
+            img.setAttribute('data-asset', assetHash);
+            img.setAttribute('src', stored.src);
+            changedCount++;
+          }
+        }
         if (wrapBareImages && !img.closest('.inline-photo-card') && !rootEl.matches('#smartPasteRichZone')) {
-          const finalSrc = img.getAttribute('src') || src;
-          const cardEl = buildInlinePhotoCardElement(finalSrc);
+          const displaySrc = img.getAttribute('src') || finalSrc;
+          const cardEl = buildInlinePhotoCardElement(displaySrc, assetHash);
           img.replaceWith(cardEl);
         }
       }
@@ -150,7 +181,8 @@
         showStudioToast(`🗜️ Görsel sıkıştırıldı (${Math.max(1, Math.round(compressed.length * 0.75 / 1024))} KB).`, null, null, 2400);
         return;
       }
-      const cardEl = buildInlinePhotoCardElement(compressed);
+      const stored = await storeCompressedImageAsAsset(compressed);
+      const cardEl = buildInlinePhotoCardElement(stored.src, stored.hash);
       if (savedRange) {
         savedRange.deleteContents();
         savedRange.insertNode(cardEl);
@@ -204,16 +236,19 @@
           const rawImgMatches = beforeStr.match(/data:image\/[^"'\s>]+/gi) || [];
           if (!rawImgMatches.length) continue;
 
+          const shouldOffloadNote = beforeLen >= 850000 || force;
           const hasOversizedImg = rawImgMatches.some(u => !/^data:image\/svg\+xml/i.test(u) && (u.length > 95000 || (/^data:image\/png/i.test(u) && u.length > 55000)));
           if (!force && beforeLen < 720000 && !hasOversizedImg) continue;
-          if (force && beforeLen < 350000 && !hasOversizedImg) continue;
+          if (force && beforeLen < 350000 && !hasOversizedImg && !rawImgMatches.length) continue;
 
           const sumImgChars = rawImgMatches.reduce((acc, u) => acc + u.length, 0);
           const nonImgChars = Math.max(0, beforeLen - sumImgChars);
           const largeImgCount = rawImgMatches.filter(u => !/^data:image\/svg\+xml/i.test(u) && u.length > 45000).length || rawImgMatches.length;
           const availableChars = Math.max(95000, 780000 - nonImgChars);
           const minKb = largeImgCount > 25 ? 8 : 16;
-          const targetKb = Math.max(minKb, Math.min(58, Math.floor((availableChars / Math.max(1, largeImgCount)) / 1420)));
+          const targetKb = shouldOffloadNote
+            ? 55
+            : Math.max(minKb, Math.min(58, Math.floor((availableChars / Math.max(1, largeImgCount)) / 1420)));
 
           let noteImgChanged = 0;
           const processHtmlField = async (html) => {
@@ -222,10 +257,14 @@
             holder.innerHTML = html;
             const c = await compressEmbeddedImagesInContainer(holder, targetKb, {
               wrapBareImages: false,
-              forceAllNonJpeg: beforeLen > 700000
+              forceAllNonJpeg: beforeLen > 700000,
+              offloadToAssets: shouldOffloadNote
             });
             noteImgChanged += c;
-            return c > 0 ? holder.innerHTML : html;
+            if (c <= 0) return html;
+            return shouldOffloadNote && typeof window.dehydrateAssetsInHtml === 'function'
+              ? window.dehydrateAssetsInHtml(holder.innerHTML)
+              : holder.innerHTML;
           };
 
           for (const blk of note.blocks) {
@@ -297,31 +336,37 @@
       const reader = new FileReader();
       reader.onload = (ev) => {
         const img = new Image();
-        img.onload = () => {
+        img.onload = async () => {
           const compressed = compressImageToTarget(img, 55);
+          const stored = await storeCompressedImageAsAsset(compressed);
           const blk = getActiveNote()?.blocks.find(b => b.id === blockId);
           if (!blk) return;
           pushUndo('active');
+          const storedPhotoHtml = (el) => (stored.hash && typeof window.dehydrateAssetsInHtml === 'function')
+            ? window.dehydrateAssetsInHtml(el.outerHTML)
+            : el.outerHTML;
           if (targetType === 'side' && sideNoteId) {
-            const photoEl = buildInlinePhotoCardElement(compressed);
+            const photoEl = buildInlinePhotoCardElement(stored.src, stored.hash);
             const sn = blk.sideNotes?.find(s => s.id === sideNoteId);
-            if (sn) sn.html = (sn.html ?? escapeHtml(sn.text || '')) + photoEl.outerHTML;
+            if (sn) sn.html = (sn.html ?? escapeHtml(sn.text || '')) + storedPhotoHtml(photoEl);
           } else if (targetType === 'premise' && premiseBoxId) {
-            const photoEl = buildInlinePhotoCardElement(compressed);
+            const photoEl = buildInlinePhotoCardElement(stored.src, stored.hash);
             const pr = blk.premises?.find(p => p.id === premiseBoxId);
-            if (pr) pr.mediaHtml = (pr.mediaHtml || '') + photoEl.outerHTML;
+            if (pr) pr.mediaHtml = (pr.mediaHtml || '') + storedPhotoHtml(photoEl);
           } else {
             const cardContent = document.querySelector(`#row_${blockId} .card-content`);
-            const photoEl = buildInlinePhotoCardElement(compressed);
+            const photoEl = buildInlinePhotoCardElement(stored.src, stored.hash);
             if (cardContent && lastSavedCardCaret && lastSavedCardCaret.blockId === blockId && cardContent.contains(lastSavedCardCaret.range.commonAncestorContainer)) {
               const r = lastSavedCardCaret.range;
               r.collapse(false);
               r.insertNode(photoEl);
               blk.html = extractCleanEditorHtml(cardContent);
             } else {
-              blk.html = (blk.html || '') + photoEl.outerHTML;
+              blk.html = (blk.html || '') + storedPhotoHtml(photoEl);
             }
           }
+          const activeNote = getActiveNote();
+          if (activeNote) activeNote.updatedAt = Date.now();
           saveDatabase();
           renderEditor();
           showLocalNotice('📷 Görsel sıkıştırılarak eklendi.');
@@ -344,10 +389,13 @@
       } else if (premBox && blk.premises) {
         const idx = [...row.querySelectorAll('.independent-premise-box')].indexOf(premBox);
         const mediaEl = premBox.querySelector('.premise-media-area');
-        if (blk.premises[idx]) blk.premises[idx].mediaHtml = mediaEl ? mediaEl.innerHTML : '';
+        const rawMedia = mediaEl ? mediaEl.innerHTML : '';
+        if (blk.premises[idx]) blk.premises[idx].mediaHtml = typeof window.dehydrateAssetsInHtml === 'function' ? window.dehydrateAssetsInHtml(rawMedia) : rawMedia;
       } else {
         blk.html = extractCleanEditorHtml(row.querySelector('.card-content'));
       }
+      const activeNote = getActiveNote();
+      if (activeNote) activeNote.updatedAt = Date.now();
       saveDatabase();
     }
 
@@ -356,7 +404,7 @@
       const img = box?.querySelector('img');
       if (!img) return;
       const temp = new Image();
-      temp.onload = () => {
+      temp.onload = async () => {
         const canvas = document.createElement('canvas');
         canvas.width = temp.height;
         canvas.height = temp.width;
@@ -364,7 +412,11 @@
         ctx.translate(canvas.width / 2, canvas.height / 2);
         ctx.rotate(Math.PI / 2);
         ctx.drawImage(temp, -temp.width / 2, -temp.height / 2);
-        img.src = compressImageToTarget(canvas, 50);
+        const rotatedDataUrl = compressImageToTarget(canvas, 50);
+        const stored = await storeCompressedImageAsAsset(rotatedDataUrl);
+        if (stored.hash) img.setAttribute('data-asset', stored.hash);
+        else img.removeAttribute('data-asset');
+        img.src = stored.src;
         img.style.transform = '';
         syncCardDomAfterImageEdit(box);
       };
@@ -381,11 +433,14 @@
         if (blk) {
           blk.html = extractCleanEditorHtml(row.querySelector('.card-content'));
           row.querySelectorAll('.independent-premise-box').forEach((pb, idx) => {
-            if (blk.premises[idx]) blk.premises[idx].mediaHtml = pb.querySelector('.premise-media-area')?.innerHTML || '';
+            const rawM = pb.querySelector('.premise-media-area')?.innerHTML || '';
+            if (blk.premises[idx]) blk.premises[idx].mediaHtml = typeof window.dehydrateAssetsInHtml === 'function' ? window.dehydrateAssetsInHtml(rawM) : rawM;
           });
           row.querySelectorAll('.side-note-box').forEach((sb, idx) => {
             if (blk.sideNotes[idx]) blk.sideNotes[idx].html = extractCleanEditorHtml(sb.querySelector('.side-note-body'));
           });
+          const activeNote = getActiveNote();
+          if (activeNote) activeNote.updatedAt = Date.now();
           saveDatabase(); renderEditor();
         }
       }
@@ -399,11 +454,17 @@
       const canvas = document.getElementById('cropCanvas');
       const ctx = canvas.getContext('2d');
       cropImgObj = new Image();
-      cropImgObj.onload = () => {
+      cropImgObj.onload = async () => {
         canvas.width = cropImgObj.width; canvas.height = cropImgObj.height;
         ctx.drawImage(cropImgObj, 0, 0);
         cropRect = { x: 0, y: 0, w: canvas.width, h: canvas.height };
-        document.getElementById('cropSizeInfo').textContent = `Mevcut: ${Math.round(img.src.length / 1024)} KB`;
+        let sizeKb = Math.round((img.src || '').length / 1024);
+        const assetHash = img.getAttribute('data-asset');
+        if (assetHash && typeof window.soAssets?.getAssetRecord === 'function') {
+          const rec = await window.soAssets.getAssetRecord(assetHash).catch(() => null);
+          if (rec?.bytes) sizeKb = Math.max(1, Math.round(rec.bytes / 1024));
+        }
+        document.getElementById('cropSizeInfo').textContent = `Mevcut: ${sizeKb} KB`;
         document.getElementById('cropModal').classList.add('open');
       };
       cropImgObj.src = img.src;
@@ -423,7 +484,7 @@
       canvas.onpointerup = () => { isDraggingCrop = false; };
     }
 
-    function applyCanvasCrop() {
+    async function applyCanvasCrop() {
       if (!cropPhotoId || !cropImgObj || !cropRect) return;
       const sx = Math.min(cropRect.x, cropRect.x + cropRect.w), sy = Math.min(cropRect.y, cropRect.y + cropRect.h);
       const sw = Math.abs(cropRect.w), sh = Math.abs(cropRect.h);
@@ -433,7 +494,14 @@
       out.getContext('2d').drawImage(cropImgObj, sx, sy, sw, sh, 0, 0, sw, sh);
       const box = document.getElementById(cropPhotoId);
       const img = box?.querySelector('img');
-      if (img) { img.src = compressImageToTarget(out, 50); syncCardDomAfterImageEdit(box); }
+      if (img) {
+        const croppedDataUrl = compressImageToTarget(out, 50);
+        const stored = await storeCompressedImageAsAsset(croppedDataUrl);
+        if (stored.hash) img.setAttribute('data-asset', stored.hash);
+        else img.removeAttribute('data-asset');
+        img.src = stored.src;
+        syncCardDomAfterImageEdit(box);
+      }
       closeModal('cropModal');
     }
 

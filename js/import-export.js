@@ -1,4 +1,69 @@
     /* ==========================================================================
+       TEMBEL CDN KÜTÜPHANE YÜKLEYİCİ (JSZip / PDF.js / Mammoth)
+       ========================================================================== */
+    const _lazyLibPromises = new Map();
+    const LAZY_CDN_REGISTRY = {
+      jszip: {
+        url: 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
+        check: () => window.JSZip
+      },
+      pdfjs: {
+        url: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
+        workerUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js',
+        check: () => window.pdfjsLib
+      },
+      mammoth: {
+        url: 'https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js',
+        check: () => window.mammoth
+      }
+    };
+
+    function _loadLazyScriptOnce(url, checkFn) {
+      if (typeof checkFn === 'function') {
+        const existing = checkFn();
+        if (existing) return Promise.resolve(existing);
+      }
+      if (_lazyLibPromises.has(url)) return _lazyLibPromises.get(url);
+
+      const p = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = url;
+        script.async = true;
+        script.addEventListener('load', () => {
+          const lib = typeof checkFn === 'function' ? checkFn() : true;
+          if (lib) resolve(lib);
+          else {
+            _lazyLibPromises.delete(url);
+            reject(new Error(`Kütüphane başlatılamadı: ${url}`));
+          }
+        });
+        script.addEventListener('error', () => {
+          _lazyLibPromises.delete(url);
+          reject(new Error(`Kütüphane yüklenemedi (internet bağlantınızı kontrol edin): ${url}`));
+        });
+        document.head.appendChild(script);
+      });
+
+      _lazyLibPromises.set(url, p);
+      return p;
+    }
+
+    async function ensureLazyLib(name) {
+      const raw = String(name || '').trim().toLowerCase();
+      const key = (raw === 'pdf' || raw === 'pdf.js' || raw === 'pdfjslib')
+        ? 'pdfjs'
+        : (raw === 'docx' ? 'mammoth' : (raw === 'zip' ? 'jszip' : raw));
+      const entry = LAZY_CDN_REGISTRY[key];
+      if (!entry) throw new Error(`Bilinmeyen tembel kütüphane: ${name}`);
+      const lib = await _loadLazyScriptOnce(entry.url, entry.check);
+      if (key === 'pdfjs' && lib?.GlobalWorkerOptions && !lib.GlobalWorkerOptions.workerSrc) {
+        lib.GlobalWorkerOptions.workerSrc = entry.workerUrl;
+      }
+      return lib;
+    }
+    window.ensureLazyLib = ensureLazyLib;
+
+    /* ==========================================================================
        HIZLI ERİŞİM PANELİ, GPT HTML AKTARIMI & YEDEKLEME
        ========================================================================== */
     let quickEditMode = false;
@@ -1019,13 +1084,16 @@
       if (!zone) return;
       const rawText = zone.innerText.trim();
       if (!rawText && !/<img/i.test(zone.innerHTML)) return showLocalNotice('Önce yapıştırılacak metni kutuya yapıştırın.');
-      await compressEmbeddedImagesInContainer(zone, 55, { wrapBareImages: false });
+      await compressEmbeddedImagesInContainer(zone, 55, { wrapBareImages: false, offloadToAssets: false });
       const rawHtml = zone.innerHTML.trim();
       const normalizedMode = mode === true ? 'quick' : (mode === false ? 'new' : mode);
       const hasSemanticHtml = /<(table|h[1-6]|ul|ol|blockquote|pre|img)\b/i.test(rawHtml) || /class=["'][^"']*(card|katex)/i.test(rawHtml);
       const blocks = (!hasSemanticHtml && looksLikeMarkdown(rawText))
         ? [{ id: uid('blk'), role: '', pin: '', pageBreak: false, premisesHidden: false, sideNotesHidden: false, premises: [], html: markdownToStudyHtml(rawText), sideNotes: [] }]
         : parseImportedHtmlToBlocks(rawHtml);
+      if (typeof window.offloadDataImagesInBlocks === 'function') {
+        await window.offloadDataImagesInBlocks(blocks);
+      }
       insertImportedBlocksToNote(blocks, {
         target: normalizedMode,
         afterBlockId: transferOptions.afterBlockId,
@@ -1062,11 +1130,15 @@
     let slideState = { mode: 'pdf', pdfDoc: null, pptxSlides: [], page: 1, notes: {}, title: '' };
 
     async function openFileInSlideViewer(file, ext) {
-      if (ext === 'pdf' && !window.pdfjsLib) {
-        return showLocalNotice('PDF okuyucu kütüphanesi (PDF.js) henüz yüklenmedi. İnternet bağlantısını kontrol edip tekrar deneyin.');
+      if (ext === 'pdf') {
+        try { await ensureLazyLib('pdfjs'); } catch (_) {
+          return showLocalNotice('PDF okuyucu kütüphanesi (PDF.js) yüklenemedi. İnternet bağlantısını kontrol edip tekrar deneyin.');
+        }
       }
-      if (ext === 'pptx' && !window.JSZip) {
-        return showLocalNotice('PowerPoint okuyucu kütüphanesi (JSZip) henüz yüklenmedi. İnternet bağlantısını kontrol edip tekrar deneyin.');
+      if (ext === 'pptx') {
+        try { await ensureLazyLib('jszip'); } catch (_) {
+          return showLocalNotice('PowerPoint okuyucu kütüphanesi (JSZip) yüklenemedi. İnternet bağlantısını kontrol edip tekrar deneyin.');
+        }
       }
       const buf = await file.arrayBuffer();
       slideState = { mode: ext, pdfDoc: null, pptxSlides: [], page: 1, notes: {}, title: file.name.replace(/\.(pdf|pptx)$/i, '') };
@@ -1075,7 +1147,6 @@
       const pptxBox = document.getElementById('slidePptxBox');
 
       if (ext === 'pdf') {
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
         slideState.pdfDoc = await pdfjsLib.getDocument({ data: buf }).promise;
         canvas.style.display = 'block';
         pptxBox.style.display = 'none';
@@ -1229,8 +1300,12 @@
             const dataUrl = await new Promise((res) => { const r = new FileReader(); r.onload = ev => res(ev.target.result); r.readAsDataURL(file); });
             const img = await new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.src = dataUrl; });
             const compressed = compressImageToTarget(img, 50);
+            const assetHash = typeof window.soAssets?.storeAssetDataUrl === 'function'
+              ? await window.soAssets.storeAssetDataUrl(compressed).catch(() => '')
+              : '';
             const photoId = uid('img');
-            const photoHtml = `<div class="inline-photo-card" id="${photoId}" contenteditable="false"><div class="inline-photo-bar"><button class="card-mini-btn" onclick="rotateInlineImage('${photoId}')">↻</button><button class="card-mini-btn" onclick="openCropModalForInline('${photoId}')">✂️</button><button class="card-mini-btn" onclick="removeInlineImage('${photoId}')">✕</button></div><img src="${compressed}" data-rot="0" alt="${escapeAttr(file.name)}" style="cursor:zoom-in;" onclick="openPhotoLightbox(this.src)" /></div>`;
+            const imgAttr = assetHash ? `data-asset="${assetHash}"` : `src="${compressed}"`;
+            const photoHtml = `<div class="inline-photo-card" id="${photoId}" contenteditable="false"><div class="inline-photo-bar"><button class="card-mini-btn" onclick="rotateInlineImage('${photoId}')">↻</button><button class="card-mini-btn" onclick="openCropModalForInline('${photoId}')">✂️</button><button class="card-mini-btn" onclick="removeInlineImage('${photoId}')">✕</button></div><img ${imgAttr} data-rot="0" alt="${escapeAttr(file.name)}" style="cursor:zoom-in;" onclick="openPhotoLightbox(this.src)" /></div>`;
             createNewNote(false, file.name.replace(/\.[^.]+$/, ''), [{
               id: uid('blk'), role: 'Tahta Görseli', pin: 'purple', pageBreak: false,
               premisesHidden: false, sideNotesHidden: false, premises: [], html: photoHtml, sideNotes: []
@@ -1272,8 +1347,8 @@
               }
             }
           } else if (ext === 'zip') {
-            if (!window.JSZip) { showLocalNotice(`"${file.name}" açılamadı: JSZip kütüphanesi henüz yüklenmedi.`); continue; }
-            const zip = await JSZip.loadAsync(await file.arrayBuffer());
+            const JSZipLib = await ensureLazyLib('jszip');
+            const zip = await JSZipLib.loadAsync(await file.arrayBuffer());
             const names = Object.keys(zip.files);
             const backupEntry = names.find(k => /(^|\/)sohbet_okulu_tam_yedek\.json$/i.test(k));
             const convEntry = names.find(k => /(^|\/)conversations\.json$/i.test(k));
@@ -1299,8 +1374,8 @@
               showLocalNotice(`"${file.name}" içinde tanınan ChatGPT (conversations.json / chat.html) veya Sohbet Okulu yedeği bulunamadı.`);
             }
           } else if (ext === 'epub') {
-            if (!window.JSZip) { showLocalNotice(`"${file.name}" açılamadı: JSZip kütüphanesi henüz yüklenmedi.`); continue; }
-            const zip = await JSZip.loadAsync(await file.arrayBuffer());
+            const JSZipLib = await ensureLazyLib('jszip');
+            const zip = await JSZipLib.loadAsync(await file.arrayBuffer());
             const xhtmlFiles = Object.keys(zip.files).filter(k => /\.(xhtml|html|htm)$/i.test(k)).sort();
             const blocks = [];
             for (let i = 0; i < xhtmlFiles.length; i++) {
@@ -1312,16 +1387,19 @@
             }
             if (blocks.length) createNewNote(false, file.name.replace(/\.epub$/i, ''), blocks);
           } else if (ext === 'docx') {
-            if (!window.mammoth) { showLocalNotice(`"${file.name}" açılamadı: Mammoth (.docx) kütüphanesi henüz yüklenmedi.`); continue; }
-            const res = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
-            createNewNote(false, file.name.replace(/\.docx$/i, ''), [{ id: uid('blk'), role: '', pin: '', pageBreak: false, premisesHidden: false, sideNotesHidden: false, premises: [], html: sanitizeImportedHtml(res.value), sideNotes: [] }]);
+            const mammothLib = await ensureLazyLib('mammoth');
+            const res = await mammothLib.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
+            const docxBlocks = [{ id: uid('blk'), role: '', pin: '', pageBreak: false, premisesHidden: false, sideNotesHidden: false, premises: [], html: sanitizeImportedHtml(res.value), sideNotes: [] }];
+            if (typeof window.offloadDataImagesInBlocks === 'function') {
+              await window.offloadDataImagesInBlocks(docxBlocks);
+            }
+            createNewNote(false, file.name.replace(/\.docx$/i, ''), docxBlocks);
           } else if (ext === 'pdf') {
-            if (!window.pdfjsLib) { showLocalNotice(`"${file.name}" açılamadı: PDF.js kütüphanesi henüz yüklenmedi.`); continue; }
+            const pdfLib = await ensureLazyLib('pdfjs');
             if (asSlides) {
               await openFileInSlideViewer(file, 'pdf');
             } else {
-              pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-              const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+              const pdf = await pdfLib.getDocument({ data: await file.arrayBuffer() }).promise;
               let fullText = '';
               for (let p = 1; p <= pdf.numPages; p++) {
                 const page = await pdf.getPage(p);
@@ -1331,11 +1409,11 @@
               importRawTextAsNote(fullText, false, file.name.replace(/\.pdf$/i, ''));
             }
           } else if (ext === 'pptx') {
-            if (!window.JSZip) { showLocalNotice(`"${file.name}" açılamadı: JSZip (.pptx) kütüphanesi henüz yüklenmedi.`); continue; }
+            const JSZipLib = await ensureLazyLib('jszip');
             if (asSlides) {
               await openFileInSlideViewer(file, 'pptx');
             } else {
-              const zip = await JSZip.loadAsync(await file.arrayBuffer());
+              const zip = await JSZipLib.loadAsync(await file.arrayBuffer());
               const slideFiles = Object.keys(zip.files).filter(k => /^ppt\/slides\/slide\d+\.xml$/.test(k)).sort();
               let slidesText = '';
               for (const sf of slideFiles) {
@@ -1455,43 +1533,59 @@
     async function exportSingleFolderZip(folderId) {
       const rootFolder = db.folders.find(f => f.id === folderId);
       if (!rootFolder) return;
-      if (!window.JSZip) return showLocalNotice('ZIP kütüphanesi henüz yüklenmedi.');
-      const zip = new JSZip();
+      let JSZipLib;
+      try {
+        JSZipLib = await ensureLazyLib('jszip');
+      } catch (_) {
+        return showLocalNotice('ZIP kütüphanesi (JSZip) yüklenemedi. İnternet bağlantısını kontrol edip tekrar deneyin.');
+      }
+      window.renderAllMathNow?.();
+      const zip = new JSZipLib();
       const dateStr = new Date().toISOString().slice(0, 10);
       const safeRoot = rootFolder.name.replace(/[^\w\s-ğüşıöçĞÜŞİÖÇ]/g, '').trim() || 'Klasor';
       const rootDir = zip.folder(`${safeRoot}_${dateStr}`);
 
-      const addBranch = (fId, dir) => {
-        db.notes.filter(n => !n.isQuickPool && n.folderId === fId).forEach(n => {
+      const addBranch = async (fId, dir) => {
+        const folderNotes = db.notes.filter(n => !n.isQuickPool && n.folderId === fId);
+        for (const n of folderNotes) {
           const safeTitle = (n.title || 'Not').replace(/[^\w\s-ğüşıöçĞÜŞİÖÇ]/g, '').trim() || 'Not';
-          dir.file(`${safeTitle}.html`, buildStandaloneNoteHtml(n));
-        });
-        db.folders.filter(sub => (sub.parentId || null) === fId).forEach(sub => {
+          const inlined = typeof window.inlineAssetsInNote === 'function' ? await window.inlineAssetsInNote(n) : n;
+          dir.file(`${safeTitle}.html`, buildStandaloneNoteHtml(inlined));
+        }
+        const subFolders = db.folders.filter(sub => (sub.parentId || null) === fId);
+        for (const sub of subFolders) {
           const subName = sub.name.replace(/[^\w\s-ğüşıöçĞÜŞİÖÇ]/g, '').trim() || 'AltKlasor';
-          addBranch(sub.id, dir.folder(subName));
-        });
+          await addBranch(sub.id, dir.folder(subName));
+        }
       };
 
-      addBranch(folderId, rootDir);
+      await addBranch(folderId, rootDir);
       downloadBlob(await zip.generateAsync({ type: 'blob' }), `${safeRoot}_${dateStr}.zip`);
     }
 
     async function exportZipBackup() {
-      if (!window.JSZip) return exportJsonBackup();
+      let JSZipLib;
+      try {
+        JSZipLib = await ensureLazyLib('jszip');
+      } catch (_) {
+        return exportJsonBackup();
+      }
+      window.renderAllMathNow?.();
       attachFolderTrailsToNotes();
-      const zip = new JSZip();
+      const exportDb = typeof window.inlineAssetsInDb === 'function' ? await window.inlineAssetsInDb(db) : db;
+      const zip = new JSZipLib();
       const dateStr = new Date().toISOString().slice(0, 10);
       const root = zip.folder(`SohbetOkulu_Yedek_${dateStr}`);
-      root.file('sohbet_okulu_tam_yedek.json', JSON.stringify(db, null, 2));
+      root.file('sohbet_okulu_tam_yedek.json', JSON.stringify(exportDb, null, 2));
 
       const sanitizeName = (s, fallback) => String(s || '').replace(/[^\w\s-ğüşıöçĞÜŞİÖÇ]/g, '').trim() || fallback;
       const usedFolders = new Set();
       const addFolderTree = (parentId, dir) => {
-        const children = (db.folders || []).filter(f => (f.parentId || null) === parentId);
+        const children = (exportDb.folders || []).filter(f => (f.parentId || null) === parentId);
         children.forEach(f => {
           usedFolders.add(f.id);
           const subDir = dir.folder(sanitizeName(f.name, 'Klasor'));
-          db.notes.filter(n => !n.isQuickPool && n.folderId === f.id).forEach(n => {
+          exportDb.notes.filter(n => !n.isQuickPool && n.folderId === f.id).forEach(n => {
             subDir.file(`${sanitizeName(n.title, 'Not')}_${dateStr}.html`, buildStandaloneNoteHtml(n));
           });
           addFolderTree(f.id, subDir);
@@ -1500,7 +1594,7 @@
       addFolderTree(null, root);
 
       // Hızlı notlar ve eşleşmeyen kalan notları da kaybetmeden ekle
-      const quickNotes = db.notes.filter(n => n.isQuickPool || !usedFolders.has(n.folderId));
+      const quickNotes = exportDb.notes.filter(n => n.isQuickPool || !usedFolders.has(n.folderId));
       if (quickNotes.length) {
         const qDir = root.folder('Hizli_ve_Diger_Notlar');
         quickNotes.forEach(n => {
@@ -1528,16 +1622,19 @@
       downloadBlob(blob, filename);
     }
 
-    function exportActiveNoteHtml() {
+    async function exportActiveNoteHtml() {
       const note = getActiveNote();
       if (!note) return showLocalNotice('Dışa aktarılacak aktif not bulunamadı.');
+      window.renderAllMathNow?.();
+      const exportNote = typeof window.inlineAssetsInNote === 'function' ? await window.inlineAssetsInNote(note) : note;
       const dateStr = new Date().toISOString().slice(0, 10);
-      const safeFile = (note.title || 'Ders_Notu').replace(/[^\w\s-ğüşıöçĞÜŞİÖÇ]/g, '').trim().replace(/\s+/g, '_') || 'Ders_Notu';
-      const htmlContent = buildStandaloneNoteHtml(note);
-      shareOrDownloadHtmlFile(htmlContent, `${safeFile}_${dateStr}.html`, note.title || 'Ders Notu');
+      const safeFile = (exportNote.title || 'Ders_Notu').replace(/[^\w\s-ğüşıöçĞÜŞİÖÇ]/g, '').trim().replace(/\s+/g, '_') || 'Ders_Notu';
+      const htmlContent = buildStandaloneNoteHtml(exportNote);
+      shareOrDownloadHtmlFile(htmlContent, `${safeFile}_${dateStr}.html`, exportNote.title || 'Ders Notu');
     }
 
     function openWordExportModal(opts = {}) {
+      window.renderAllMathNow?.();
       const merged = { ...opts, selectedBlockIds: new Set(selectedBlockIds) };
       if (typeof window.__wordExportOpen === 'function') {
         window.__wordExportOpen(merged);
@@ -1548,9 +1645,11 @@
       }
     }
 
-    function exportJsonBackup() {
+    async function exportJsonBackup() {
+      window.renderAllMathNow?.();
+      const exportDb = typeof window.inlineAssetsInDb === 'function' ? await window.inlineAssetsInDb(db) : db;
       const dateStr = new Date().toISOString().slice(0, 10);
-      downloadBlob(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }), `SohbetOkulu_Yedek_${dateStr}.json`);
+      downloadBlob(new Blob([JSON.stringify(exportDb, null, 2)], { type: 'application/json' }), `SohbetOkulu_Yedek_${dateStr}.json`);
     }
 
     function applyValidatedBackup(parsed) {
@@ -1577,11 +1676,14 @@
         if (file.name.endsWith('.json')) {
           applyValidatedBackup(JSON.parse(await file.text()));
         } else if (file.name.endsWith('.zip')) {
-          if (!window.JSZip) {
-            showLocalNotice('ZIP kütüphanesi (JSZip) henüz yüklenmedi. İnternet bağlantısını kontrol edip tekrar deneyin.');
+          let JSZipLib;
+          try {
+            JSZipLib = await ensureLazyLib('jszip');
+          } catch (_) {
+            showLocalNotice('ZIP kütüphanesi (JSZip) yüklenemedi. İnternet bağlantısını kontrol edip tekrar deneyin.');
             return;
           }
-          const zip = await JSZip.loadAsync(await file.arrayBuffer());
+          const zip = await JSZipLib.loadAsync(await file.arrayBuffer());
           const jsonEntry = Object.values(zip.files).find(f => f.name.endsWith('.json'));
           if (jsonEntry) applyValidatedBackup(JSON.parse(await jsonEntry.async('text')));
           else showLocalNotice('ZIP arşivinde yedek JSON dosyası bulunamadı.');

@@ -1,5 +1,5 @@
     /* ==========================================================================
-       SOHBET OKULU v4.12.1 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
+       SOHBET OKULU v4.13.1 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
        ========================================================================== */
     const DB_KEY = 'ders_studyosu_db_v1';
     const IDB_NAME = 'SohbetOkuluMasterIDB';
@@ -18,7 +18,7 @@
     const ROMANS = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.'];
 
     let db = {
-      version: '4.12.1',
+      version: '4.13.1',
       folders: [],
       deletedFolderIds: {},
       deletedNoteIds: {},
@@ -258,15 +258,18 @@
     window.addEventListener('online', updateNetworkBadge);
     window.addEventListener('offline', updateNetworkBadge);
 
-    /* IndexedDB Hibrit Yedekleme Motoru (Önbellekli tek bağlantı + 5 MB localStorage kilidi yok) */
+    /* IndexedDB Hibrit Yedekleme Motoru (v2: state + içerik-adresli assets deposu) */
+    const IDB_VERSION = 2;
     let cachedIdbPromise = null;
     function getMasterIdb() {
       if (cachedIdbPromise) return cachedIdbPromise;
       cachedIdbPromise = new Promise((resolve) => {
         try {
-          const req = indexedDB.open(IDB_NAME, 1);
+          const req = indexedDB.open(IDB_NAME, IDB_VERSION);
           req.onupgradeneeded = () => {
-            if (!req.result.objectStoreNames.contains('state')) req.result.createObjectStore('state');
+            const idb = req.result;
+            if (!idb.objectStoreNames.contains('state')) idb.createObjectStore('state');
+            if (!idb.objectStoreNames.contains('assets')) idb.createObjectStore('assets', { keyPath: 'hash' });
           };
           req.onsuccess = () => resolve(req.result);
           req.onerror = () => { cachedIdbPromise = null; resolve(null); };
@@ -274,6 +277,32 @@
       });
       return cachedIdbPromise;
     }
+
+    function idbGetStateKey(key) {
+      return getMasterIdb().then((idb) => new Promise((resolve) => {
+        if (!idb) return resolve(null);
+        try {
+          const tx = idb.transaction('state', 'readonly');
+          const getReq = tx.objectStore('state').get(key);
+          getReq.onsuccess = () => resolve(getReq.result !== undefined ? getReq.result : null);
+          getReq.onerror = () => resolve(null);
+        } catch (e) { resolve(null); }
+      }));
+    }
+
+    function idbSetStateKey(key, value) {
+      return getMasterIdb().then((idb) => new Promise((resolve) => {
+        if (!idb) return resolve(false);
+        try {
+          const tx = idb.transaction('state', 'readwrite');
+          tx.objectStore('state').put(value, key);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        } catch (e) { resolve(false); }
+      }));
+    }
+    window.idbGetStateKey = idbGetStateKey;
+    window.idbSetStateKey = idbSetStateKey;
 
     function writeMasterToIndexedDB(payload, onComplete = null) {
       getMasterIdb().then((idb) => {
@@ -287,16 +316,402 @@
     }
 
     function readMasterFromIndexedDB() {
-      return getMasterIdb().then((idb) => new Promise((resolve) => {
-        if (!idb) return resolve(null);
+      return idbGetStateKey('master_db');
+    }
+
+    /* ==========================================================================
+       İÇERİK-ADRESLİ GÖRSEL DEPOSU (SHA-256 + IndexedDB assets + Otomatik Hydrate)
+       ========================================================================== */
+    const _memAssetStore = new Map();
+    const _assetObjectUrlCache = new Map();
+    const _assetCloudFetchInFlight = new Map();
+
+    function _fallbackAssetHashHex(bytes) {
+      let h1 = 0x811c9dc5;
+      let h2 = 0xdeadbeef;
+      for (let i = 0; i < bytes.length; i++) {
+        h1 ^= bytes[i];
+        h1 = Math.imul(h1, 0x01000193);
+        h2 ^= bytes[i] + i;
+        h2 = Math.imul(h2, 0x85ebca6b);
+      }
+      const p1 = (h1 >>> 0).toString(16).padStart(8, '0');
+      const p2 = (h2 >>> 0).toString(16).padStart(8, '0');
+      return `fnv_${p1}${p2}_${bytes.length.toString(16)}`;
+    }
+
+    async function sha256Hex(arrayBuffer) {
+      if (typeof crypto !== 'undefined' && crypto.subtle && typeof crypto.subtle.digest === 'function') {
         try {
-          const tx = idb.transaction('state', 'readonly');
-          const getReq = tx.objectStore('state').get('master_db');
-          getReq.onsuccess = () => resolve(getReq.result || null);
-          getReq.onerror = () => resolve(null);
-        } catch (e) { resolve(null); }
+          const digest = await crypto.subtle.digest('SHA-256', arrayBuffer);
+          const view = new Uint8Array(digest);
+          let hex = '';
+          for (let i = 0; i < view.length; i++) {
+            hex += view[i].toString(16).padStart(2, '0');
+          }
+          return hex;
+        } catch (_) {}
+      }
+      return _fallbackAssetHashHex(new Uint8Array(arrayBuffer));
+    }
+
+    function dataUrlToBlob(dataUrl) {
+      const match = /^data:([^;,]+)?(?:;base64)?,(.*)$/i.exec(dataUrl || '');
+      if (!match) return null;
+      const mime = match[1] || 'application/octet-stream';
+      const isBase64 = /;base64,/i.test(dataUrl);
+      let bytes;
+      try {
+        if (isBase64) {
+          const bin = atob(match[2]);
+          bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        } else {
+          const decoded = decodeURIComponent(match[2]);
+          bytes = new TextEncoder().encode(decoded);
+        }
+      } catch (_) {
+        return null;
+      }
+      return new Blob([bytes], { type: mime });
+    }
+
+    function blobToDataUrl(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(reader.error || new Error('Blob okunamadı'));
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    async function putAssetRecordWithHash(hash, blob, meta = {}) {
+      if (!hash || !blob) return null;
+      const record = {
+        hash,
+        blob,
+        mime: blob.type || meta.mime || 'image/jpeg',
+        width: Number(meta.width || 0),
+        height: Number(meta.height || 0),
+        bytes: Number(blob.size || meta.bytes || 0),
+        createdAt: Number(meta.createdAt || Date.now())
+      };
+      _memAssetStore.set(hash, record);
+      const idb = await getMasterIdb();
+      if (idb && idb.objectStoreNames.contains('assets')) {
+        await new Promise((resolve) => {
+          try {
+            const tx = idb.transaction('assets', 'readwrite');
+            const os = tx.objectStore('assets');
+            const getReq = os.get(hash);
+            getReq.onsuccess = () => {
+              if (!getReq.result) os.put(record);
+            };
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          } catch (_) { resolve(false); }
+        });
+      }
+      if (!_assetObjectUrlCache.has(hash)) {
+        _assetObjectUrlCache.set(hash, URL.createObjectURL(blob));
+      }
+      return hash;
+    }
+
+    async function storeAssetBlob(blob, meta = {}) {
+      if (!blob) return null;
+      const buf = await blob.arrayBuffer();
+      const hash = await sha256Hex(buf);
+      return putAssetRecordWithHash(hash, blob, meta);
+    }
+
+    async function storeAssetDataUrl(dataUrl, meta = {}) {
+      if (!dataUrl || typeof dataUrl !== 'string' || !/^data:image\//i.test(dataUrl) || /^data:image\/svg\+xml/i.test(dataUrl)) {
+        return null;
+      }
+      const blob = dataUrlToBlob(dataUrl);
+      if (!blob) return null;
+      return storeAssetBlob(blob, { ...meta, mime: blob.type });
+    }
+
+    async function getAssetRecord(hash) {
+      if (!hash) return null;
+      if (_memAssetStore.has(hash)) return _memAssetStore.get(hash);
+      const idb = await getMasterIdb();
+      if (!idb || !idb.objectStoreNames.contains('assets')) return null;
+      return new Promise((resolve) => {
+        try {
+          const tx = idb.transaction('assets', 'readonly');
+          const req = tx.objectStore('assets').get(hash);
+          req.onsuccess = () => {
+            const row = req.result || null;
+            if (row && row.blob) _memAssetStore.set(hash, row);
+            resolve(row);
+          };
+          req.onerror = () => resolve(null);
+        } catch (_) { resolve(null); }
+      });
+    }
+
+    async function getAssetObjectUrl(hash, { fetchCloud = false } = {}) {
+      if (!hash) return '';
+      if (_assetObjectUrlCache.has(hash)) return _assetObjectUrlCache.get(hash);
+      let row = await getAssetRecord(hash);
+      if ((!row || !row.blob) && fetchCloud && typeof window.downloadCloudAssetIfMissing === 'function') {
+        if (!_assetCloudFetchInFlight.has(hash)) {
+          _assetCloudFetchInFlight.set(hash, window.downloadCloudAssetIfMissing(hash).catch(() => false).finally(() => {
+            _assetCloudFetchInFlight.delete(hash);
+          }));
+        }
+        await _assetCloudFetchInFlight.get(hash);
+        if (_assetObjectUrlCache.has(hash)) return _assetObjectUrlCache.get(hash);
+        row = await getAssetRecord(hash);
+      }
+      if (!row || !row.blob) return '';
+      const url = URL.createObjectURL(row.blob);
+      _assetObjectUrlCache.set(hash, url);
+      return url;
+    }
+
+    async function getAssetDataUrl(hash, { fetchCloud = true } = {}) {
+      if (!hash) return '';
+      let row = await getAssetRecord(hash);
+      if ((!row || !row.blob) && fetchCloud && typeof window.downloadCloudAssetIfMissing === 'function') {
+        await window.downloadCloudAssetIfMissing(hash).catch(() => false);
+        row = await getAssetRecord(hash);
+      }
+      if (!row || !row.blob) return '';
+      return blobToDataUrl(row.blob);
+    }
+
+    function extractAssetHashesFromHtml(html) {
+      const out = new Set();
+      if (!html || typeof html !== 'string' || html.indexOf('data-asset') === -1) return out;
+      const re = /data-asset\s*=\s*["']([a-zA-Z0-9_-]{8,128})["']/gi;
+      let m;
+      while ((m = re.exec(html)) !== null) {
+        if (m[1]) out.add(m[1]);
+      }
+      return out;
+    }
+
+    function extractAssetHashesFromNote(note) {
+      const out = new Set();
+      if (!note || !Array.isArray(note.blocks)) return out;
+      for (const blk of note.blocks) {
+        if (!blk) continue;
+        for (const h of extractAssetHashesFromHtml(blk.html)) out.add(h);
+        if (Array.isArray(blk.premises)) {
+          for (const pr of blk.premises) {
+            if (!pr) continue;
+            for (const h of extractAssetHashesFromHtml(pr.html)) out.add(h);
+            for (const h of extractAssetHashesFromHtml(pr.mediaHtml)) out.add(h);
+          }
+        }
+        if (Array.isArray(blk.sideNotes)) {
+          for (const sn of blk.sideNotes) {
+            if (!sn) continue;
+            for (const h of extractAssetHashesFromHtml(sn.html)) out.add(h);
+          }
+        }
+      }
+      return out;
+    }
+
+    function dehydrateAssetsInHtml(html) {
+      if (!html || typeof html !== 'string' || html.indexOf('data-asset') === -1) return html || '';
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      doc.querySelectorAll('img[data-asset]').forEach((img) => {
+        const hash = img.getAttribute('data-asset');
+        const src = img.getAttribute('src') || '';
+        if (hash && (src.startsWith('blob:') || src.startsWith('data:image/'))) {
+          img.removeAttribute('src');
+        }
+      });
+      return doc.body.innerHTML;
+    }
+
+    async function hydrateAssetsInElement(rootEl) {
+      if (!rootEl) return;
+      const imgs = rootEl.querySelectorAll('img[data-asset]');
+      if (!imgs.length) return;
+      await Promise.all([...imgs].map(async (img) => {
+        const hash = img.getAttribute('data-asset');
+        if (!hash) return;
+        const curSrc = img.getAttribute('src') || '';
+        if (curSrc && (curSrc.startsWith('blob:') || curSrc.startsWith('data:image/'))) return;
+        const url = await getAssetObjectUrl(hash, { fetchCloud: true });
+        if (url && img.getAttribute('src') !== url) {
+          img.setAttribute('src', url);
+        }
       }));
     }
+
+    async function hydrateAssetHashInDom(hash) {
+      if (!hash) return;
+      const safeHash = String(hash).replace(/[^a-zA-Z0-9_-]/g, '');
+      if (!safeHash) return;
+      const imgs = document.querySelectorAll(`img[data-asset="${safeHash}"]`);
+      if (!imgs.length) return;
+      const url = await getAssetObjectUrl(safeHash, { fetchCloud: false });
+      if (!url) return;
+      imgs.forEach((img) => {
+        if (img.getAttribute('src') !== url) img.setAttribute('src', url);
+      });
+    }
+
+    async function inlineAssetsInHtml(html) {
+      if (!html || typeof html !== 'string' || html.indexOf('data-asset') === -1) return html || '';
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const imgs = [...doc.querySelectorAll('img[data-asset]')];
+      if (!imgs.length) return html;
+      await Promise.all(imgs.map(async (img) => {
+        const hash = img.getAttribute('data-asset');
+        if (!hash) return;
+        const curSrc = img.getAttribute('src') || '';
+        if (curSrc.startsWith('data:image/')) return;
+        const dataUrl = await getAssetDataUrl(hash, { fetchCloud: true });
+        if (dataUrl) {
+          img.setAttribute('src', dataUrl);
+        }
+      }));
+      return doc.body.innerHTML;
+    }
+
+    async function inlineAssetsInNote(note) {
+      if (!note) return note;
+      const copy = cloneNoteFast(note);
+      for (const blk of (copy.blocks || [])) {
+        if (!blk) continue;
+        if (blk.html && blk.html.includes('data-asset')) blk.html = await inlineAssetsInHtml(blk.html);
+        if (Array.isArray(blk.premises)) {
+          for (const pr of blk.premises) {
+            if (!pr) continue;
+            if (pr.html && pr.html.includes('data-asset')) pr.html = await inlineAssetsInHtml(pr.html);
+            if (pr.mediaHtml && pr.mediaHtml.includes('data-asset')) pr.mediaHtml = await inlineAssetsInHtml(pr.mediaHtml);
+          }
+        }
+        if (Array.isArray(blk.sideNotes)) {
+          for (const sn of blk.sideNotes) {
+            if (!sn) continue;
+            if (sn.html && sn.html.includes('data-asset')) sn.html = await inlineAssetsInHtml(sn.html);
+          }
+        }
+      }
+      return copy;
+    }
+
+    async function inlineAssetsInDb(database) {
+      if (!database) return database;
+      const notes = await Promise.all((database.notes || []).map((n) => {
+        const hasAsset = (n?.blocks || []).some((b) =>
+          (b?.html && b.html.includes('data-asset')) ||
+          (b?.premises || []).some(p => (p?.html && p.html.includes('data-asset')) || (p?.mediaHtml && p.mediaHtml.includes('data-asset'))) ||
+          (b?.sideNotes || []).some(s => s?.html && s.html.includes('data-asset'))
+        );
+        return hasAsset ? inlineAssetsInNote(n) : cloneNoteFast(n);
+      }));
+      return {
+        ...database,
+        folders: (database.folders || []).map(f => ({ ...f })),
+        notes
+      };
+    }
+
+    async function offloadDataImagesInHtml(html) {
+      if (!html || typeof html !== 'string' || html.indexOf('data:image/') === -1) {
+        return { html: html || '', hashes: [], count: 0 };
+      }
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const imgs = [...doc.querySelectorAll('img[src^="data:image/"]')];
+      if (!imgs.length) return { html, hashes: [], count: 0 };
+      const hashes = [];
+      let count = 0;
+      for (const img of imgs) {
+        const src = img.getAttribute('src') || '';
+        if (!src || /^data:image\/svg\+xml/i.test(src)) continue;
+        const hash = await storeAssetDataUrl(src);
+        if (hash) {
+          img.setAttribute('data-asset', hash);
+          img.removeAttribute('src');
+          hashes.push(hash);
+          count++;
+        }
+      }
+      return { html: count > 0 ? doc.body.innerHTML : html, hashes, count };
+    }
+
+    async function offloadDataImagesInBlocks(blocks) {
+      const allHashes = new Set();
+      let changedCount = 0;
+      if (!Array.isArray(blocks)) return { changedCount: 0, hashes: [] };
+      for (const blk of blocks) {
+        if (!blk) continue;
+        if (blk.html && blk.html.includes('data:image/')) {
+          const r = await offloadDataImagesInHtml(blk.html);
+          if (r.count > 0) { blk.html = r.html; changedCount += r.count; r.hashes.forEach(h => allHashes.add(h)); }
+        }
+        if (Array.isArray(blk.premises)) {
+          for (const pr of blk.premises) {
+            if (!pr) continue;
+            if (pr.html && pr.html.includes('data:image/')) {
+              const r = await offloadDataImagesInHtml(pr.html);
+              if (r.count > 0) { pr.html = r.html; changedCount += r.count; r.hashes.forEach(h => allHashes.add(h)); }
+            }
+            if (pr.mediaHtml && pr.mediaHtml.includes('data:image/')) {
+              const r = await offloadDataImagesInHtml(pr.mediaHtml);
+              if (r.count > 0) { pr.mediaHtml = r.html; changedCount += r.count; r.hashes.forEach(h => allHashes.add(h)); }
+            }
+          }
+        }
+        if (Array.isArray(blk.sideNotes)) {
+          for (const sn of blk.sideNotes) {
+            if (!sn) continue;
+            if (sn.html && sn.html.includes('data:image/')) {
+              const r = await offloadDataImagesInHtml(sn.html);
+              if (r.count > 0) { sn.html = r.html; changedCount += r.count; r.hashes.forEach(h => allHashes.add(h)); }
+            }
+          }
+        }
+      }
+      return { changedCount, hashes: [...allHashes] };
+    }
+
+    async function offloadDataImagesInNote(note) {
+      if (!note || !Array.isArray(note.blocks)) return { changedCount: 0, hashes: [] };
+      return offloadDataImagesInBlocks(note.blocks);
+    }
+
+    window.soAssets = {
+      sha256Hex,
+      dataUrlToBlob,
+      blobToDataUrl,
+      putAssetRecordWithHash,
+      storeAssetBlob,
+      storeAssetDataUrl,
+      getAssetRecord,
+      getAssetObjectUrl,
+      getAssetDataUrl,
+      extractAssetHashesFromHtml,
+      extractAssetHashesFromNote,
+      dehydrateAssetsInHtml,
+      hydrateAssetsInElement,
+      hydrateAssetHashInDom,
+      inlineAssetsInHtml,
+      inlineAssetsInNote,
+      inlineAssetsInDb,
+      offloadDataImagesInHtml,
+      offloadDataImagesInBlocks,
+      offloadDataImagesInNote
+    };
+    window.hydrateAssetsInElement = hydrateAssetsInElement;
+    window.hydrateAssetHashInDom = hydrateAssetHashInDom;
+    window.dehydrateAssetsInHtml = dehydrateAssetsInHtml;
+    window.inlineAssetsInNote = inlineAssetsInNote;
+    window.inlineAssetsInDb = inlineAssetsInDb;
+    window.offloadDataImagesInBlocks = offloadDataImagesInBlocks;
+    window.offloadDataImagesInNote = offloadDataImagesInNote;
+    window.extractAssetHashesFromNote = extractAssetHashesFromNote;
 
     /* Google Giriş & Misafir Durumu Yönetimi */
     function updateAuthUI(user) {
@@ -531,7 +946,7 @@
 
       if (parsed) {
         db = {
-          version: '4.12.1',
+          version: '4.13.1',
           folders: Array.isArray(parsed.folders) ? parsed.folders : [],
           deletedFolderIds: (parsed.deletedFolderIds && typeof parsed.deletedFolderIds === 'object') ? parsed.deletedFolderIds : {},
           deletedNoteIds: (parsed.deletedNoteIds && typeof parsed.deletedNoteIds === 'object') ? parsed.deletedNoteIds : {},
@@ -984,7 +1399,7 @@
     });
 
     function saveDatabase(triggerCloud = true, immediatePersist = false) {
-      db.version = '4.12.1';
+      db.version = '4.13.1';
       if (triggerCloud) {
         db.updatedAt = Date.now();
         if (foldersDirty) {

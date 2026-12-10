@@ -20,7 +20,7 @@
       return out;
     }
     function buildStandaloneNoteHtml(note) {
-      const APP_VER = '4.12.1';
+      const APP_VER = '4.13.1';
       const safeTitle = escapeHtml(note.title || 'Ders Notu');
       const liveCss = getLiveAppCssText();
       const standaloneExtraCss = `
@@ -52,6 +52,19 @@
           gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted);
         }
         .so-standalone-footer strong { color: var(--text-main); }
+        .so-appearance-btn {
+          background: transparent;
+          border-color: var(--border-soft);
+          color: var(--text-muted);
+          opacity: 0.88;
+        }
+        .so-appearance-btn:hover,
+        .so-appearance-btn.active {
+          opacity: 1;
+          background: var(--bg-paper);
+          color: var(--text-main);
+          border-color: var(--accent);
+        }
         @media (max-width: 480px) {
           .so-brand-name { display: none; }
         }
@@ -1216,7 +1229,12 @@
         const lr = liveRows[i], sr = simRows[i];
         if (!sr) continue;
         const lcCard = lr.querySelector('.lesson-card'), srCard = sr.querySelector('.lesson-card');
-        if (lcCard && srCard && srCard.offsetHeight <= 220) lcCard.classList.add('print-atomic-card');
+        if (lcCard && srCard && srCard.offsetHeight <= 830) lcCard.classList.add('print-atomic-card');
+        const liveBoxes = lr.querySelectorAll('.independent-premise-box, .side-note-box');
+        const simBoxes = sr.querySelectorAll('.independent-premise-box, .side-note-box');
+        liveBoxes.forEach((lb, bi) => {
+          if (simBoxes[bi] && simBoxes[bi].offsetHeight > 830) lb.classList.add('allow-internal-break');
+        });
         const lc = [...(lr.querySelector('.card-content')?.children || [])];
         for (let ci = 0; ci < lc.length; ci++) {
           const el = lc[ci], nextEl = lc[ci + 1];
@@ -1233,7 +1251,7 @@
         }
       }
       sim.remove();
-      document.body.classList.add('print-fit-tables', 'print-clean-book');
+      document.body.classList.add('print-fit-tables');
       const done = () => {
         window.removeEventListener('afterprint', done);
         document.body.classList.remove('print-fit-tables', 'print-clean-book');
@@ -1662,13 +1680,24 @@
 
     function updateDrawerBackdrop() {
       const bd = document.getElementById('drawerBackdrop');
+      const ww = document.getElementById('workspaceWrap');
+      const rdOpen = Boolean(ww && !ww.classList.contains('right-collapsed'));
+      const btn = document.getElementById('btnRightDrawer');
+      if (btn) {
+        btn.setAttribute('aria-expanded', rdOpen ? 'true' : 'false');
+        btn.classList.toggle('active', rdOpen);
+      }
       if (!bd) return;
-      const rdOpen = !document.getElementById('workspaceWrap').classList.contains('right-collapsed');
       bd.classList.toggle('visible', (isMobileUI() || window.innerWidth <= 1080) && rdOpen);
     }
-    function closeMobileDrawers() {
-      if (isMobileUI() || window.innerWidth <= 1080) document.getElementById('workspaceWrap').classList.add('right-collapsed');
+    function closeRightDrawer() {
+      const ww = document.getElementById('workspaceWrap');
+      if (!ww || ww.classList.contains('right-collapsed')) return;
+      ww.classList.add('right-collapsed');
       updateDrawerBackdrop();
+    }
+    function closeMobileDrawers() {
+      closeRightDrawer();
     }
     function toggleRightDrawer() {
       document.getElementById('workspaceWrap').classList.toggle('right-collapsed');
@@ -1677,7 +1706,26 @@
     }
     function closeModal(id) { document.getElementById(id)?.classList.remove('open'); }
 
+    document.addEventListener('click', (e) => {
+      const ww = document.getElementById('workspaceWrap');
+      if (!ww || ww.classList.contains('right-collapsed')) return;
+      const drawer = document.getElementById('rightDrawer');
+      const toggleBtn = document.getElementById('btnRightDrawer');
+      if (drawer && drawer.contains(e.target)) return;
+      if (toggleBtn && toggleBtn.contains(e.target)) return;
+      if (e.target.closest && e.target.closest('.mob-nav-btn')) return;
+      closeRightDrawer();
+    });
+
     document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const ww = document.getElementById('workspaceWrap');
+        if (ww && !ww.classList.contains('right-collapsed')) {
+          e.preventDefault();
+          closeRightDrawer();
+          return;
+        }
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault();
         if (!inNoteSearchOpen) toggleInNoteSearchBar();
@@ -1689,7 +1737,8 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       applyViewportModeClass();
-      if (isMobileUI() || window.innerWidth <= 1080) document.getElementById('workspaceWrap').classList.add('right-collapsed');
+      document.getElementById('workspaceWrap')?.classList.add('right-collapsed');
+      updateDrawerBackdrop();
       mobileReadOnly = isMobileUI();
       const edScroll = document.getElementById('editorScroll');
       const topFab = document.getElementById('scrollTopFab');
@@ -1741,7 +1790,7 @@ ${standaloneExtraCss}</style>
           <button class="tool-btn mobile-only-btn" id="btnMobileInNoteSearch" onclick="toggleInNoteSearchBar()" title="Not içinde ara">🔍 Ara</button>
           <button class="tool-btn" id="btnTopbarPins" onclick="toggleTopbarPinsFilter()" title="Pinli kartları süz">📌 Pinler <span class="pill-mini-badge" id="topbarPinBadge">0</span></button>
           <button class="tool-btn" onclick="saveStandaloneCopyHtml()" title="Yaptığınız vurgu ve düzenlemeleri yeni HTML olarak indirin">💾 Kaydet</button>
-          <button class="tool-btn" id="btnRightDrawer" onclick="toggleRightDrawer()">☰ Ayarlar</button>
+          <button class="tool-btn so-appearance-btn" id="btnRightDrawer" onclick="toggleRightDrawer()" aria-expanded="false" aria-controls="rightDrawer" title="Görünüm ve ayarlar panelini aç/kapat">⚙️ Görünüm</button>
         </div>
       </header>
 
@@ -1755,7 +1804,7 @@ ${standaloneExtraCss}</style>
         </div>
       </div>
 
-      <div class="workspace-wrap" id="workspaceWrap">
+      <div class="workspace-wrap right-collapsed" id="workspaceWrap">
         <div class="editor-scroll" id="editorScroll">
           <div class="editor-container" id="editorContainer"></div>
           <div class="editor-container">
