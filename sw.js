@@ -1,4 +1,4 @@
-const CACHE = 'sohbet-okulu-v4.14.4';
+const CACHE = 'sohbet-okulu-v4.14.5';
 const CORE_ASSETS = [
   './',
   './index.html',

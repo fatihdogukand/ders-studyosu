@@ -1,5 +1,5 @@
     /* ==========================================================================
-       SOHBET OKULU v4.14.4 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
+       SOHBET OKULU v4.14.5 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
        ========================================================================== */
     const MOBILE_MAX_W = 720, TABLET_MAX_W = 1180;
     const DB_KEY = 'ders_studyosu_db_v1';
@@ -19,7 +19,7 @@
     const ROMANS = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.'];
 
     let db = {
-      version: '4.14.4',
+      version: '4.14.5',
       folders: [],
       deletedFolderIds: {},
       deletedNoteIds: {},
@@ -984,7 +984,7 @@
 
       if (parsed) {
         db = {
-          version: '4.14.4',
+          version: '4.14.5',
           folders: Array.isArray(parsed.folders) ? parsed.folders : [],
           deletedFolderIds: (parsed.deletedFolderIds && typeof parsed.deletedFolderIds === 'object') ? parsed.deletedFolderIds : {},
           deletedNoteIds: (parsed.deletedNoteIds && typeof parsed.deletedNoteIds === 'object') ? parsed.deletedNoteIds : {},
@@ -1550,7 +1550,7 @@
     window.decorateConflictBadgesInSidebar = decorateConflictBadgesInSidebar;
 
     function saveDatabase(triggerCloud = true, immediatePersist = false) {
-      db.version = '4.14.4';
+      db.version = '4.14.5';
       if (triggerCloud) {
         db.updatedAt = Date.now();
         const activeNote = getActiveNote();
@@ -1641,6 +1641,7 @@
       document.documentElement.style.setProperty('--reader-font-px', effectivePx + 'px');
       document.documentElement.style.setProperty('--math-scale', String(mathScalePct / 100));
       syncDeviceLabelInputs();
+      syncQuickDarkModeBtn();
 
       const editorEl = document.getElementById('editorContainer');
       const spotOn = Boolean(db.settings.spotlightOn);
@@ -1853,11 +1854,36 @@
       saveDatabase();
     }
 
+    function syncQuickDarkModeBtn() {
+      const btn = document.getElementById('btnMobileQuickDark');
+      if (!btn) return;
+      const isDark = db.settings.theme === 'midnight';
+      btn.textContent = isDark ? '☀️' : '🌙';
+      btn.title = isDark ? 'Açık temaya geç' : 'Gece moduna geç';
+      btn.classList.toggle('active', isDark);
+    }
+
     function setTheme(theme) {
       db.settings.theme = theme;
+      if (theme && theme !== 'midnight') db.settings.lastLightTheme = theme;
       document.documentElement.setAttribute('data-theme', theme);
-      document.getElementById('themeSelect').value = theme;
+      const sel = document.getElementById('themeSelect');
+      if (sel) sel.value = theme;
+      syncQuickDarkModeBtn();
       saveDatabase();
+    }
+
+    function toggleQuickDarkMode() {
+      const cur = db.settings.theme || 'kenar';
+      if (cur === 'midnight') {
+        const prevLight = (db.settings.lastLightTheme && db.settings.lastLightTheme !== 'midnight')
+          ? db.settings.lastLightTheme
+          : 'kenar';
+        setTheme(prevLight);
+      } else {
+        db.settings.lastLightTheme = cur;
+        setTheme('midnight');
+      }
     }
 
     function cycleThemeNow() {
@@ -2121,6 +2147,155 @@
         .replace(/&#39;/gi, "'")
         .replace(/\s+/g, ' ')
         .trim();
+    }
+
+    /* ==========================================================================
+       MOBİL HIZLI GEZİNME & KART ATLAMA KAPSÜLÜ (↑ | #aktif/toplam | ↓)
+       ========================================================================== */
+    let _scrollNavRafId = 0;
+    let _scrollNavBound = false;
+    let _scrollNavLastLabel = '';
+
+    function closeScrollNavJumpMenu() {
+      const menu = document.getElementById('scrollNavJumpMenu');
+      if (menu) menu.classList.remove('open');
+    }
+
+    function scrollEditorToEdge(edge) {
+      closeScrollNavJumpMenu();
+      const edScroll = document.getElementById('editorScroll');
+      if (!edScroll) return;
+      if (edge === 'bottom') {
+        edScroll.scrollTo({ top: edScroll.scrollHeight, behavior: 'smooth' });
+      } else {
+        edScroll.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+
+    function jumpToCardFromCapsule(targetId) {
+      closeScrollNavJumpMenu();
+      if (targetId === '__progress__') {
+        if (typeof scrollToNoteProgress === 'function') scrollToNoteProgress();
+        return;
+      }
+      if (typeof scrollToBlock === 'function') scrollToBlock(targetId);
+    }
+
+    function getVisibleEditorRows() {
+      const container = document.getElementById('editorContainer');
+      if (!container) return [];
+      return [...container.querySelectorAll(':scope > .block-row:not(.filtered-out)')];
+    }
+
+    function computeActiveCardIndex(edScroll, rows) {
+      if (!rows.length) return -1;
+      if (!edScroll) return 0;
+      if (edScroll.scrollHeight - (edScroll.scrollTop + edScroll.clientHeight) <= 24) {
+        return rows.length - 1;
+      }
+      const refTop = edScroll.getBoundingClientRect().top + 96;
+      let activeIdx = 0;
+      for (let i = 0; i < rows.length; i++) {
+        if (rows[i].getBoundingClientRect().top <= refTop) activeIdx = i;
+        else break;
+      }
+      return activeIdx;
+    }
+
+    function bindScrollNavListenerIfNeeded() {
+      if (_scrollNavBound) return;
+      const edScroll = document.getElementById('editorScroll');
+      if (!edScroll) return;
+      _scrollNavBound = true;
+      edScroll.addEventListener('scroll', () => {
+        if (_scrollNavRafId) return;
+        _scrollNavRafId = requestAnimationFrame(() => {
+          _scrollNavRafId = 0;
+          updateScrollNavActiveCard(false);
+        });
+      }, { passive: true });
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#scrollTopFab')) closeScrollNavJumpMenu();
+      });
+    }
+
+    function updateScrollNavActiveCard(closeMenu = false) {
+      bindScrollNavListenerIfNeeded();
+      if (closeMenu) closeScrollNavJumpMenu();
+      const capsule = document.getElementById('scrollTopFab');
+      const counterBtn = document.getElementById('scrollNavCounterBtn');
+      const edScroll = document.getElementById('editorScroll');
+      if (!capsule || !counterBtn) return;
+
+      const rows = getVisibleEditorRows();
+      const total = rows.length;
+      capsule.classList.toggle('nav-active', total >= 2);
+      if (total === 0) {
+        if (_scrollNavLastLabel !== '#00/00') {
+          counterBtn.textContent = '#00/00';
+          _scrollNavLastLabel = '#00/00';
+        }
+        closeScrollNavJumpMenu();
+        return;
+      }
+      const activeIdx = Math.max(0, computeActiveCardIndex(edScroll, rows));
+      const pad = (n) => String(n).padStart(2, '0');
+      const label = `#${pad(activeIdx + 1)}/${pad(total)}`;
+      if (label !== _scrollNavLastLabel) {
+        counterBtn.textContent = label;
+        _scrollNavLastLabel = label;
+      }
+    }
+
+    function toggleScrollNavJumpMenu(event) {
+      if (event) event.stopPropagation();
+      const menu = document.getElementById('scrollNavJumpMenu');
+      if (!menu) return;
+      if (menu.classList.contains('open')) {
+        menu.classList.remove('open');
+        return;
+      }
+      const note = typeof getActiveNote === 'function' ? getActiveNote() : null;
+      const rows = getVisibleEditorRows();
+      if (!note || !rows.length) return;
+
+      const edScroll = document.getElementById('editorScroll');
+      const activeIdx = Math.max(0, computeActiveCardIndex(edScroll, rows));
+      const activeRowId = rows[activeIdx]?.id?.replace(/^row_/, '') || '';
+      const blockMap = new Map((note.blocks || []).map((b, i) => [b.id, { blk: b, origIdx: i }]));
+
+      const items = [];
+      if (note.progressBlockId && blockMap.has(note.progressBlockId)) {
+        items.push(`
+          <button type="button" class="scroll-nav-jump-item is-progress" onclick="jumpToCardFromCapsule('__progress__')">
+            <span class="jump-num">🚩</span>
+            <span class="jump-txt">Kaldığım Yer</span>
+          </button>
+        `);
+      }
+
+      rows.forEach((row) => {
+        const blkId = row.id ? row.id.replace(/^row_/, '') : '';
+        const entry = blockMap.get(blkId);
+        if (!entry) return;
+        const num = '#' + String(entry.origIdx + 1).padStart(2, '0');
+        const rawText = stripHtml(entry.blk.html || '');
+        const preview = rawText
+          ? (rawText.length > 35 ? rawText.slice(0, 35) + '…' : rawText)
+          : (/<img\b/i.test(entry.blk.html || '') ? '(Görsel)' : '(Boş kart)');
+        const isActive = blkId === activeRowId;
+        items.push(`
+          <button type="button" class="scroll-nav-jump-item ${isActive ? 'active' : ''}" onclick="jumpToCardFromCapsule('${escapeAttr(blkId)}')">
+            <span class="jump-num">${num}</span>
+            <span class="jump-txt">${escapeHtml(preview)}</span>
+          </button>
+        `);
+      });
+
+      menu.innerHTML = items.join('');
+      menu.classList.add('open');
+      const activeEl = menu.querySelector('.scroll-nav-jump-item.active');
+      if (activeEl) activeEl.scrollIntoView({ block: 'nearest' });
     }
 
     function renderAll() { renderSidebar(); decorateConflictBadgesInSidebar(); renderEditor(); }

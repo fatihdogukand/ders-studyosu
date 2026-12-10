@@ -969,7 +969,7 @@
                     <button class="card-mini-btn card-move-btn" onclick="moveSingleBlock(${idx}, -1)" title="Kartı Yukarı Taşı" ${idx === 0 ? 'disabled style="opacity:0.35;"' : ''}>↑</button>
                     <button class="card-mini-btn card-move-btn" onclick="moveSingleBlock(${idx}, 1)" title="Kartı Aşağı Taşı" ${idx === note.blocks.length - 1 ? 'disabled style="opacity:0.35;"' : ''}>↓</button>
                   ` : ''}
-                  ${idx > 0 ? `<button class="card-mini-btn card-merge-btn" onclick="mergeBlockWithPrevious('${blk.id}')" title="Bu kartı bir üstteki kartla birleştir">⬆️ Birleştir</button>` : ''}
+                  ${idx > 0 ? `<button class="card-mini-btn card-merge-btn" onclick="mergeBlockWithPrevious('${blk.id}')" title="Üstteki kartla birleştir">⬆️ <span class="card-btn-lbl">Birleştir</span></button>` : ''}
                   <button class="card-mini-btn" onclick="copySingleStudioCard('${blk.id}')" title="Kartı Orijinal Yapısıyla Kopyala">📋</button>
                   <button class="card-mini-btn" onclick="openSendBlocksToNoteModal(['${blk.id}'])" title="Bu Kartı Başka Nota Gönder / Taşı">📤</button>
                   <button class="card-mini-btn parkur-btn ${isCheckpoint ? 'active-checkpoint' : isPassed ? 'passed-checkpoint' : ''}" onclick="toggleNoteProgressCheckpoint('${blk.id}')" title="Çalışma parkurunda buraya kadar geldiğini işaretle">${isCheckpoint ? '📍 <span class="parkur-btn-text">Buradayım</span>' : isPassed ? '✓ <span class="parkur-btn-text">Geçildi</span>' : '🚩 <span class="parkur-btn-text">Buraya geldim</span>'}</button>
@@ -1173,6 +1173,9 @@
         renderA4PageGuides();
         if (inNoteSearchOpen && inNoteSearchQuery.trim()) {
           applyInNoteSearchHighlights(false);
+        }
+        if (typeof updateScrollNavActiveCard === 'function') {
+          updateScrollNavActiveCard(true);
         }
       });
       renderRightDrawer();

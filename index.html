@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143528" />
-  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.14.4</title>
+  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.14.5</title>
 
   <!-- 8 Eğitim & Okuma Yazı Tipi (Offline'da sistem fontlarına sorunsuz düşer) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -37,7 +37,7 @@
           </div>
           <div>
             <div class="brand-title">Sohbet Okulu</div>
-            <div class="brand-sub">Ders stüdyosu · v4.14.4</div>
+            <div class="brand-sub">Ders stüdyosu · v4.14.5</div>
           </div>
         </div>
         <button type="button" class="sidebar-collapse-icon" onclick="toggleSidebar(event)" title="Sol Paneli Daralt">◧</button>
@@ -121,7 +121,7 @@
           <button class="tool-btn read-mode-btn" id="btnMobileReadLock" onclick="toggleReadMode()" title="Okuma / Düzenleme modu">📖 Oku</button>
           <button class="tool-btn mobile-only-btn" id="btnMobileInNoteSearch" onclick="toggleInNoteSearchBar()" title="Bu not içinde ara">🔍 <span class="tb-lbl">Ara</span></button>
           <button class="tool-btn mobile-only-btn" id="btnMobileExportHtml" onclick="exportActiveNoteHtml()" title="Aktif notu HTML olarak indir veya paylaş">📤 <span class="tb-lbl-keep">HTML</span></button>
-          <button class="tool-btn mobile-only-btn" id="btnMobileThemeDrawer" onclick="toggleRightDrawer(event)" title="Tema ve görünüm ayarları">🎨</button>
+          <button class="tool-btn mobile-only-btn" id="btnMobileQuickDark" onclick="toggleQuickDarkMode()" title="Gece / Gündüz temasını değiştir">🌙</button>
           <span class="net-status-pill" id="netStatusPill" title="Çevrimiçi / Çevrimdışı çalışma durumu">🌐 Çevrimiçi</span>
 
           <div class="battery-pill" id="globalBatteryPill" onclick="triggerManualCloudSync()" title="Toplam depolama kapasitesi kullanımı">
@@ -354,6 +354,7 @@
 
   <!-- METİN SEÇİM ÇUBUĞU: KALIN, İTALİK, ALTI ÇİZİLİ + FOSFORLU VURGU + TEK KART NOKTASAL ARAÇLAR -->
   <div class="selection-popover" id="selectionPopover" onmousedown="event.preventDefault()" ontouchstart="event.stopPropagation()">
+    <button class="sel-pop-close-btn" onpointerdown="event.preventDefault()" onclick="hideSelectionPopover()" title="Menüyü gizle (seçimi koru)" aria-label="Menüyü gizle">✕</button>
     <div class="sel-pop-row sel-pop-row-main">
       <button class="hl-swatch" style="background:#fde047;" onpointerdown="event.preventDefault();applyHighlight('hl-yellow')" title="Sarı Vurgu"></button>
       <button class="hl-swatch" style="background:#86efac;" onpointerdown="event.preventDefault();applyHighlight('hl-green')" title="Yeşil Vurgu"></button>
@@ -382,8 +383,13 @@
   <!-- TIKLANAN YERDE AÇILAN YEREL ONAY / BİLDİRİM / GİRDİ KUTUSU -->
   <div class="contextual-popover" id="contextualPopover" onclick="event.stopPropagation()"></div>
 
-  <!-- Yukarı Çık Butonu (Mobilde Aşağı Kaydırınca Görünür) -->
-  <button class="scroll-top-fab" id="scrollTopFab" onclick="document.getElementById('editorScroll').scrollTo({top:0,behavior:'smooth'})">↑ Başa Dön</button>
+  <!-- Hızlı Gezinme ve Kart Atlama Kapsülü (Mobilde 2+ Kartta veya Kaydırınca Görünür) -->
+  <div class="scroll-top-fab scroll-nav-capsule" id="scrollTopFab">
+    <div class="scroll-nav-jump-menu" id="scrollNavJumpMenu" onclick="event.stopPropagation()"></div>
+    <button type="button" class="scroll-nav-btn" onclick="scrollEditorToEdge('top')" title="Sayfanın en üstüne çık" aria-label="En üste çık">↑</button>
+    <button type="button" class="scroll-nav-btn scroll-nav-counter" id="scrollNavCounterBtn" onclick="toggleScrollNavJumpMenu(event)" title="Kartlar arası hızlı geçiş listesi">#01/01</button>
+    <button type="button" class="scroll-nav-btn" onclick="scrollEditorToEdge('bottom')" title="Sayfanın en altına in" aria-label="En alta in">↓</button>
+  </div>
 
   <!-- Hızlı Erişim Paneli & Acil Hızlı Not (PC) -->
   <div class="quick-dock-wrap">
@@ -483,11 +489,11 @@
     </div>
   </div>
 
-  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.14.4) -->
+  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.14.5) -->
   <div class="modal-backdrop" id="backupModal">
     <div class="modal-box" style="max-width:680px;">
       <div class="modal-head">
-        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.14.4)</strong>
+        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.14.5)</strong>
         <button class="card-mini-btn" onclick="closeModal('backupModal')">✕ Kapat</button>
       </div>
 
@@ -542,7 +548,12 @@
         <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📜 Sürüm Notları (Son 3 Güncelleme)</div>
 
         <div class="changelog-item">
-          <span class="changelog-ver">v4.14.4 — Mobil 2 Satırlı Seçim Menüsü, Ayrı Sohbet Kartları, ⬆️ Birleştir &amp; Çakışma Çözücü (Güncel)</span>
+          <span class="changelog-ver">v4.14.5 — Android Mobil Arayüz Cilası, Gezinme Kapsülü &amp; Tek Tık Gece Modu (Güncel)</span>
+          Mobilde kart içi <code>⬆️ Birleştir</code> etiketi gizlenip <code>.card-actions</code> taşmasız sarmalandı; düzenleme modunda/klavye açıkken <code>#selectionPopover</code> üst çubuk altına sabitlenip seçimi koruyan <code>✕</code> kapatma butonu eklendi. Sol alt yüzer buton 3 parçalı hızlı gezinme ve kart atlama kapsülüne (<code>↑ | #aktif/toplam | ↓</code>) dönüştürüldü; üst sağ <code>🎨</code> yerine tek tık <code>🌙/☀️</code> gece modu düğmesi konuldu ve sağ ayarlar çekmecesi sol çekmeceyle aynı bütünlükte tam boy (<code>top: 0</code>) açılacak şekilde düzeltildi.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.14.4 — Mobil 2 Satırlı Seçim Menüsü, Ayrı Sohbet Kartları, ⬆️ Birleştir &amp; Çakışma Çözücü</span>
           Dokunmatik/mobil <code>#selectionPopover</code> yatay kaydırmasız 2 satırlı ızgaraya, başlık altı işlem şeridi taşmasız sarmalamaya geçirildi; üst çubuğa net <code>📤 HTML</code> ve <code>🎨</code> tema kısayolu eklendi. Gemini/AI sohbetleri soru-cevap bazında ayrı kartlara bölünerek aktarılır ve ilk kart hariç her karta geri alınabilir <strong>⬆️ Birleştir</strong> eklendi. Yerel cihaz etiketi (<code>sohbet_okulu_device_label</code>) ve iki cihaz eşzamanlı düzenleme <strong>Not Çakışma Çözüm Modalı</strong> devreye alındı.
         </div>
 

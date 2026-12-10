@@ -519,6 +519,11 @@
     document.addEventListener('touchend', () => scheduleSelectionBar(110), { passive: true });
     document.addEventListener('selectionchange', () => scheduleSelectionBar(120));
 
+    function hideSelectionPopover() {
+      const pop = document.getElementById('selectionPopover');
+      if (pop) pop.style.display = 'none';
+    }
+
     function showSelectionBarIfNeeded() {
       rememberCardCaretIfAny();
       const sel = window.getSelection();
