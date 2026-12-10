@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143528" />
-  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.14.2</title>
+  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.14.3</title>
 
   <!-- 8 Eğitim & Okuma Yazı Tipi (Offline'da sistem fontlarına sorunsuz düşer) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -37,7 +37,7 @@
           </div>
           <div>
             <div class="brand-title">Sohbet Okulu</div>
-            <div class="brand-sub">Ders stüdyosu · v4.14.2</div>
+            <div class="brand-sub">Ders stüdyosu · v4.14.3</div>
           </div>
         </div>
         <button type="button" class="sidebar-collapse-icon" onclick="toggleSidebar(event)" title="Sol Paneli Daralt">◧</button>
@@ -455,11 +455,11 @@
     </div>
   </div>
 
-  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.14.2) -->
+  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.14.3) -->
   <div class="modal-backdrop" id="backupModal">
     <div class="modal-box" style="max-width:680px;">
       <div class="modal-head">
-        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.14.2)</strong>
+        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.14.3)</strong>
         <button class="card-mini-btn" onclick="closeModal('backupModal')">✕ Kapat</button>
       </div>
 
@@ -504,7 +504,12 @@
         <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📜 Sürüm Notları (Son 3 Güncelleme)</div>
 
         <div class="changelog-item">
-          <span class="changelog-ver">v4.14.2 — iPad Sol Çekmece Dokunma &amp; Katman Düzeltmesi (Güncel)</span>
+          <span class="changelog-ver">v4.14.3 — Sıfır Ham-TeX Flaşı &amp; Bulut Sonrası İçerik İmzası Koruması (Güncel)</span>
+          <code>setAppDb()</code> içinde aktif not değişim denetimi zaman damgası yerine içerik imzasına bağlanarak bulut önbellek+sunucu çift tetiklemesinde gereksiz <code>renderEditor()</code> sıfırlaması kesildi. <code>renderMathInContainer()</code> 35 karta kadar anında senkron, daha uzun notlarda ilk 18 kart + görünür/işaretli bölge senkron ve geri kalanı 900px önceden çizecek şekilde güncellendi; KaTeX hazır olma kontrolü <code>window load</code> beklemeden anında devreye alındı.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.14.2 — iPad Sol Çekmece Dokunma &amp; Katman Düzeltmesi</span>
           iPad dikey görünümde (<code>721px–1180px</code>) daraltılmış sol çekmecenin CSS özgüllüğü yüzünden görünmez bir katman olarak üst çubuktaki açma butonunu örtmesi giderildi (<code>width: 0; pointer-events: none; visibility: hidden</code>). <code>toggleSidebar(event)</code>, <code>#drawerBackdrop</code> ve çekmece içi klasör/yedek kontrollerinde olay kabarması ve 44px dokunma hedefi güvenceye alındı.
         </div>
 
@@ -513,14 +518,13 @@
           PC ve mobilde yenileme/kaydırma sırasındaki satır git-gel titremesi kökten kesildi (<code>scrollbar-gutter: stable</code>, dokunmatik-özel <code>visualViewport</code> eşiği, aktif not değişmediğinde çift <code>renderEditor()</code> önlemi ve ilk kartlarda anlık KaTeX). Tablo ve formüllerde <code>transform: scale()</code> kaldırılıp temiz <code>.table-scroll-wrap</code> yatay kaydırmasına geçildi; mobilde sütun uzaması ve tablo altı hayalet boşluk tamamen giderildi.
         </div>
 
+        <details style="margin-top:8px;">
+          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.14.0 → v1.0.0)</summary>
+          <div style="margin-top:8px;">
         <div class="changelog-item">
           <span class="changelog-ver">v4.14.0 — Mobil Akıcılık, Kalıcı Okuma Modu, Tek-Kart Düzenleme &amp; Pinch-Zoom Uyumu</span>
           Dokunmatik cihazlarda varsayılan <strong>📖 Oku</strong> modu (tek kart için <code>✏️</code> anlık düzenleme), iPad/telefon alt sabit seçim şeridi, iki parmak yakınlaştırmada serbest yatay kaydırma, kısa ekran/zoom'da erişilebilir çekmece alt menüsü, Okuma Genişliği (Dar/Normal/Tam) ve sıfır yeniden çizimli vurgu/mod geçişi eklendi.
         </div>
-
-        <details style="margin-top:8px;">
-          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.13.1 → v1.0.0)</summary>
-          <div style="margin-top:8px;">
         <div class="changelog-item">
           <span class="changelog-ver">v4.13.1 — Tek Ana Sürüm Kesinleşmesi, Neon Yönlendirme &amp; Eklenti Tek Hedef</span>
           Klasik sürüm tek ana sürüm olarak kesinleşti: <code>claude-analiz-neon-edition/</code> kullanılmayan dosyaları temizlenip <code>../</code> otomatik yönlendirmesine indirildi; <code>sw.js</code> eski <code>ne-v*</code> önbellek temizliğiyle <code>v4.13.1</code> sürümüne yükseltildi; Chrome eklentisi (<code>v4.9.3</code>) tek ana URL'ye sabitlendi ve kök dizine <code>CONTEXT.md</code> / <code>GUNLUK.md</code> proje hafıza dosyaları eklendi.

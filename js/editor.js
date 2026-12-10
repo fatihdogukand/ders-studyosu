@@ -1322,6 +1322,42 @@
       return _fastMathHash(acc);
     }
 
+    function _scheduleKatexReadyRender() {
+      if (_katexLoadRetryBound) return;
+      _katexLoadRetryBound = true;
+      let done = false;
+      let pollTimer = null;
+      const runOnce = () => {
+        if (done) return;
+        if (typeof window.renderMathInElement !== 'function') return;
+        done = true;
+        _katexLoadRetryBound = false;
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        const c = document.getElementById('editorContainer');
+        if (c) renderMathInContainer(c);
+      };
+      const autoRenderScript = document.querySelector('script[src*="auto-render"]');
+      if (autoRenderScript) {
+        autoRenderScript.addEventListener('load', runOnce, { once: true });
+      }
+      let attempts = 0;
+      pollTimer = setInterval(() => {
+        attempts++;
+        if (typeof window.renderMathInElement === 'function') {
+          runOnce();
+        } else if (attempts >= 40) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+          if (!done) {
+            window.addEventListener('load', () => {
+              _katexLoadRetryBound = false;
+              runOnce();
+            }, { once: true });
+          }
+        }
+      }, 50);
+    }
+
     function renderMathNowForRow(rowEl, force = false) {
       if (!rowEl) return;
       // Görünür/yaklaşan karttaki içerik-adresli görselleri de otomatik hydrate et
@@ -1329,14 +1365,7 @@
         window.hydrateAssetsInElement(rowEl);
       }
       if (typeof window.renderMathInElement !== 'function') {
-        if (!_katexLoadRetryBound) {
-          _katexLoadRetryBound = true;
-          window.addEventListener('load', () => {
-            _katexLoadRetryBound = false;
-            const c = document.getElementById('editorContainer');
-            if (c) renderMathInContainer(c);
-          }, { once: true });
-        }
+        _scheduleKatexReadyRender();
         return;
       }
 
@@ -1367,7 +1396,7 @@
           _katexLazyObserver.unobserve(rowEl);
           renderMathNowForRow(rowEl, false);
         }
-      }, { rootMargin: '600px 0px' });
+      }, { rootMargin: '900px 0px' });
       return _katexLazyObserver;
     }
 
@@ -1393,19 +1422,39 @@
       if (!el) return;
       if (el.id === 'editorContainer' && !opts.eager) {
         const rows = el.querySelectorAll('.block-row');
-        const obs = _ensureKatexLazyObserver();
-        const eagerCount = Math.min(rows.length, 4);
-        for (let i = 0; i < eagerCount; i++) {
-          renderMathNowForRow(rows[i], false);
-        }
-        if (obs) {
-          obs.disconnect();
-          for (let i = eagerCount; i < rows.length; i++) {
-            obs.observe(rows[i]);
-          }
-        } else {
-          for (let i = eagerCount; i < rows.length; i++) {
+        if (rows.length <= 35) {
+          if (_katexLazyObserver) _katexLazyObserver.disconnect();
+          for (let i = 0; i < rows.length; i++) {
             renderMathNowForRow(rows[i], false);
+          }
+          return;
+        }
+        const obs = _ensureKatexLazyObserver();
+        if (obs) obs.disconnect();
+        const activeNote = typeof getActiveNote === 'function' ? getActiveNote() : null;
+        const progressRowId = activeNote && activeNote.progressBlockId ? ('row_' + activeNote.progressBlockId) : '';
+        let progressIdx = -1;
+        if (progressRowId) {
+          for (let i = 0; i < rows.length; i++) {
+            if (rows[i].id === progressRowId) { progressIdx = i; break; }
+          }
+        }
+        const viewH = window.innerHeight || 900;
+        for (let i = 0; i < rows.length; i++) {
+          const row = rows[i];
+          let isEager = i < 18 || (progressIdx >= 0 && i >= progressIdx - 3 && i <= progressIdx + 5);
+          if (!isEager) {
+            const rect = row.getBoundingClientRect();
+            if (rect.bottom >= -200 && rect.top <= viewH + 400) {
+              isEager = true;
+            }
+          }
+          if (isEager) {
+            renderMathNowForRow(row, false);
+          } else if (obs) {
+            obs.observe(row);
+          } else {
+            renderMathNowForRow(row, false);
           }
         }
         return;

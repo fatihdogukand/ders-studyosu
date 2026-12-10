@@ -1,5 +1,5 @@
     /* ==========================================================================
-       SOHBET OKULU v4.14.2 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
+       SOHBET OKULU v4.14.3 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
        ========================================================================== */
     const MOBILE_MAX_W = 720, TABLET_MAX_W = 1180;
     const DB_KEY = 'ders_studyosu_db_v1';
@@ -19,7 +19,7 @@
     const ROMANS = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.'];
 
     let db = {
-      version: '4.14.2',
+      version: '4.14.3',
       folders: [],
       deletedFolderIds: {},
       deletedNoteIds: {},
@@ -984,7 +984,7 @@
 
       if (parsed) {
         db = {
-          version: '4.14.2',
+          version: '4.14.3',
           folders: Array.isArray(parsed.folders) ? parsed.folders : [],
           deletedFolderIds: (parsed.deletedFolderIds && typeof parsed.deletedFolderIds === 'object') ? parsed.deletedFolderIds : {},
           deletedNoteIds: (parsed.deletedNoteIds && typeof parsed.deletedNoteIds === 'object') ? parsed.deletedNoteIds : {},
@@ -1049,10 +1049,42 @@
         db.activeNoteId = welcomeId;
       }
 
+      function _hashSigStep(h, str) {
+        const s = str == null ? '' : String(str);
+        for (let i = 0; i < s.length; i++) {
+          h ^= s.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        h ^= 31;
+        return Math.imul(h, 16777619);
+      }
+
+      function computeNoteContentSignature(note) {
+        if (!note) return '';
+        let h = 2166136261;
+        h = _hashSigStep(h, note.id || '');
+        h = _hashSigStep(h, note.title || '');
+        h = _hashSigStep(h, note.progressBlockId || '');
+        const blocks = Array.isArray(note.blocks) ? note.blocks : [];
+        h = _hashSigStep(h, blocks.length);
+        for (let i = 0; i < blocks.length; i++) {
+          const b = blocks[i] || {};
+          h = _hashSigStep(h, b.id || '');
+          h = _hashSigStep(h, b.html || '');
+          h = _hashSigStep(h, b.pin ? (typeof b.pin === 'string' ? b.pin : '1') : '');
+          h = _hashSigStep(h, b.passed ? '1' : '');
+          h = _hashSigStep(h, b.pageBreak ? '1' : '');
+          h = _hashSigStep(h, Array.isArray(b.premises) && b.premises.length ? JSON.stringify(b.premises) : '');
+          h = _hashSigStep(h, Array.isArray(b.sideNotes) && b.sideNotes.length ? JSON.stringify(b.sideNotes) : '');
+        }
+        return (h >>> 0).toString(36) + '_' + blocks.length;
+      }
+
       window.getAppDb = () => db;
       window.setAppDb = (remoteDb) => {
         if (remoteDb && Array.isArray(remoteDb.notes)) {
           const prevActiveNote = getActiveNote();
+          const prevActiveSig = prevActiveNote ? computeNoteContentSignature(prevActiveNote) : '';
           const mergedSettings = { ...db.settings, ...(remoteDb.settings || {}) };
           const validFolders = Array.isArray(remoteDb.folders) && remoteDb.folders.length ? remoteDb.folders : db.folders;
           db = {
@@ -1071,13 +1103,12 @@
           }
           saveDatabase(false);
           const nextActiveNote = getActiveNote();
+          const nextActiveSig = nextActiveNote ? computeNoteContentSignature(nextActiveNote) : '';
           const editorEl = document.getElementById('editorContainer');
           const activeNoteUnchanged = Boolean(
             prevActiveNote && nextActiveNote &&
             prevActiveNote.id === nextActiveNote.id &&
-            (prevActiveNote.updatedAt || 0) === (nextActiveNote.updatedAt || 0) &&
-            prevActiveNote.title === nextActiveNote.title &&
-            (prevActiveNote.blocks?.length || 0) === (nextActiveNote.blocks?.length || 0) &&
+            prevActiveSig === nextActiveSig &&
             editorEl && editorEl.children.length > 0
           );
 
@@ -1448,7 +1479,7 @@
     });
 
     function saveDatabase(triggerCloud = true, immediatePersist = false) {
-      db.version = '4.14.2';
+      db.version = '4.14.3';
       if (triggerCloud) {
         db.updatedAt = Date.now();
         if (foldersDirty) {
