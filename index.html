@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143528" />
-  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.14.7</title>
+  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.14.8</title>
 
   <!-- 8 Eğitim & Okuma Yazı Tipi (Offline'da sistem fontlarına sorunsuz düşer) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -37,7 +37,7 @@
           </div>
           <div>
             <div class="brand-title">Sohbet Okulu</div>
-            <div class="brand-sub">Ders stüdyosu · v4.14.7</div>
+            <div class="brand-sub">Ders stüdyosu · v4.14.8</div>
           </div>
         </div>
         <button type="button" class="sidebar-collapse-icon" onclick="toggleSidebar(event)" title="Sol Paneli Daralt">◧</button>
@@ -386,12 +386,19 @@
   <!-- TIKLANAN YERDE AÇILAN YEREL ONAY / BİLDİRİM / GİRDİ KUTUSU -->
   <div class="contextual-popover" id="contextualPopover" onclick="event.stopPropagation()"></div>
 
-  <!-- Hızlı Gezinme ve Kart Atlama Kapsülü (Mobilde 2+ Kartta veya Kaydırınca Görünür) -->
+  <!-- Hızlı Gezinme ve Kart Atlama Kapsülü (Sağ Alt Buzlu Cam Mikro-Dock) -->
   <div class="scroll-nav-jump-menu" id="scrollNavJumpMenu" onclick="event.stopPropagation()"></div>
-  <div class="scroll-top-fab scroll-nav-capsule" id="scrollTopFab">
-    <button type="button" class="scroll-nav-btn" onclick="scrollEditorToEdge('top', event)" title="Sayfanın en üstüne çık" aria-label="En üste çık">↑</button>
+  <div class="scroll-top-fab scroll-nav-capsule" id="scrollTopFab" style="--scroll-pct: 0%;">
+    <button type="button" class="scroll-nav-btn" onclick="scrollEditorToEdge('top', event)" title="Sayfanın en üstüne çık" aria-label="En üste çık">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.25 7.75L6 4L9.75 7.75" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <span class="scroll-nav-sep" aria-hidden="true"></span>
     <button type="button" class="scroll-nav-btn scroll-nav-counter" id="scrollNavCounterBtn" onclick="toggleScrollNavJumpMenu(event)" title="Kartlar arası hızlı geçiş listesi">#01/01</button>
-    <button type="button" class="scroll-nav-btn" onclick="scrollEditorToEdge('bottom', event)" title="Sayfanın en altına in" aria-label="En alta in">↓</button>
+    <span class="scroll-nav-sep" aria-hidden="true"></span>
+    <button type="button" class="scroll-nav-btn" onclick="scrollEditorToEdge('bottom', event)" title="Sayfanın en altına in" aria-label="En alta in">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.25 4.25L6 8L9.75 4.25" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <span class="scroll-nav-progress-track" aria-hidden="true"><span class="scroll-nav-progress-fill"></span></span>
   </div>
 
   <!-- Hızlı Erişim Paneli & Acil Hızlı Not (PC) -->
@@ -492,11 +499,11 @@
     </div>
   </div>
 
-  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.14.7) -->
+  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.14.8) -->
   <div class="modal-backdrop" id="backupModal">
     <div class="modal-box" style="max-width:680px;">
       <div class="modal-head">
-        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.14.7)</strong>
+        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.14.8)</strong>
         <button class="card-mini-btn" onclick="closeModal('backupModal')">✕ Kapat</button>
       </div>
 
@@ -551,7 +558,12 @@
         <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📜 Sürüm Notları (Son 3 Güncelleme)</div>
 
         <div class="changelog-item">
-          <span class="changelog-ver">v4.14.7 — Mobil Klavye Kilidi, Okuma Genişliği Temizliği &amp; Pomodoro İstatistik Stüdyosu (Güncel)</span>
+          <span class="changelog-ver">v4.14.8 — Kutu Bazlı Etiketleme, İzole Kutu Filtresi &amp; Sağ Alt Buzlu Cam Gezinme Kapsülü (Güncel)</span>
+          <code>📦 Kutuya Al</code> kutularına karttan bağımsız <code>🔴 Anlamadım / 🟡 Tekrar Bak / 🟣 Önemli</code> etiketleme (<code>data-box-pin</code> + <code>data-box-id</code>), seçim çubuğu kutu-içi yönlendirmesi ve pin filtresinde gerçek <code>block.html</code> verisini bozmadan yalnızca etiketli kutuları (KaTeX korunarak, <strong>📄 Tam Kartı Aç</strong> + <strong>✓ Etiketi Kaldır</strong> düğmeleriyle) gösteren izole odak görünümü eklendi. Hızlı gezinme kapsülü sağ alt köşeye buzlu cam + canlı 2px ilerleme çizgisi + filtre haplı atlama paneliyle taşındı; çekmece/modal/klavye/seçim çubuğu açıkken <code>body.any-drawer-open</code> ile kesin gizlenme ve sol çekmece <code>.sidebar-footer</code> görünürlüğü güvenceye alındı.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.14.7 — Mobil Klavye Kilidi, Okuma Genişliği Temizliği &amp; Pomodoro İstatistik Stüdyosu</span>
           Mobil alt çubuktaki <code>Vurgu</code> düğmesi, düzenleme modundayken dahi sanal klavyeyi engelleyen kalıcı <strong>⌨️ Klavye Kilidi</strong> (<code>inputmode="none"</code> + seçim koruma) düğmesine dönüştürüldü. Ayarlar çekmecesindeki <code>Dar / Normal / Tam</code> okuma genişliği 3 sütunlu taşmasız ızgaraya alınıp telefon görünümünde gizlendi. Üst çubuğa 384px taşma korumalı canlı sayaç kapsülü (<code>#topbarTimerPill</code>), mevcut sayaç üzerine <strong>Pomodoro 25/5</strong>, <strong>Derin 50/10</strong>, <strong>Sprint 15/3</strong>, <strong>İleri Sayım</strong> ve <strong>Özel</strong> metotları, Web Audio bip bildirimi ve son 7 gün + seri (streak) + son seanslar istatistik modalı (<code>#studyTimerModal</code>, <code>db.settings.studyLog</code>) eklendi.
         </div>
 

@@ -558,6 +558,7 @@
       if (pop) pop.style.display = 'none';
       const trigger = document.getElementById('selToolsTrigger');
       if (trigger) trigger.style.display = 'none';
+      document.body.classList.remove('sel-pop-open');
     }
 
     function expandSelectionTools(event) {
@@ -571,6 +572,8 @@
       if (trigger) trigger.style.display = 'none';
       const pop = document.getElementById('selectionPopover');
       if (pop) pop.style.display = 'flex';
+      document.body.classList.add('sel-pop-open');
+      if (typeof closeScrollNavJumpMenu === 'function') closeScrollNavJumpMenu();
     }
     window.hideSelectionPopover = hideSelectionPopover;
     window.expandSelectionTools = expandSelectionTools;
@@ -587,12 +590,14 @@
         lastShownSelectionSig = '';
         pop.style.display = 'none';
         if (trigger) trigger.style.display = 'none';
+        document.body.classList.remove('sel-pop-open');
         return;
       }
       const sig = getCurrentSelectionSig(sel);
       if (suppressedSelectionSig && sig === suppressedSelectionSig) {
         pop.style.display = 'none';
         if (trigger) trigger.style.display = 'none';
+        document.body.classList.remove('sel-pop-open');
         return;
       }
       if (sig !== lastShownSelectionSig) {
@@ -606,6 +611,7 @@
       if (!editorArea) {
         pop.style.display = 'none';
         if (trigger) trigger.style.display = 'none';
+        document.body.classList.remove('sel-pop-open');
         return;
       }
       lastToolRange = range.cloneRange();
@@ -622,15 +628,20 @@
         if ((inEditable || isKbOpen) && !selToolsExpanded) {
           pop.style.display = 'none';
           if (trigger) trigger.style.display = 'inline-flex';
+          document.body.classList.remove('sel-pop-open');
           return;
         }
         if (trigger) trigger.style.display = 'none';
         pop.style.display = 'flex';
+        document.body.classList.add('sel-pop-open');
+        if (typeof closeScrollNavJumpMenu === 'function') closeScrollNavJumpMenu();
         return;
       }
       if (trigger) trigger.style.display = 'none';
       const rect = range.getBoundingClientRect();
       pop.style.display = 'flex';
+      document.body.classList.add('sel-pop-open');
+      if (typeof closeScrollNavJumpMenu === 'function') closeScrollNavJumpMenu();
       const popW = pop.offsetWidth || 380;
       const popH = pop.offsetHeight || 72;
       const left = Math.min(window.innerWidth - popW - 10, Math.max(10, rect.left + rect.width / 2 - popW / 2));
@@ -650,6 +661,17 @@
       const blockId = row?.id?.replace('row_', '');
       const note = getActiveNote();
       if (!note || !cardContent || !blockId) return;
+
+      // Seçim bir "Kutuya Al" (.inline-note-box) kutusu içindeyse yalnızca o kutuyu etiketle
+      const parentNoteBox = startEl?.closest('.inline-note-box');
+      if (parentNoteBox && cardContent.contains(parentNoteBox)) {
+        if (typeof setInlineBoxPinElement === 'function') {
+          setInlineBoxPinElement(parentNoteBox, color, cardContent, blockId);
+        }
+        hideSelectionPopover(false);
+        sel.removeAllRanges();
+        return;
+      }
 
       pushUndo('active');
       const labels = { red: '🔴 Anlamadım', yellow: '🟡 Tekrar Bak', purple: '🟣 Önemli Nokta' };

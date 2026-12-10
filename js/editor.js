@@ -1,9 +1,16 @@
     /* ==========================================================================
        ÇOKLU FİLTRELEME MOTORU (GEZİNTİ PANELİNDE BİRDEN FAZLA SEÇİM)
        ========================================================================== */
+    const BOX_PIN_META = {
+      red: { icon: '🔴', label: 'Anlamadım' },
+      yellow: { icon: '🟡', label: 'Tekrar Bak' },
+      purple: { icon: '🟣', label: 'Önemli' }
+    };
+    let expandedBoxFilterBlockIds = new Set();
+
     function blockHasInlinePin(blk, color) {
       if (!blk?.html) return false;
-      return new RegExp(`data-inline-pin=["']${color}["']`, 'i').test(blk.html);
+      return new RegExp(`data-(?:inline|box)-pin=["']${color}["']`, 'i').test(blk.html);
     }
 
     function blockMatchesMultiFilter(blk) {
@@ -32,6 +39,7 @@
         if (activeMultiFilters.has(key)) activeMultiFilters.delete(key);
         else activeMultiFilters.add(key);
       }
+      expandedBoxFilterBlockIds.clear();
       currentJumpCursor = -1;
       renderEditor();
     }
@@ -43,6 +51,7 @@
       } else {
         activeMultiFilters = new Set(['red', 'yellow', 'purple']);
       }
+      expandedBoxFilterBlockIds.clear();
       currentJumpCursor = -1;
       renderEditor();
     }
@@ -360,7 +369,7 @@
 
     function extractCleanEditorHtml(el) {
       const clone = el.cloneNode(true);
-      clone.querySelectorAll('.fit-zoom-btn, .auto-page-break-badge, .a4-page-guide').forEach(b => b.remove());
+      clone.querySelectorAll('.fit-zoom-btn, .auto-page-break-badge, .a4-page-guide, .inline-box-bar[data-ui-ephemeral="1"]').forEach(b => b.remove());
       clone.querySelectorAll('mark.search-hit').forEach(m => {
         const parent = m.parentNode;
         if (parent) {
@@ -957,7 +966,7 @@
         const rightSides = sideNotes.filter(s => (s.pos || 'right') === 'right');
         const bottomSides = sideNotes.filter(s => (s.pos || 'right') === 'bottom');
 
-        const hasPin = Boolean(blk.pin) || /data-inline-pin=/i.test(blk.html || '');
+        const hasPin = Boolean(blk.pin) || /data-(?:inline|box)-pin=/i.test(blk.html || '');
         const hasHl = /<mark\b/i.test(blk.html || '');
         const isBulkSel = selectedBlockIds.has(blk.id);
         const isVisible = blockMatchesMultiFilter(blk);
@@ -1184,6 +1193,8 @@
       });
       if (typeof applyKeyboardLockToDom === 'function') applyKeyboardLockToDom(container);
       renderMathInContainer(container);
+      decorateInlineNoteBoxesInContainer(container);
+      applyBoxPinIsolationInContainer(container, note);
       autoFitWideBlocksInContainer(container);
       requestAnimationFrame(() => {
         renderA4PageGuides();
@@ -1614,9 +1625,10 @@
       saveDatabase();
       const row = document.getElementById('row_' + blockId);
       if (row) {
-        row.classList.toggle('has-pin', Boolean(blk.pin) || /data-inline-pin=/i.test(html || ''));
+        row.classList.toggle('has-pin', Boolean(blk.pin) || /data-(?:inline|box)-pin=/i.test(html || ''));
         row.classList.toggle('has-highlight', /<mark\b/i.test(html || ''));
         renderMathInContainer(row);
+        decorateInlineNoteBoxesInContainer(row);
       }
       refreshHeaderPinBadges(note);
       const nav = document.getElementById('stickyNoteNav');
@@ -1670,7 +1682,7 @@
 
     function countNotePinTotal(note, color) {
       if (!note || !Array.isArray(note.blocks)) return 0;
-      const inlineRe = new RegExp(`data-inline-pin=["']${color}["']`, 'gi');
+      const inlineRe = new RegExp(`data-(?:inline|box)-pin=["']${color}["']`, 'gi');
       let sum = 0;
       for (const b of note.blocks) {
         if (!b) continue;
@@ -2034,8 +2046,10 @@
       pushUndo('active');
 
       const box = document.createElement('div');
+      const boxId = uid('ibox');
       box.className = 'inline-note-box';
-      box.id = uid('ibox');
+      box.id = boxId;
+      box.setAttribute('data-box-id', boxId);
 
       const unwrapBtn = document.createElement('button');
       unwrapBtn.type = 'button';
@@ -2073,6 +2087,192 @@
       if (!box) return;
       unwrapInlineContainerElement(box, '.inline-note-box-body', 'Kutu çözüldü (metin korundu).');
     }
+
+    function decorateInlineNoteBoxesInContainer(container) {
+      if (!container) return;
+      const rows = container.classList?.contains('block-row')
+        ? [container]
+        : [...container.querySelectorAll('.block-row')];
+      rows.forEach(row => {
+        const blkId = row.id ? row.id.replace(/^row_/, '') : 'blk';
+        const boxes = row.querySelectorAll('.card-content .inline-note-box');
+        boxes.forEach((box, idx) => {
+          let boxId = box.getAttribute('data-box-id') || box.id;
+          if (!boxId) {
+            boxId = `ibox_${blkId}_${idx + 1}`;
+            box.id = boxId;
+          }
+          box.setAttribute('data-box-id', boxId);
+
+          const rawPin = (box.getAttribute('data-box-pin') || '').toLowerCase();
+          const pin = BOX_PIN_META[rawPin] ? rawPin : '';
+          if (!pin && rawPin) box.removeAttribute('data-box-pin');
+
+          box.querySelectorAll(':scope > .inline-box-bar[data-ui-ephemeral="1"]').forEach(n => n.remove());
+
+          const bar = document.createElement('div');
+          bar.className = 'inline-box-bar';
+          bar.setAttribute('contenteditable', 'false');
+          bar.setAttribute('data-ui-ephemeral', '1');
+          const badgeHtml = pin
+            ? `<span class="inline-box-pin-badge pin-${pin}">${BOX_PIN_META[pin].icon} ${BOX_PIN_META[pin].label}</span>`
+            : `<span class="inline-box-pin-hint">📦 Kutu</span>`;
+          bar.innerHTML = `
+            <span class="inline-box-bar-left">${badgeHtml}</span>
+            <span class="inline-box-pin-tools">
+              <button type="button" class="inline-box-pin-btn ${pin === 'red' ? 'active' : ''}" onpointerdown="event.preventDefault();event.stopPropagation()" onclick="toggleInlineBoxPin(this, 'red')" title="Kutuyu Anlamadım olarak etiketle">🔴</button>
+              <button type="button" class="inline-box-pin-btn ${pin === 'yellow' ? 'active' : ''}" onpointerdown="event.preventDefault();event.stopPropagation()" onclick="toggleInlineBoxPin(this, 'yellow')" title="Kutuyu Tekrar Bak olarak etiketle">🟡</button>
+              <button type="button" class="inline-box-pin-btn ${pin === 'purple' ? 'active' : ''}" onpointerdown="event.preventDefault();event.stopPropagation()" onclick="toggleInlineBoxPin(this, 'purple')" title="Kutuyu Önemli olarak etiketle">🟣</button>
+              ${pin ? `<button type="button" class="inline-box-pin-btn is-clear" onpointerdown="event.preventDefault();event.stopPropagation()" onclick="clearInlineBoxPin(this)" title="Kutu etiketini kaldır">✕</button>` : ''}
+            </span>
+          `;
+          box.insertBefore(bar, box.firstChild);
+        });
+      });
+    }
+
+    function setInlineBoxPinElement(boxEl, color, cardContentArg = null, blockIdArg = null) {
+      const cardContent = cardContentArg || boxEl?.closest('.card-content');
+      const row = cardContent?.closest('.block-row');
+      const blockId = blockIdArg || (row?.id ? row.id.replace(/^row_/, '') : '');
+      if (!boxEl || !cardContent || !blockId) return;
+
+      pushUndo('active');
+      if (!boxEl.getAttribute('data-box-id')) {
+        const bid = boxEl.id || uid('ibox');
+        boxEl.id = bid;
+        boxEl.setAttribute('data-box-id', bid);
+      }
+      const cur = (boxEl.getAttribute('data-box-pin') || '').toLowerCase();
+      const target = (color && BOX_PIN_META[color] && cur !== color) ? color : '';
+      if (target) boxEl.setAttribute('data-box-pin', target);
+      else boxEl.removeAttribute('data-box-pin');
+
+      saveBlockHtml(blockId, extractCleanEditorHtml(cardContent));
+      renderEditor();
+      if (typeof showLocalNotice === 'function') {
+        showLocalNotice(target ? `${BOX_PIN_META[target].icon} Kutu "${BOX_PIN_META[target].label}" olarak etiketlendi.` : 'Kutu etiketi kaldırıldı.');
+      }
+    }
+
+    function toggleInlineBoxPin(btn, color) {
+      const box = btn?.closest('.inline-note-box');
+      if (!box) return;
+      setInlineBoxPinElement(box, color);
+    }
+
+    function clearInlineBoxPin(btn) {
+      const box = btn?.closest('.inline-note-box');
+      if (!box) return;
+      setInlineBoxPinElement(box, '');
+    }
+
+    function applyBoxPinIsolationInContainer(container, note) {
+      if (!container || !note) return;
+      const activePinColors = ['red', 'yellow', 'purple'].filter(c => activeMultiFilters.has(c));
+      if (!activePinColors.length) return;
+
+      const blockById = new Map((note.blocks || []).map(b => [b.id, b]));
+      container.querySelectorAll(':scope > .block-row:not(.filtered-out)').forEach(row => {
+        const blkId = row.id ? row.id.replace(/^row_/, '') : '';
+        const blk = blockById.get(blkId);
+        if (!blk) return;
+
+        // Kartın kendisi aktif pin filtresiyle etiketliyse normal tam hâliyle görünür
+        if (blk.pin && activePinColors.includes(blk.pin)) return;
+        if (activeMultiFilters.has('highlight') && /<mark\b/i.test(blk.html || '')) return;
+
+        const lessonCard = row.querySelector('.lesson-card');
+        const cardContent = lessonCard?.querySelector(':scope > .card-content');
+        if (!lessonCard || !cardContent) return;
+
+        const matchingBoxes = [...cardContent.querySelectorAll('.inline-note-box')].filter(b =>
+          activePinColors.includes((b.getAttribute('data-box-pin') || '').toLowerCase())
+        );
+        if (!matchingBoxes.length) return;
+
+        lessonCard.querySelectorAll(':scope > .box-pin-focus-list, :scope > .box-pin-expanded-bar').forEach(n => n.remove());
+
+        if (expandedBoxFilterBlockIds.has(blkId)) {
+          lessonCard.classList.remove('box-pin-isolated');
+          const expBar = document.createElement('div');
+          expBar.className = 'box-pin-expanded-bar';
+          expBar.innerHTML = `
+            <span>📄 Tam kart açık (${matchingBoxes.length} etiketli kutu)</span>
+            <button type="button" class="card-mini-btn" style="border:1px solid var(--border-soft);" onclick="toggleIsolatedCardFullView('${escapeAttr(blkId)}')">📦 Yalnız Etiketli Kutulara Dön</button>
+          `;
+          lessonCard.insertBefore(expBar, cardContent);
+          return;
+        }
+
+        // İzole görünüm: gerçek .card-content bozulmadan CSS ile gizlenir, yalnızca eşleşen kutular gösterilir
+        lessonCard.classList.add('box-pin-isolated');
+        const focusList = document.createElement('div');
+        focusList.className = 'box-pin-focus-list';
+
+        matchingBoxes.forEach((srcBox) => {
+          const boxId = srcBox.getAttribute('data-box-id') || srcBox.id || '';
+          const pin = (srcBox.getAttribute('data-box-pin') || '').toLowerCase();
+          const meta = BOX_PIN_META[pin] || BOX_PIN_META.red;
+
+          const item = document.createElement('div');
+          item.className = `box-pin-focus-item pin-${pin}`;
+
+          const head = document.createElement('div');
+          head.className = 'box-pin-focus-head';
+          head.innerHTML = `
+            <span class="inline-box-pin-badge pin-${pin}">${meta.icon} ${meta.label}</span>
+            <span class="box-pin-focus-actions">
+              <button type="button" class="box-pin-focus-btn" onclick="toggleIsolatedCardFullView('${escapeAttr(blkId)}')">📄 Tam Kartı Aç</button>
+              <button type="button" class="box-pin-focus-btn is-remove" onclick="removeIsolatedBoxPin('${escapeAttr(blkId)}', '${escapeAttr(boxId)}')">✓ Etiketi Kaldır</button>
+            </span>
+          `;
+
+          const bodyWrap = document.createElement('div');
+          bodyWrap.className = 'box-pin-focus-body';
+          const srcBody = srcBox.querySelector(':scope > .inline-note-box-body');
+          if (srcBody) {
+            const clonedBody = srcBody.cloneNode(true);
+            clonedBody.removeAttribute('contenteditable');
+            bodyWrap.appendChild(clonedBody);
+          } else {
+            const clonedBox = srcBox.cloneNode(true);
+            clonedBox.querySelectorAll('.inline-box-bar, .inline-box-unwrap-btn').forEach(el => el.remove());
+            bodyWrap.innerHTML = clonedBox.innerHTML;
+          }
+
+          item.appendChild(head);
+          item.appendChild(bodyWrap);
+          focusList.appendChild(item);
+        });
+
+        lessonCard.insertBefore(focusList, cardContent);
+      });
+    }
+
+    function toggleIsolatedCardFullView(blockId) {
+      if (!blockId) return;
+      if (expandedBoxFilterBlockIds.has(blockId)) expandedBoxFilterBlockIds.delete(blockId);
+      else expandedBoxFilterBlockIds.add(blockId);
+      renderEditor();
+    }
+
+    function removeIsolatedBoxPin(blockId, boxId) {
+      if (!blockId || !boxId) return;
+      const row = document.getElementById('row_' + blockId);
+      const cardContent = row?.querySelector('.card-content');
+      if (!cardContent) return;
+      const boxes = [...cardContent.querySelectorAll('.inline-note-box')];
+      const targetBox = boxes.find(b => b.getAttribute('data-box-id') === boxId || b.id === boxId);
+      if (!targetBox) return;
+      setInlineBoxPinElement(targetBox, '', cardContent, blockId);
+    }
+
+    window.toggleInlineBoxPin = toggleInlineBoxPin;
+    window.clearInlineBoxPin = clearInlineBoxPin;
+    window.setInlineBoxPinElement = setInlineBoxPinElement;
+    window.toggleIsolatedCardFullView = toggleIsolatedCardFullView;
+    window.removeIsolatedBoxPin = removeIsolatedBoxPin;
 
     function convertSelectionToInlinePremise() {
       const ctx = getInlineBoxSelectionContext();

@@ -1,5 +1,5 @@
     /* ==========================================================================
-       SOHBET OKULU v4.14.7 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
+       SOHBET OKULU v4.14.8 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
        ========================================================================== */
     const MOBILE_MAX_W = 720, TABLET_MAX_W = 1180;
     const DB_KEY = 'ders_studyosu_db_v1';
@@ -19,7 +19,7 @@
     const ROMANS = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.'];
 
     let db = {
-      version: '4.14.7',
+      version: '4.14.8',
       folders: [],
       deletedFolderIds: {},
       deletedNoteIds: {},
@@ -986,7 +986,7 @@
 
       if (parsed) {
         db = {
-          version: '4.14.7',
+          version: '4.14.8',
           folders: Array.isArray(parsed.folders) ? parsed.folders : [],
           deletedFolderIds: (parsed.deletedFolderIds && typeof parsed.deletedFolderIds === 'object') ? parsed.deletedFolderIds : {},
           deletedNoteIds: (parsed.deletedNoteIds && typeof parsed.deletedNoteIds === 'object') ? parsed.deletedNoteIds : {},
@@ -1559,7 +1559,7 @@
     window.decorateConflictBadgesInSidebar = decorateConflictBadgesInSidebar;
 
     function saveDatabase(triggerCloud = true, immediatePersist = false) {
-      db.version = '4.14.7';
+      db.version = '4.14.8';
       if (triggerCloud) {
         db.updatedAt = Date.now();
         const activeNote = getActiveNote();
@@ -1922,7 +1922,7 @@
       saveDatabase();
       if (db.settings.spotlightOn) {
         const note = getActiveNote();
-        const hasAnyMark = note?.blocks.some(b => Boolean(b.pin) || /<mark\b|data-inline-pin=/i.test(b.html || ''));
+        const hasAnyMark = note?.blocks.some(b => Boolean(b.pin) || /<mark\b|data-(?:inline|box)-pin=/i.test(b.html || ''));
         if (!hasAnyMark) {
           showLocalNotice('Odak modu açıldı! Kartlara pin, satır içi işaret veya vurgu eklediğinizde yalnız o bölümler parlak kalır.', { durationMs: 3600 });
         }
@@ -2367,6 +2367,7 @@
       const modal = document.getElementById('studyTimerModal');
       if (!modal) return;
       modal.classList.add('open');
+      if (typeof syncOverlayUiFlags === 'function') syncOverlayUiFlags();
       renderStudyTimerModal();
     }
 
@@ -2725,15 +2726,29 @@
       `).join('') : `<div style="color:var(--text-muted);">Eşleşen sonuç bulunamadı.</div>`;
     }
 
-    /* Mobil & Tablet Çekmece Kontrolü */
-    function updateDrawerBackdrop() {
-      const bd = document.getElementById('drawerBackdrop');
-      if (!bd) return;
+    /* Mobil & Tablet Çekmece & Overlay Gizleme Kontrolü */
+    function syncOverlayUiFlags() {
       const isMobile = isMobileUI();
       const isTablet = window.innerWidth <= TABLET_MAX_W;
-      const sbOpen = !document.getElementById('appShell').classList.contains('sidebar-collapsed');
-      const rdOpen = !document.getElementById('workspaceWrap').classList.contains('right-collapsed');
-      bd.classList.toggle('visible', (isSidebarOverlay() && sbOpen) || ((isMobile || isTablet) && rdOpen));
+      const shell = document.getElementById('appShell');
+      const wrap = document.getElementById('workspaceWrap');
+      const sbOpen = Boolean(shell && !shell.classList.contains('sidebar-collapsed'));
+      const rdOpen = Boolean(wrap && !wrap.classList.contains('right-collapsed'));
+      const drawerOverlayOpen = (isSidebarOverlay() && sbOpen) || ((isMobile || isTablet) && rdOpen);
+      const anyModalOpen = Boolean(document.querySelector('.modal-backdrop.open'));
+
+      document.body.classList.toggle('any-drawer-open', drawerOverlayOpen);
+      document.body.classList.toggle('any-modal-open', anyModalOpen);
+
+      const bd = document.getElementById('drawerBackdrop');
+      if (bd) bd.classList.toggle('visible', drawerOverlayOpen);
+      if (drawerOverlayOpen || anyModalOpen) {
+        closeScrollNavJumpMenu();
+      }
+    }
+
+    function updateDrawerBackdrop() {
+      syncOverlayUiFlags();
     }
 
     function closeMobileDrawers(event) {
@@ -2781,11 +2796,15 @@
 
     function openBackupModal() {
       document.getElementById('backupModal').classList.add('open');
+      syncOverlayUiFlags();
       syncDeviceLabelInputs();
       refreshCloudSnapshotsUI();
       refreshOwnerCloudTrashUI();
     }
-    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function closeModal(id) {
+      document.getElementById(id)?.classList.remove('open');
+      syncOverlayUiFlags();
+    }
 
     function escapeHtml(str) { return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
     function escapeAttr(str) { return escapeHtml(str); }
@@ -2806,15 +2825,18 @@
     }
 
     /* ==========================================================================
-       MOBİL HIZLI GEZİNME & KART ATLAMA KAPSÜLÜ (↑ | #aktif/toplam | ↓)
+       SAĞ ALT BUZLU CAM HIZLI GEZİNME & KART ATLAMA KAPSÜLÜ (▲ | #aktif/toplam | ▼)
        ========================================================================== */
     let _scrollNavRafId = 0;
     let _scrollNavBound = false;
     let _scrollNavLastLabel = '';
+    let _scrollNavIdleTimer = null;
+    let _scrollNavMenuFilter = 'all';
 
     function closeScrollNavJumpMenu() {
       const menu = document.getElementById('scrollNavJumpMenu');
       if (menu) menu.classList.remove('open');
+      document.body.classList.remove('scroll-nav-menu-open');
     }
 
     function getActiveEditorScroller() {
@@ -2853,6 +2875,17 @@
       return [...container.querySelectorAll(':scope > .block-row:not(.filtered-out)')];
     }
 
+    function getBlockPinColorsSet(blk) {
+      const set = new Set();
+      if (!blk) return set;
+      if (['red', 'yellow', 'purple'].includes(blk.pin)) set.add(blk.pin);
+      const html = blk.html || '';
+      if (/data-(?:inline|box)-pin=["']red["']/i.test(html)) set.add('red');
+      if (/data-(?:inline|box)-pin=["']yellow["']/i.test(html)) set.add('yellow');
+      if (/data-(?:inline|box)-pin=["']purple["']/i.test(html)) set.add('purple');
+      return set;
+    }
+
     function computeActiveCardIndex(edScroll, rows) {
       if (!rows.length) return -1;
       const scroller = edScroll || getActiveEditorScroller();
@@ -2872,12 +2905,30 @@
       return activeIdx;
     }
 
+    function updateScrollProgressVar(capsule, scrollerArg = null) {
+      if (!capsule) return;
+      const scroller = scrollerArg || getActiveEditorScroller();
+      if (!scroller) return;
+      const isDoc = (scroller === document.scrollingElement || scroller === document.documentElement || scroller === document.body);
+      const scrollTop = isDoc ? (window.scrollY || scroller.scrollTop) : scroller.scrollTop;
+      const clientH = isDoc ? window.innerHeight : scroller.clientHeight;
+      const maxScroll = Math.max(0, scroller.scrollHeight - clientH);
+      const pct = maxScroll > 2 ? Math.min(100, Math.max(0, Math.round((scrollTop / maxScroll) * 100))) : 0;
+      capsule.style.setProperty('--scroll-pct', pct + '%');
+    }
+
     function bindScrollNavListenerIfNeeded() {
       if (_scrollNavBound) return;
       const edScroll = document.getElementById('editorScroll');
       if (!edScroll) return;
       _scrollNavBound = true;
       const onAnyScroll = () => {
+        const cap = document.getElementById('scrollTopFab');
+        if (cap) {
+          cap.classList.add('is-scrolling');
+          if (_scrollNavIdleTimer) clearTimeout(_scrollNavIdleTimer);
+          _scrollNavIdleTimer = setTimeout(() => cap.classList.remove('is-scrolling'), 900);
+        }
         if (_scrollNavRafId) return;
         _scrollNavRafId = requestAnimationFrame(() => {
           _scrollNavRafId = 0;
@@ -2901,6 +2952,7 @@
       const edScroll = document.getElementById('editorScroll');
       if (!capsule || !counterBtn) return;
 
+      updateScrollProgressVar(capsule, edScroll);
       const rows = getVisibleEditorRows();
       const total = rows.length;
       capsule.classList.toggle('nav-active', total >= 2);
@@ -2921,6 +2973,79 @@
       }
     }
 
+    function setScrollNavMenuFilter(filter, event) {
+      if (event) {
+        if (typeof event.preventDefault === 'function') event.preventDefault();
+        if (typeof event.stopPropagation === 'function') event.stopPropagation();
+      }
+      _scrollNavMenuFilter = ['all', 'red', 'yellow', 'purple'].includes(filter) ? filter : 'all';
+      renderScrollNavJumpMenuContent();
+    }
+
+    function renderScrollNavJumpMenuContent() {
+      const menu = document.getElementById('scrollNavJumpMenu');
+      const note = typeof getActiveNote === 'function' ? getActiveNote() : null;
+      const rows = getVisibleEditorRows();
+      if (!menu || !note || !rows.length) return;
+
+      const edScroll = document.getElementById('editorScroll');
+      const activeIdx = Math.max(0, computeActiveCardIndex(edScroll, rows));
+      const activeRowId = rows[activeIdx]?.id?.replace(/^row_/, '') || '';
+      const blockMap = new Map((note.blocks || []).map((b, i) => [b.id, { blk: b, origIdx: i }]));
+
+      const hasProgress = Boolean(note.progressBlockId && blockMap.has(note.progressBlockId));
+      let cRed = 0, cYellow = 0, cPurple = 0;
+      const rowEntries = [];
+      rows.forEach((row) => {
+        const blkId = row.id ? row.id.replace(/^row_/, '') : '';
+        const entry = blockMap.get(blkId);
+        if (!entry) return;
+        const pinSet = getBlockPinColorsSet(entry.blk);
+        if (pinSet.has('red')) cRed++;
+        if (pinSet.has('yellow')) cYellow++;
+        if (pinSet.has('purple')) cPurple++;
+        rowEntries.push({ blkId, entry, pinSet });
+      });
+
+      const filterBarHtml = `
+        <div class="scroll-nav-filter-bar">
+          <button type="button" class="scroll-nav-filter-chip ${_scrollNavMenuFilter === 'all' ? 'active' : ''}" onclick="setScrollNavMenuFilter('all', event)">Tümü (${rowEntries.length})</button>
+          ${hasProgress ? `<button type="button" class="scroll-nav-filter-chip is-progress-chip" onclick="jumpToCardFromCapsule('__progress__')" title="Kaldığım yere git">🚩 Kaldığım</button>` : ''}
+          <button type="button" class="scroll-nav-filter-chip ${_scrollNavMenuFilter === 'red' ? 'active' : ''}" onclick="setScrollNavMenuFilter('red', event)" title="Anlamadım">🔴 ${cRed}</button>
+          <button type="button" class="scroll-nav-filter-chip ${_scrollNavMenuFilter === 'yellow' ? 'active' : ''}" onclick="setScrollNavMenuFilter('yellow', event)" title="Tekrar Bak">🟡 ${cYellow}</button>
+          <button type="button" class="scroll-nav-filter-chip ${_scrollNavMenuFilter === 'purple' ? 'active' : ''}" onclick="setScrollNavMenuFilter('purple', event)" title="Önemli">🟣 ${cPurple}</button>
+        </div>
+      `;
+
+      const filtered = _scrollNavMenuFilter === 'all'
+        ? rowEntries
+        : rowEntries.filter(r => r.pinSet.has(_scrollNavMenuFilter));
+
+      const items = [];
+      if (!filtered.length) {
+        items.push(`<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:12px 6px;">Bu renkte etiketli kart veya kutu bulunmuyor.</div>`);
+      } else {
+        filtered.forEach(({ blkId, entry, pinSet }) => {
+          const num = '#' + String(entry.origIdx + 1).padStart(2, '0');
+          const rawText = stripHtml(entry.blk.html || '');
+          const preview = rawText
+            ? (rawText.length > 38 ? rawText.slice(0, 38) + '…' : rawText)
+            : (/<img\b/i.test(entry.blk.html || '') ? '(Görsel)' : '(Boş kart)');
+          const isActive = blkId === activeRowId;
+          const pinDots = `${pinSet.has('red') ? '🔴' : ''}${pinSet.has('yellow') ? '🟡' : ''}${pinSet.has('purple') ? '🟣' : ''}`;
+          items.push(`
+            <button type="button" class="scroll-nav-jump-item ${isActive ? 'active' : ''}" onclick="jumpToCardFromCapsule('${escapeAttr(blkId)}')">
+              <span class="jump-num">${num}</span>
+              <span class="jump-txt">${escapeHtml(preview)}</span>
+              ${pinDots ? `<span class="jump-pins">${pinDots}</span>` : ''}
+            </button>
+          `);
+        });
+      }
+
+      menu.innerHTML = filterBarHtml + items.join('');
+    }
+
     function toggleScrollNavJumpMenu(event) {
       if (event) {
         if (typeof event.preventDefault === 'function') event.preventDefault();
@@ -2930,55 +3055,26 @@
       const menu = document.getElementById('scrollNavJumpMenu');
       if (!menu) return;
       if (menu.classList.contains('open')) {
-        menu.classList.remove('open');
+        closeScrollNavJumpMenu();
         return;
       }
       const note = typeof getActiveNote === 'function' ? getActiveNote() : null;
       const rows = getVisibleEditorRows();
       if (!note || !rows.length) return;
 
-      const edScroll = document.getElementById('editorScroll');
-      const activeIdx = Math.max(0, computeActiveCardIndex(edScroll, rows));
-      const activeRowId = rows[activeIdx]?.id?.replace(/^row_/, '') || '';
-      const blockMap = new Map((note.blocks || []).map((b, i) => [b.id, { blk: b, origIdx: i }]));
-
-      const items = [];
-      if (note.progressBlockId && blockMap.has(note.progressBlockId)) {
-        items.push(`
-          <button type="button" class="scroll-nav-jump-item is-progress" onclick="jumpToCardFromCapsule('__progress__')">
-            <span class="jump-num">🚩</span>
-            <span class="jump-txt">Kaldığım Yer</span>
-          </button>
-        `);
-      }
-
-      rows.forEach((row) => {
-        const blkId = row.id ? row.id.replace(/^row_/, '') : '';
-        const entry = blockMap.get(blkId);
-        if (!entry) return;
-        const num = '#' + String(entry.origIdx + 1).padStart(2, '0');
-        const rawText = stripHtml(entry.blk.html || '');
-        const preview = rawText
-          ? (rawText.length > 35 ? rawText.slice(0, 35) + '…' : rawText)
-          : (/<img\b/i.test(entry.blk.html || '') ? '(Görsel)' : '(Boş kart)');
-        const isActive = blkId === activeRowId;
-        items.push(`
-          <button type="button" class="scroll-nav-jump-item ${isActive ? 'active' : ''}" onclick="jumpToCardFromCapsule('${escapeAttr(blkId)}')">
-            <span class="jump-num">${num}</span>
-            <span class="jump-txt">${escapeHtml(preview)}</span>
-          </button>
-        `);
-      });
-
-      menu.innerHTML = items.join('');
+      _scrollNavMenuFilter = 'all';
+      renderScrollNavJumpMenuContent();
       menu.classList.add('open');
+      document.body.classList.add('scroll-nav-menu-open');
       const activeEl = menu.querySelector('.scroll-nav-jump-item.active');
       if (activeEl) activeEl.scrollIntoView({ block: 'nearest' });
     }
     window.scrollEditorToEdge = scrollEditorToEdge;
     window.toggleScrollNavJumpMenu = toggleScrollNavJumpMenu;
+    window.setScrollNavMenuFilter = setScrollNavMenuFilter;
     window.jumpToCardFromCapsule = jumpToCardFromCapsule;
     window.closeScrollNavJumpMenu = closeScrollNavJumpMenu;
+    window.syncOverlayUiFlags = syncOverlayUiFlags;
 
     function renderAll() { renderSidebar(); decorateConflictBadgesInSidebar(); renderEditor(); }
 
