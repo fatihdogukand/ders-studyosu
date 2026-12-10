@@ -253,8 +253,9 @@
       display: none; position: fixed; inset: 0;
       background: rgba(10, 15, 20, 0.48); backdrop-filter: blur(2px);
       z-index: 36;
+      pointer-events: none;
     }
-    .drawer-backdrop.visible { display: block; }
+    .drawer-backdrop.visible { display: block; pointer-events: auto; }
 
     /* ==========================================================================
        SOL KENAR ÇUBUĞU (KÜTÜPHANE & KLASÖRLER)
@@ -268,13 +269,14 @@
       transition: width var(--transition), transform var(--transition), opacity var(--transition);
     }
     .sidebar > *:not(.sidebar-tree) { flex-shrink: 0; }
-    .app-shell.sidebar-collapsed .sidebar { width: 0; overflow: hidden; border-right: none; opacity: 0; }
+    .app-shell.sidebar-collapsed .sidebar { width: 0; min-width: 0; padding: 0; overflow: hidden; border-right: none; opacity: 0; pointer-events: none; visibility: hidden; }
 
     .sidebar-reopen-btn {
       display: none; align-items: center; justify-content: center;
       width: var(--btn-h); height: var(--btn-h); border-radius: 10px;
       border: 1px solid var(--border-soft); background: var(--bg-paper);
       color: var(--text-main); cursor: pointer; flex-shrink: 0;
+      position: relative; z-index: 3; pointer-events: auto; touch-action: manipulation;
     }
     .app-shell.sidebar-collapsed .sidebar-reopen-btn { display: inline-flex; }
 
@@ -429,9 +431,10 @@
     .topbar {
       min-height: var(--topbar-h); padding: 6px 16px;
       border-bottom: 1px solid var(--border-soft); background: var(--bg-canvas);
-      display: flex; align-items: center; justify-content: space-between; gap: 8px; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      position: relative; z-index: 20;
     }
-    .topbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+    .topbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; position: relative; z-index: 2; }
     .topbar-note-crumb { font-size: 12.5px; font-weight: 500; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .topbar-right { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
 
@@ -747,7 +750,7 @@
       padding: 12px 13px 80px; gap: 11px;
       transition: width var(--transition), opacity var(--transition), padding var(--transition);
     }
-    .workspace-wrap.right-collapsed .right-drawer { width: 0; padding: 0; overflow: hidden; border-left: none; opacity: 0; }
+    .workspace-wrap.right-collapsed .right-drawer { width: 0; padding: 0; overflow: hidden; border-left: none; opacity: 0; pointer-events: none; visibility: hidden; }
 
     .right-panel-section {
       background: var(--bg-paper); border: 1px solid var(--border-soft);
@@ -1041,12 +1044,26 @@
       z-index: 50; padding-top: env(safe-area-inset-top);
       box-shadow: 8px 0 24px rgba(0,0,0,0.2);
     }
+    body.sidebar-overlay .app-shell.sidebar-collapsed .sidebar {
+      width: 0 !important;
+      min-width: 0 !important;
+      padding: 0 !important;
+      border: 0 !important;
+      overflow: hidden !important;
+      pointer-events: none !important;
+      visibility: hidden !important;
+    }
     @media (max-width: 1180px) {
       .side-right-column { flex: 1 1 100%; min-width: 0; }
       .side-note-box { margin-top: 0 !important; width: 100% !important; }
       .independent-premise-box.align-left, .independent-premise-box.align-right { width: 100% !important; }
       .right-drawer { position: fixed; right: 0; top: var(--topbar-h); bottom: 0; z-index: 38; box-shadow: -8px 0 24px rgba(0,0,0,0.18); }
       .topbar { padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
+      .sidebar-reopen-btn { min-width: 44px; min-height: 44px; pointer-events: auto; }
+      .sidebar-collapse-icon { min-width: 40px; min-height: 40px; touch-action: manipulation; }
+      .sb-footer-toggle { min-height: 40px; touch-action: manipulation; }
+      .sb-footer-link { min-height: 40px; touch-action: manipulation; }
+      .folder-header, .folder-collapse-arrow { touch-action: manipulation; }
     }
     
     /* Not Tepesi Hızlı Gezinti, Çoklu Süzgeç & Parkur Çubuğu (kaydırırken notun üstünü örtmez) */
@@ -1192,7 +1209,7 @@
     }
     body.is-mobile-ui .sidebar-footer { padding-bottom: 10px; }
     body.is-mobile-ui .app-shell.sidebar-collapsed .sidebar {
-      width: 0; overflow: hidden; opacity: 0;
+      width: 0; min-width: 0; padding: 0; border: 0; overflow: hidden; opacity: 0; pointer-events: none; visibility: hidden;
     }
     body.is-mobile-ui .right-drawer {
       position: fixed; right: 0; top: var(--topbar-h);
@@ -1201,7 +1218,7 @@
       box-shadow: -8px 0 24px rgba(0,0,0,0.22);
     }
     body.is-mobile-ui .workspace-wrap.right-collapsed .right-drawer {
-      width: 0; padding: 0; overflow: hidden; opacity: 0;
+      width: 0; padding: 0; overflow: hidden; opacity: 0; pointer-events: none; visibility: hidden;
     }
 
     /* 1. Mobil Üst Bar Sadeleştirmesi: Pil & Çevrimiçi Ayarlar'a taşınır */

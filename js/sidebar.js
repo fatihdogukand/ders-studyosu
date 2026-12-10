@@ -57,12 +57,14 @@
       return false;
     }
 
-    function toggleLibrarySectionCollapse() {
+    function toggleLibrarySectionCollapse(event) {
+      if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
       librarySectionCollapsed = !librarySectionCollapsed;
       renderSidebar();
     }
 
-    function toggleFooterSectionCollapse() {
+    function toggleFooterSectionCollapse(event) {
+      if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
       footerSectionCollapsed = !footerSectionCollapsed;
       renderSidebar();
       if (!footerSectionCollapsed) {
@@ -107,6 +109,7 @@
     }
 
     function onFolderHeaderClick(e, folderId) {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
       if (e.target.closest('.sb-inline-rename-wrap, .sb-inline-rename-input, .sb-inline-rename-btn, .sb-item-menu-wrap, .folder-collapse-arrow')) return;
       if (activeInlineRename && activeInlineRename.type === 'folder' && activeInlineRename.id === folderId) return;
       if (folderSingleClickTimer) clearTimeout(folderSingleClickTimer);

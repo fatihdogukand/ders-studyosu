@@ -1,5 +1,5 @@
     /* ==========================================================================
-       SOHBET OKULU v4.14.1 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
+       SOHBET OKULU v4.14.2 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
        ========================================================================== */
     const MOBILE_MAX_W = 720, TABLET_MAX_W = 1180;
     const DB_KEY = 'ders_studyosu_db_v1';
@@ -19,7 +19,7 @@
     const ROMANS = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.'];
 
     let db = {
-      version: '4.14.1',
+      version: '4.14.2',
       folders: [],
       deletedFolderIds: {},
       deletedNoteIds: {},
@@ -223,7 +223,8 @@
       const isTablet = !mob && mode !== 'desktop' && w > MOBILE_MAX_W && w <= TABLET_MAX_W;
       const isCoarse = window.matchMedia('(pointer: coarse)').matches;
       const wasOverlay = document.body.classList.contains('sidebar-overlay');
-      const nextOverlay = mob || (isTablet && window.innerHeight > w);
+      const isKbOpen = document.body.classList.contains('kb-open');
+      const nextOverlay = mob || (isTablet && (isKbOpen ? wasOverlay : window.innerHeight > w));
       document.body.classList.toggle('is-mobile-ui', mob);
       document.body.classList.toggle('is-tablet-ui', isTablet);
       document.body.classList.toggle('touch-ui', isCoarse);
@@ -983,7 +984,7 @@
 
       if (parsed) {
         db = {
-          version: '4.14.1',
+          version: '4.14.2',
           folders: Array.isArray(parsed.folders) ? parsed.folders : [],
           deletedFolderIds: (parsed.deletedFolderIds && typeof parsed.deletedFolderIds === 'object') ? parsed.deletedFolderIds : {},
           deletedNoteIds: (parsed.deletedNoteIds && typeof parsed.deletedNoteIds === 'object') ? parsed.deletedNoteIds : {},
@@ -1447,7 +1448,7 @@
     });
 
     function saveDatabase(triggerCloud = true, immediatePersist = false) {
-      db.version = '4.14.1';
+      db.version = '4.14.2';
       if (triggerCloud) {
         db.updatedAt = Date.now();
         if (foldersDirty) {
@@ -1951,24 +1952,31 @@
       bd.classList.toggle('visible', (isSidebarOverlay() && sbOpen) || ((isMobile || isTablet) && rdOpen));
     }
 
-    function closeMobileDrawers() {
-      if (isSidebarOverlay()) document.getElementById('appShell').classList.add('sidebar-collapsed');
-      if (isMobileUI() || window.innerWidth <= TABLET_MAX_W) document.getElementById('workspaceWrap').classList.add('right-collapsed');
+    function closeMobileDrawers(event) {
+      if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+      if (isSidebarOverlay()) document.getElementById('appShell')?.classList.add('sidebar-collapsed');
+      if (isMobileUI() || window.innerWidth <= TABLET_MAX_W) document.getElementById('workspaceWrap')?.classList.add('right-collapsed');
       updateDrawerBackdrop();
     }
 
-    function toggleSidebar() {
-      document.getElementById('appShell').classList.toggle('sidebar-collapsed');
-      if (isSidebarOverlay() && !document.getElementById('appShell').classList.contains('sidebar-collapsed')) {
-        document.getElementById('workspaceWrap').classList.add('right-collapsed');
+    function toggleSidebar(event) {
+      if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+      const shell = document.getElementById('appShell');
+      if (!shell) return;
+      shell.classList.toggle('sidebar-collapsed');
+      if (isSidebarOverlay() && !shell.classList.contains('sidebar-collapsed')) {
+        document.getElementById('workspaceWrap')?.classList.add('right-collapsed');
       }
       updateDrawerBackdrop();
     }
 
-    function toggleRightDrawer() {
-      document.getElementById('workspaceWrap').classList.toggle('right-collapsed');
-      if (isSidebarOverlay() && !document.getElementById('workspaceWrap').classList.contains('right-collapsed')) {
-        document.getElementById('appShell').classList.add('sidebar-collapsed');
+    function toggleRightDrawer(event) {
+      if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+      const wrap = document.getElementById('workspaceWrap');
+      if (!wrap) return;
+      wrap.classList.toggle('right-collapsed');
+      if (isSidebarOverlay() && !wrap.classList.contains('right-collapsed')) {
+        document.getElementById('appShell')?.classList.add('sidebar-collapsed');
       }
       renderRightDrawer();
       updateDrawerBackdrop();

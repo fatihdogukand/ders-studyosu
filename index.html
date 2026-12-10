@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143528" />
-  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.14.1</title>
+  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.14.2</title>
 
   <!-- 8 Eğitim & Okuma Yazı Tipi (Offline'da sistem fontlarına sorunsuz düşer) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -23,7 +23,7 @@
 </head>
 <body>
   <div class="app-shell" id="appShell">
-    <div class="drawer-backdrop" id="drawerBackdrop" onclick="closeMobileDrawers()"></div>
+    <div class="drawer-backdrop" id="drawerBackdrop" onclick="closeMobileDrawers(event)"></div>
 
     <!-- SOL KENAR ÇUBUĞU -->
     <aside class="sidebar" id="sidebar">
@@ -37,10 +37,10 @@
           </div>
           <div>
             <div class="brand-title">Sohbet Okulu</div>
-            <div class="brand-sub">Ders stüdyosu · v4.14.1</div>
+            <div class="brand-sub">Ders stüdyosu · v4.14.2</div>
           </div>
         </div>
-        <button class="sidebar-collapse-icon" onclick="toggleSidebar()" title="Sol Paneli Daralt">◧</button>
+        <button type="button" class="sidebar-collapse-icon" onclick="toggleSidebar(event)" title="Sol Paneli Daralt">◧</button>
       </div>
 
       <div class="sidebar-top-actions">
@@ -51,7 +51,7 @@
         </div>
       </div>
 
-      <div class="sb-section-label" onclick="toggleLibrarySectionCollapse()" style="cursor:pointer;" title="Kütüphane bölümünü daralt / genişlet">
+      <div class="sb-section-label" onclick="toggleLibrarySectionCollapse(event)" style="cursor:pointer;" title="Kütüphane bölümünü daralt / genişlet">
         <span style="display:inline-flex;align-items:center;"><span class="sb-collapse-arrow" id="libCollapseArrow">▾</span>KÜTÜPHANE</span>
         <select id="sortSelect" onclick="event.stopPropagation()" onchange="setSortMode(this.value)" style="background:transparent;border:none;color:var(--sidebar-muted);font-size:10.5px;outline:none;cursor:pointer;">
           <option value="updated" style="color:#000;">Son</option>
@@ -85,7 +85,7 @@
            ondrop="onSidebarRootDrop(event)"></div>
 
       <div class="sidebar-footer">
-        <div class="sb-footer-toggle" onclick="toggleFooterSectionCollapse()" title="Aktarım araçları ve hesap bölümünü aç / kapat">
+        <div class="sb-footer-toggle" role="button" tabindex="0" onclick="toggleFooterSectionCollapse(event)" title="Aktarım araçları ve hesap bölümünü aç / kapat">
           <span style="display:inline-flex;align-items:center;"><span class="sb-collapse-arrow" id="footerCollapseArrow">▾</span>AKTARIM & HESAP</span>
           <span id="footerMiniStatus" style="font-size:10px;color:var(--sidebar-muted);">●</span>
         </div>
@@ -113,7 +113,7 @@
     <main class="main-stage">
       <header class="topbar">
         <div class="topbar-left">
-          <button class="sidebar-reopen-btn" onclick="toggleSidebar()" title="Kütüphane Panelini Aç">◧</button>
+          <button type="button" class="sidebar-reopen-btn" onclick="toggleSidebar(event)" title="Kütüphane Panelini Aç">◧</button>
           <button class="tool-btn" onclick="createNewNoteInActiveFolder()" title="Aktif klasöre otomatik numaralı yeni not ekle">+ <span class="tb-lbl">Yeni Not</span></button>
           <span class="topbar-note-crumb" id="topbarCrumb">Kütüphanem / Sohbet Okulu</span>
         </div>
@@ -133,7 +133,7 @@
             📌 Pinler <span class="pill-mini-badge" id="topbarPinBadge">0</span>
           </button>
 
-          <button class="tool-btn" id="btnRightDrawer" onclick="toggleRightDrawer()">☰ Ayarlar</button>
+          <button class="tool-btn" id="btnRightDrawer" onclick="toggleRightDrawer(event)">☰ Ayarlar</button>
         </div>
       </header>
 
@@ -400,7 +400,7 @@
 
   <!-- Mobil Alt Gezinme Çubuğu (Notlar, Kart, Vurgu, Dikte, Sağ Köşe Ayarlar) -->
   <nav class="mobile-bottom-nav">
-    <button class="mob-nav-btn" onclick="toggleSidebar()"><span>📚</span><span>Notlar</span></button>
+    <button class="mob-nav-btn" onclick="toggleSidebar(event)"><span>📚</span><span>Notlar</span></button>
     <button class="mob-nav-btn" onclick="addCardAtEnd()"><span>➕</span><span>Kart</span></button>
     <button class="mob-nav-btn" onpointerdown="event.preventDefault();triggerMobileHighlightAction()"><span>🖍️</span><span>Vurgu</span></button>
     <button class="mob-nav-btn" onclick="startSmartDictation(true)"><span>🎙️</span><span>Dikte</span></button>
@@ -455,11 +455,11 @@
     </div>
   </div>
 
-  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.14.1) -->
+  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.14.2) -->
   <div class="modal-backdrop" id="backupModal">
     <div class="modal-box" style="max-width:680px;">
       <div class="modal-head">
-        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.14.1)</strong>
+        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.14.2)</strong>
         <button class="card-mini-btn" onclick="closeModal('backupModal')">✕ Kapat</button>
       </div>
 
@@ -504,7 +504,12 @@
         <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📜 Sürüm Notları (Son 3 Güncelleme)</div>
 
         <div class="changelog-item">
-          <span class="changelog-ver">v4.14.1 — Sıfır Titreme (Layout Kararlılığı) &amp; Doğal Yatay Kaydırmalı Tablo/Formül (Güncel)</span>
+          <span class="changelog-ver">v4.14.2 — iPad Sol Çekmece Dokunma &amp; Katman Düzeltmesi (Güncel)</span>
+          iPad dikey görünümde (<code>721px–1180px</code>) daraltılmış sol çekmecenin CSS özgüllüğü yüzünden görünmez bir katman olarak üst çubuktaki açma butonunu örtmesi giderildi (<code>width: 0; pointer-events: none; visibility: hidden</code>). <code>toggleSidebar(event)</code>, <code>#drawerBackdrop</code> ve çekmece içi klasör/yedek kontrollerinde olay kabarması ve 44px dokunma hedefi güvenceye alındı.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.14.1 — Sıfır Titreme (Layout Kararlılığı) &amp; Doğal Yatay Kaydırmalı Tablo/Formül</span>
           PC ve mobilde yenileme/kaydırma sırasındaki satır git-gel titremesi kökten kesildi (<code>scrollbar-gutter: stable</code>, dokunmatik-özel <code>visualViewport</code> eşiği, aktif not değişmediğinde çift <code>renderEditor()</code> önlemi ve ilk kartlarda anlık KaTeX). Tablo ve formüllerde <code>transform: scale()</code> kaldırılıp temiz <code>.table-scroll-wrap</code> yatay kaydırmasına geçildi; mobilde sütun uzaması ve tablo altı hayalet boşluk tamamen giderildi.
         </div>
 
@@ -513,14 +518,13 @@
           Dokunmatik cihazlarda varsayılan <strong>📖 Oku</strong> modu (tek kart için <code>✏️</code> anlık düzenleme), iPad/telefon alt sabit seçim şeridi, iki parmak yakınlaştırmada serbest yatay kaydırma, kısa ekran/zoom'da erişilebilir çekmece alt menüsü, Okuma Genişliği (Dar/Normal/Tam) ve sıfır yeniden çizimli vurgu/mod geçişi eklendi.
         </div>
 
+        <details style="margin-top:8px;">
+          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.13.1 → v1.0.0)</summary>
+          <div style="margin-top:8px;">
         <div class="changelog-item">
           <span class="changelog-ver">v4.13.1 — Tek Ana Sürüm Kesinleşmesi, Neon Yönlendirme &amp; Eklenti Tek Hedef</span>
           Klasik sürüm tek ana sürüm olarak kesinleşti: <code>claude-analiz-neon-edition/</code> kullanılmayan dosyaları temizlenip <code>../</code> otomatik yönlendirmesine indirildi; <code>sw.js</code> eski <code>ne-v*</code> önbellek temizliğiyle <code>v4.13.1</code> sürümüne yükseltildi; Chrome eklentisi (<code>v4.9.3</code>) tek ana URL'ye sabitlendi ve kök dizine <code>CONTEXT.md</code> / <code>GUNLUK.md</code> proje hafıza dosyaları eklendi.
         </div>
-
-        <details style="margin-top:8px;">
-          <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--accent);padding:4px 0;">📜 Eski Sürüm Notlarını Göster (v4.13.0 → v1.0.0)</summary>
-          <div style="margin-top:8px;">
         <div class="changelog-item">
           <span class="changelog-ver">v4.13.0 — İçerik-Adresli Görsel Deposu (IDB/Firestore Assets) &amp; Geri Bildirim Modülü</span>
           SHA-256 içerik-adresli yerel <code>IndexedDB</code> ve <code>users/{uid}/assets</code> bulut görsel senkronu eklendi; 900 KB sınırına yaklaşan notlardaki görseller otomatik dışsallaştırıldı ve <code>feedback_reports</code> kullanıcı geri bildirim/yönetici raporlama modülü devreye alındı.
