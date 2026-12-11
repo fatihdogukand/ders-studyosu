@@ -1,6 +1,7 @@
 /* ==========================================================================
-   SOHBET OKULU — FAZ 2B.2 (v4.15.2): GERÇEK VEKTÖR KALEM MOTORU,
-   GÖRÜNÜR PARÇA SİLGİ, AKILLI SEÇİM/KEMENT & SEMANTİK TEMA RENKLENDİRME
+   SOHBET OKULU — FAZ 2B.3 (v4.15.3): POPOVER KIRPILMA ONARIMI,
+   8 NOKTALI PARMAK/KALEM BOYUTLANDIRMA, ŞEKLİ TAMAMLA, 3B GEOMETRİK CİSİMLER,
+   KARALAMA→YENİ NOT & ÇİFT YÖNLÜ GENİŞLEME KİLİDİ
    Singleton Canvas (DPR<=2, max 2048px, 3 sn uyutma) -> Hafif SVG + IDB v2 Assets
    ========================================================================== */
 (function () {
@@ -64,6 +65,13 @@
     { id: 'grid', label: 'Kareli' },
     { id: 'dot', label: 'Noktalı' },
     { id: 'coord', label: 'Koordinat' }
+  ];
+
+  const EXPAND_MODES = [
+    { id: 'down', label: '↕️ Sadece Aşağı' },
+    { id: 'right', label: '↔️ Sadece Yana' },
+    { id: 'both', label: '✥ İki Yön' },
+    { id: 'locked', label: '🔒 Kilitli' }
   ];
 
   const SEMANTIC_ROLES = [
@@ -139,7 +147,9 @@
     duplicate: `<svg class="so-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
     dashed: `<svg class="so-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M3 12h4M10 12h4M17 12h4"/></svg>`,
     lock: `<svg class="so-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`,
-    unlock: `<svg class="so-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>`
+    unlock: `<svg class="so-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>`,
+    sparkle: `<svg class="so-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>`,
+    cube3d: `<svg class="so-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>`
   };
 
   const PEN_TOOLS = [
@@ -165,6 +175,9 @@
     hlColor: '#fde047',
     width: 2.8,
     defaultTpl: 'grid',
+    expandMode: 'down', // 'down' | 'right' | 'both' | 'locked'
+    solid3dStyle: 'dashed', // 'dashed' | 'wire' | 'shaded'
+    stampTab: 'math', // 'math' | 'solid3d'
     inputMode: 'pen-only', // 'pen-only' | 'touch-draw'
     handSide: 'right',
     capsuleY: 220,
@@ -205,9 +218,12 @@
 
   let activeInkId = null;           // Son etkileşim kurulan çizim bloğu
   let activeStroke = null;          // O an devam eden vuruş / yerleştirme / kement
-  let pendingMathStamp = null;      // ∑ Yapı etkileşimli yerleştirme modu
+  let pendingMathStamp = null;      // { kind: 'math'|'solid3d', sym, style } etkileşimli yerleştirme modu
   let selectionState = null;        // { inkId, blockEl, itemIds: Set<string>, colorMenuOpen: boolean }
   let activeSlotEditIdx = -1;       // Kişisel renk slotu düzenleme menüsü için indeks
+  let activePopoverState = null;    // { el, anchorEl, align, prefer } açık portal popover konum önbelleği
+  let floatingUiEventsBound = false;
+  let floatingRepositionRaf = 0;
   let singletonCanvas = null;
   let singletonCtx = null;
   let sleepCanvasTimer = null;
@@ -344,7 +360,7 @@
   function getItemRole(item) {
     if (!item) return 't';
     if (item.r && SEMANTIC_ROLES.some(sr => sr.id === item.r)) return item.r;
-    if (item.k === 'shape' || item.k === 'math') return 's';
+    if (item.k === 'shape' || item.k === 'math' || item.k === 'solid3d') return 's';
     if (item.k === 'stroke' && item.t === 'highlighter') return null;
     return 't';
   }
@@ -352,7 +368,7 @@
   function matchesSelectionFilter(item, filterMode) {
     if (!item) return false;
     if (!filterMode || filterMode === 'all') return true;
-    const isShapeLike = item.k === 'shape' || item.k === 'math' || item.r === 's';
+    const isShapeLike = item.k === 'shape' || item.k === 'math' || item.k === 'solid3d' || item.r === 's';
     if (filterMode === 'shapes') return isShapeLike;
     if (filterMode === 'handwriting') return item.k === 'stroke' && !isShapeLike;
     return true;
@@ -366,12 +382,44 @@
     return String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   }
 
-  function makeNewDoc(w = 900, h = 400, tpl = prefs.defaultTpl || 'grid') {
+  function sanitizeExpandMode(mode) {
+    return EXPAND_MODES.some(m => m.id === mode) ? mode : 'down';
+  }
+
+  function getBlockExpandMode(blockEl, doc) {
+    if (doc && doc.expand && EXPAND_MODES.some(m => m.id === doc.expand)) return doc.expand;
+    const attr = blockEl?.getAttribute?.('data-ink-expand');
+    if (attr && EXPAND_MODES.some(m => m.id === attr)) return attr;
+    return sanitizeExpandMode(prefs.expandMode);
+  }
+
+  function normalizeInkDoc(doc, fallbackW = 900, fallbackH = 400, fallbackTpl = prefs.defaultTpl || 'grid') {
+    if (!doc || typeof doc !== 'object') return makeNewDoc(fallbackW, fallbackH, fallbackTpl);
+    const w = Math.max(200, Math.min(12000, Math.round(Number(doc.width || doc.w || fallbackW) || 900)));
+    const h = Math.max(160, Math.min(12000, Math.round(Number(doc.h || fallbackH) || 400)));
+    doc.w = w;
+    doc.width = w;
+    doc.h = h;
+    if (!TEMPLATES.some(t => t.id === doc.tpl)) {
+      doc.tpl = TEMPLATES.some(t => t.id === fallbackTpl) ? fallbackTpl : 'grid';
+    }
+    if (!Array.isArray(doc.items)) doc.items = [];
+    if (doc.expand && !EXPAND_MODES.some(m => m.id === doc.expand)) {
+      delete doc.expand;
+    }
+    return doc;
+  }
+
+  function makeNewDoc(w = 900, h = 400, tpl = prefs.defaultTpl || 'grid', expand = null) {
+    const cleanW = Math.max(200, Math.min(12000, Math.round(Number(w) || 900)));
+    const cleanH = Math.max(160, Math.min(12000, Math.round(Number(h) || 400)));
     return {
       v: 1,
-      w: Math.max(200, Math.round(Number(w) || 900)),
-      h: Math.max(160, Math.round(Number(h) || 400)),
+      w: cleanW,
+      width: cleanW,
+      h: cleanH,
       tpl: TEMPLATES.some(t => t.id === tpl) ? tpl : 'grid',
+      expand: expand ? sanitizeExpandMode(expand) : sanitizeExpandMode(prefs.expandMode),
       gridSize: 28,
       bg: 'transparent',
       items: []
@@ -600,42 +648,48 @@
       const c = resolveDisplayColor(item.c || '#1e293b', opts);
       return window.soShapeSnap.renderMathStampSvg(item, c);
     }
+    if (item.k === 'solid3d' && window.soShapeSnap?.renderSolid3dSvg) {
+      const c = resolveDisplayColor(item.c || '#1e293b', opts);
+      return window.soShapeSnap.renderSolid3dSvg(item, c);
+    }
     return '';
   }
 
   function renderTemplateDefsAndBg(doc, uidSuffix, isOverlay) {
     if (isOverlay || !doc.tpl || doc.tpl === 'plain') return { defs: '', bg: '' };
+    const docW = Number(doc.width || doc.w || 900);
+    const docH = Number(doc.h || 400);
     const gs = Number(doc.gridSize || 28);
     const pid = `soPat_${uidSuffix}`;
     if (doc.tpl === 'lined') {
       return {
         defs: `<pattern id="${pid}" width="${gs}" height="${gs}" patternUnits="userSpaceOnUse"><path d="M 0 ${gs} L ${gs} ${gs}" fill="none" stroke="currentColor" stroke-opacity="0.16" stroke-width="1"/></pattern>`,
-        bg: `<rect class="so-ink-tpl-bg" x="0" y="0" width="${doc.w}" height="${doc.h}" fill="url(#${pid})"/>`
+        bg: `<rect class="so-ink-tpl-bg" x="0" y="0" width="${docW}" height="${docH}" fill="url(#${pid})"/>`
       };
     }
     if (doc.tpl === 'grid') {
       return {
         defs: `<pattern id="${pid}" width="${gs}" height="${gs}" patternUnits="userSpaceOnUse"><path d="M ${gs} 0 L 0 0 0 ${gs}" fill="none" stroke="currentColor" stroke-opacity="0.14" stroke-width="1"/></pattern>`,
-        bg: `<rect class="so-ink-tpl-bg" x="0" y="0" width="${doc.w}" height="${doc.h}" fill="url(#${pid})"/>`
+        bg: `<rect class="so-ink-tpl-bg" x="0" y="0" width="${docW}" height="${docH}" fill="url(#${pid})"/>`
       };
     }
     if (doc.tpl === 'dot') {
       const half = gs / 2;
       return {
         defs: `<pattern id="${pid}" width="${gs}" height="${gs}" patternUnits="userSpaceOnUse"><circle cx="${half}" cy="${half}" r="1.4" fill="currentColor" fill-opacity="0.26"/></pattern>`,
-        bg: `<rect class="so-ink-tpl-bg" x="0" y="0" width="${doc.w}" height="${doc.h}" fill="url(#${pid})"/>`
+        bg: `<rect class="so-ink-tpl-bg" x="0" y="0" width="${docW}" height="${docH}" fill="url(#${pid})"/>`
       };
     }
     if (doc.tpl === 'coord') {
-      const cx = Math.round(doc.w / 2 / gs) * gs;
-      const cy = Math.round(doc.h / 2 / gs) * gs;
+      const cx = Math.round(docW / 2 / gs) * gs;
+      const cy = Math.round(docH / 2 / gs) * gs;
       return {
         defs: `<pattern id="${pid}" width="${gs}" height="${gs}" patternUnits="userSpaceOnUse"><path d="M ${gs} 0 L 0 0 0 ${gs}" fill="none" stroke="currentColor" stroke-opacity="0.13" stroke-width="1"/></pattern>`,
-        bg: `<rect class="so-ink-tpl-bg" x="0" y="0" width="${doc.w}" height="${doc.h}" fill="url(#${pid})"/>` +
+        bg: `<rect class="so-ink-tpl-bg" x="0" y="0" width="${docW}" height="${docH}" fill="url(#${pid})"/>` +
           `<g class="so-ink-coord-axes" stroke="currentColor" stroke-opacity="0.36" stroke-width="1.4" fill="none">` +
-          `<line x1="16" y1="${cy}" x2="${doc.w - 16}" y2="${cy}"/>` +
-          `<line x1="${cx}" y1="16" x2="${cx}" y2="${doc.h - 16}"/>` +
-          `<path d="M${doc.w - 24} ${cy - 5} L${doc.w - 16} ${cy} L${doc.w - 24} ${cy + 5}"/>` +
+          `<line x1="16" y1="${cy}" x2="${docW - 16}" y2="${cy}"/>` +
+          `<line x1="${cx}" y1="16" x2="${cx}" y2="${docH - 16}"/>` +
+          `<path d="M${docW - 24} ${cy - 5} L${docW - 16} ${cy} L${docW - 24} ${cy + 5}"/>` +
           `<path d="M${cx - 5} 24 L${cx} 16 L${cx + 5} 24"/>` +
           `</g>`
       };
@@ -644,6 +698,8 @@
   }
 
   function renderDocToSvgString(doc, { inkId = 'svg', isOverlay = false, forceLight = false } = {}) {
+    const docW = Number(doc.width || doc.w || 900);
+    const docH = Number(doc.h || 400);
     const safeUid = String(inkId || 'svg').replace(/[^a-zA-Z0-9_]/g, '') + '_' + Math.random().toString(36).slice(2, 6);
     const { defs, bg } = renderTemplateDefsAndBg(doc, safeUid, isOverlay);
     const hlParts = [];
@@ -656,7 +712,7 @@
       if (it.k === 'stroke' && it.t === 'highlighter') hlParts.push(markup);
       else fgParts.push(markup);
     }
-    return `<svg class="so-ink-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${doc.w} ${doc.h}" preserveAspectRatio="xMidYMid meet">` +
+    return `<svg class="so-ink-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${docW} ${docH}" preserveAspectRatio="xMidYMid meet">` +
       (defs ? `<defs>${defs}</defs>` : '') +
       bg +
       `<g class="so-ink-hl-layer">${hlParts.join('')}</g>` +
@@ -828,18 +884,21 @@
         dash: item.dash
       }));
     }
-    if ((item.k === 'shape' || item.k === 'math') && window.soShapeSnap?.shapeOrStampToPolylines) {
-      const polys = window.soShapeSnap.shapeOrStampToPolylines(item);
+    if ((item.k === 'shape' || item.k === 'math' || item.k === 'solid3d') && window.soShapeSnap?.shapeOrStampToPolylines) {
+      const styledPolys = typeof window.soShapeSnap.shapeOrStampToStyledPolylines === 'function'
+        ? window.soShapeSnap.shapeOrStampToStyledPolylines(item)
+        : window.soShapeSnap.shapeOrStampToPolylines(item).map(pts => ({ pts, dash: Boolean(item.dash) }));
       const out = [];
-      for (let i = 0; i < polys.length; i++) {
-        const pieces = window.soShapeSnap.splitPolylineByCircle(polys[i], x, y, tol);
+      for (let i = 0; i < styledPolys.length; i++) {
+        const entry = styledPolys[i];
+        const pieces = window.soShapeSnap.splitPolylineByCircle(entry.pts, x, y, tol);
         for (let j = 0; j < pieces.length; j++) {
           out.push(encodePointsToStroke(pieces[j], 'ballpoint', item.c || '#1e293b', Number(item.sw || 2.4), {
             preserveExact: true,
             rawSw: item.sw,
             rawOp: item.op != null ? item.op : 1,
             role: item.r || 's',
-            dash: item.dash
+            dash: entry.dash ? 1 : 0
           }));
         }
       }
@@ -1049,20 +1108,207 @@
     return copy;
   }
 
+  /* ========================================================================
+     3.4. VIEWPORT-CLAMPED BODY PORTAL KONUMLANDIRMA MOTORU (iPAD KIRPILMA ONARIMI)
+     ======================================================================== */
+  function getSafeViewport() {
+    const vv = window.visualViewport;
+    const left = vv ? vv.offsetLeft : 0;
+    const top = vv ? vv.offsetTop : 0;
+    const width = vv ? vv.width : window.innerWidth;
+    const height = vv ? vv.height : window.innerHeight;
+    return {
+      left,
+      top,
+      right: left + width,
+      bottom: top + height,
+      width,
+      height
+    };
+  }
+
+  function ensureBodyPortalEl(id, className) {
+    let el = document.getElementById(id);
+    if (!el) {
+      el = document.createElement('div');
+      el.id = id;
+      el.className = className;
+      el.setAttribute('contenteditable', 'false');
+      document.body.appendChild(el);
+    } else if (el.parentNode !== document.body) {
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+
+  function positionBodyPopover(el, anchor, { prefer = 'below', align = 'center', gap = 8, margin = 8, avoidRect = null } = {}) {
+    if (!el || !anchor) return;
+    if (el.parentNode !== document.body) document.body.appendChild(el);
+    const vp = getSafeViewport();
+    const anchorRect = (typeof anchor.getBoundingClientRect === 'function')
+      ? anchor.getBoundingClientRect()
+      : anchor;
+    if (!anchorRect || (anchorRect.width === 0 && anchorRect.height === 0 && anchorRect.top === 0 && anchorRect.left === 0)) {
+      return;
+    }
+
+    el.style.position = 'fixed';
+    el.style.right = 'auto';
+    el.style.bottom = 'auto';
+    el.style.transform = 'none';
+    el.style.maxWidth = Math.max(180, Math.floor(vp.width - margin * 2)) + 'px';
+    el.style.maxHeight = Math.max(160, Math.floor(vp.height - margin * 2)) + 'px';
+    el.style.left = (vp.left + margin) + 'px';
+    el.style.top = (vp.top + margin) + 'px';
+
+    const rect = el.getBoundingClientRect();
+    const popW = Math.min(rect.width || el.offsetWidth || 260, vp.width - margin * 2);
+    const popH = Math.min(rect.height || el.offsetHeight || 44, vp.height - margin * 2);
+
+    let x;
+    if (align === 'right') x = anchorRect.right - popW;
+    else if (align === 'left') x = anchorRect.left;
+    else x = anchorRect.left + (anchorRect.width / 2) - (popW / 2);
+    x = Math.max(vp.left + margin, Math.min(vp.right - margin - popW, x));
+
+    const yAbove = anchorRect.top - popH - gap;
+    const yBelow = anchorRect.bottom + gap;
+    const fitsAbove = yAbove >= vp.top + margin;
+    const fitsBelow = (yBelow + popH) <= (vp.bottom - margin);
+
+    const overlapsAvoid = (yTest) => {
+      if (!avoidRect || avoidRect.height <= 0) return false;
+      return yTest < (avoidRect.bottom + 4) && (yTest + popH) > (avoidRect.top - 4);
+    };
+
+    let y;
+    if (prefer === 'above') {
+      if (fitsAbove && !overlapsAvoid(yAbove)) y = yAbove;
+      else if (fitsBelow && !overlapsAvoid(yBelow)) y = yBelow;
+      else if (fitsAbove) y = yAbove;
+      else if (fitsBelow) y = yBelow;
+      else y = (anchorRect.top - vp.top) >= (vp.bottom - anchorRect.bottom) ? yAbove : yBelow;
+    } else {
+      if (fitsBelow && !overlapsAvoid(yBelow)) y = yBelow;
+      else if (fitsAbove && !overlapsAvoid(yAbove)) y = yAbove;
+      else if (fitsBelow) y = yBelow;
+      else if (fitsAbove) y = yAbove;
+      else y = (vp.bottom - anchorRect.bottom) >= (anchorRect.top - vp.top) ? yBelow : yAbove;
+    }
+
+    if (avoidRect && overlapsAvoid(y)) {
+      const shiftedAboveAvoid = avoidRect.top - popH - 6;
+      if (shiftedAboveAvoid >= vp.top + margin) {
+        y = shiftedAboveAvoid;
+      }
+    }
+
+    y = Math.max(vp.top + margin, Math.min(vp.bottom - margin - popH, y));
+    el.style.left = Math.round(x) + 'px';
+    el.style.top = Math.round(y) + 'px';
+  }
+
+  function resetPopoverPositionCache() {
+    activePopoverState = null;
+    ['soStampPopover', 'soThemePopover', 'soInkSettingsPopover', 'soInkSlotEditMenu', 'soInkSelectionBar', 'soInkSelectionStylePopover'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.style.left = '';
+      el.style.top = '';
+      el.style.maxWidth = '';
+      el.style.maxHeight = '';
+    });
+  }
+
+  function repositionFloatingSelectionUi() {
+    if (activePopoverState && activePopoverState.el && activePopoverState.el.classList.contains('open') && activePopoverState.anchorEl?.isConnected) {
+      positionBodyPopover(activePopoverState.el, activePopoverState.anchorEl, {
+        prefer: activePopoverState.prefer || 'below',
+        align: activePopoverState.align || 'right',
+        gap: 8,
+        margin: 8
+      });
+    }
+    if (!selectionState || !selectionState.blockEl) return;
+    const bar = document.getElementById('soInkSelectionBar');
+    const box = selectionState.blockEl.querySelector('.so-ink-sel-box');
+    if (!bar || !box || !box.isConnected) return;
+
+    const vp = getSafeViewport();
+    const boxRect = box.getBoundingClientRect();
+    const offscreen = boxRect.bottom < vp.top + 8 || boxRect.top > vp.bottom - 8 || boxRect.right < vp.left + 8 || boxRect.left > vp.right - 8;
+    if (offscreen) {
+      bar.style.visibility = 'hidden';
+      const sp = document.getElementById('soInkSelectionStylePopover');
+      if (sp) sp.style.visibility = 'hidden';
+      return;
+    }
+    bar.style.visibility = 'visible';
+
+    const footRect = selectionState.blockEl.querySelector('.so-ink-block-foot')?.getBoundingClientRect() || null;
+    const prefer = boxRect.top < (vp.top + 96) ? 'below' : (boxRect.bottom > (vp.bottom - 96) ? 'above' : 'above');
+    positionBodyPopover(bar, boxRect, {
+      prefer,
+      align: 'center',
+      gap: 12,
+      margin: 8,
+      avoidRect: footRect
+    });
+
+    const stylePop = document.getElementById('soInkSelectionStylePopover');
+    if (stylePop && selectionState.colorMenuOpen) {
+      stylePop.style.visibility = 'visible';
+      const styleBtn = bar.querySelector('[data-sel-act="style"]') || bar;
+      const barRect = bar.getBoundingClientRect();
+      const stylePrefer = barRect.bottom > (vp.bottom - 170) ? 'above' : 'below';
+      positionBodyPopover(stylePop, styleBtn, {
+        prefer: stylePrefer,
+        align: 'center',
+        gap: 8,
+        margin: 8,
+        avoidRect: footRect
+      });
+    }
+  }
+
+  function scheduleFloatingReposition() {
+    if (floatingRepositionRaf) return;
+    floatingRepositionRaf = requestAnimationFrame(() => {
+      floatingRepositionRaf = 0;
+      repositionFloatingSelectionUi();
+    });
+  }
+
+  function bindFloatingViewportListeners() {
+    if (floatingUiEventsBound) return;
+    floatingUiEventsBound = true;
+    window.addEventListener('resize', scheduleFloatingReposition, { passive: true });
+    window.addEventListener('scroll', scheduleFloatingReposition, { passive: true, capture: true });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', scheduleFloatingReposition, { passive: true });
+      window.visualViewport.addEventListener('scroll', scheduleFloatingReposition, { passive: true });
+    }
+  }
+
   function clearSelection() {
     if (selectionState?.blockEl) {
       selectionState.blockEl.querySelectorAll('.so-ink-sel-overlay').forEach(el => el.remove());
     }
     document.querySelectorAll('.so-ink-sel-overlay').forEach(el => el.remove());
+    document.getElementById('soInkSelectionBar')?.remove();
+    document.getElementById('soInkSelectionStylePopover')?.remove();
     selectionState = null;
   }
 
   function renderSelectionOverlay() {
     document.querySelectorAll('.so-ink-sel-overlay').forEach(el => el.remove());
+    document.getElementById('soInkSelectionBar')?.remove();
+    document.getElementById('soInkSelectionStylePopover')?.remove();
     if (!selectionState || !selectionState.blockEl || !selectionState.itemIds.size) {
       selectionState = null;
       return;
     }
+    bindFloatingViewportListeners();
     const { blockEl, itemIds } = selectionState;
     const stageEl = blockEl.querySelector('.so-ink-stage');
     if (!stageEl) return;
@@ -1077,10 +1323,12 @@
     const topPct = (bounds.minY / doc.h) * 100;
     const widthPct = (bounds.w / doc.w) * 100;
     const heightPct = (bounds.h / doc.h) * 100;
-    const barBelow = topPct < 16;
 
     const selectedItems = doc.items.filter(it => itemIds.has(it.id));
     const allDashed = selectedItems.length > 0 && selectedItems.every(it => Boolean(it.dash));
+    const selectedSolids = selectedItems.filter(it => it.k === 'solid3d');
+    const solidStyleMap = { dashed: 'Kesikli', wire: 'Tam', shaded: 'Taralı' };
+    const solidStyleLbl = selectedSolids.length ? (solidStyleMap[selectedSolids[0].st || 'dashed'] || 'Kesikli') : '';
 
     const overlay = document.createElement('div');
     overlay.className = 'so-ink-sel-overlay';
@@ -1092,30 +1340,72 @@
     box.style.top = topPct + '%';
     box.style.width = widthPct + '%';
     box.style.height = heightPct + '%';
-    box.title = 'Taşımak için sürükleyin';
+    box.title = 'Taşımak için sürükleyin (parmak veya kalemle)';
 
-    ['nw', 'ne', 'sw', 'se'].forEach(corner => {
+    const handleDefs = [
+      { id: 'nw', title: 'Köşeden boyutlandır' },
+      { id: 'n', title: 'Yukarı/aşağı dikine boyutlandır' },
+      { id: 'ne', title: 'Köşeden boyutlandır' },
+      { id: 'e', title: 'Sağa/sola enine boyutlandır' },
+      { id: 'se', title: 'Köşeden boyutlandır' },
+      { id: 's', title: 'Yukarı/aşağı dikine boyutlandır' },
+      { id: 'sw', title: 'Köşeden boyutlandır' },
+      { id: 'w', title: 'Sağa/sola enine boyutlandır' }
+    ];
+    handleDefs.forEach(({ id, title }) => {
       const h = document.createElement('div');
-      h.className = `so-sel-handle so-sel-${corner}`;
-      h.dataset.corner = corner;
-      h.title = 'Boyutlandırmak için köşeden sürükleyin';
+      const isEdge = id.length === 1;
+      h.className = `so-sel-handle so-sel-${id}${isEdge ? ' so-sel-edge' : ''}`;
+      h.dataset.handle = id;
+      h.title = title;
       box.appendChild(h);
     });
 
+    overlay.appendChild(box);
+    stageEl.appendChild(overlay);
+
+    // Kompakt yatay yüzer seçim kapsülü (document.body altında position:fixed — kırpılmaz)
     const bar = document.createElement('div');
-    bar.className = `so-ink-sel-bar ${barBelow ? 'is-below' : ''}`;
+    bar.id = 'soInkSelectionBar';
+    bar.className = 'so-ink-sel-bar';
+    bar.setAttribute('contenteditable', 'false');
     bar.innerHTML = `
-      <span class="so-sel-count">${selectedItems.length} öğe</span>
+      <span class="so-sel-count">${selectedItems.length}</span>
+      <button type="button" class="so-sel-act" data-sel-act="complete" title="Açık uçları ve köşe boşluklarını otomatik kapat (Geri Alınabilir)">${SVG_ICONS.sparkle}<span>Tamamla</span></button>
+      ${selectedSolids.length ? `<button type="button" class="so-sel-act" data-sel-act="solid3d-style" title="3B Görünüm Stilini Değiştir (Kesikli → Tam → Taralı)">${SVG_ICONS.cube3d}<span>${solidStyleLbl}</span></button>` : ''}
       <button type="button" class="so-sel-act" data-sel-act="duplicate" title="Kopyala / Çoğalt">${SVG_ICONS.duplicate}<span>Çoğalt</span></button>
       <button type="button" class="so-sel-act ${allDashed ? 'active' : ''}" data-sel-act="dash" title="Kesik / Düz çizgiye çevir">${SVG_ICONS.dashed}<span>Kesik</span></button>
       <button type="button" class="so-sel-act ${selectionState.colorMenuOpen ? 'active' : ''}" data-sel-act="style" title="Renk veya Semantik Rol Değiştir">${SVG_ICONS.theme}<span>Renk/Rol</span></button>
-      <button type="button" class="so-sel-act ${prefs.keepAspect ? 'active' : ''}" data-sel-act="aspect" title="${prefs.keepAspect ? 'Oran Korumalı Boyutlandırma Açık' : 'Serbest Boyutlandırma Açık'}">${prefs.keepAspect ? SVG_ICONS.lock : SVG_ICONS.unlock}</button>
+      <button type="button" class="so-sel-act ${prefs.keepAspect ? 'active' : ''}" data-sel-act="aspect" title="${prefs.keepAspect ? 'Köşelerde Oran Kilidi Açık' : 'Köşelerde Serbest Boyutlandırma Açık'}">${prefs.keepAspect ? SVG_ICONS.lock : SVG_ICONS.unlock}</button>
       <button type="button" class="so-sel-act is-danger" data-sel-act="delete" title="Seçili Alanı Temizle">${SVG_ICONS.trash}</button>
     `;
 
+    bar.addEventListener('pointerdown', e => e.stopPropagation());
+    bar.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+    bar.querySelectorAll('[data-sel-act]').forEach(btn => {
+      bindSafeTap(btn, () => {
+        const act = btn.dataset.selAct;
+        if (act === 'complete') completeSelectionShapes();
+        else if (act === 'solid3d-style') cycleSolid3dStyleOnSelection();
+        else if (act === 'duplicate') duplicateSelection();
+        else if (act === 'dash') toggleDashOnSelection();
+        else if (act === 'style') {
+          selectionState.colorMenuOpen = !selectionState.colorMenuOpen;
+          renderSelectionOverlay();
+        } else if (act === 'aspect') {
+          prefs.keepAspect = !prefs.keepAspect;
+          savePrefs();
+          renderSelectionOverlay();
+        } else if (act === 'delete') deleteSelection();
+      });
+    });
+    document.body.appendChild(bar);
+
     if (selectionState.colorMenuOpen) {
       const stylePop = document.createElement('div');
+      stylePop.id = 'soInkSelectionStylePopover';
       stylePop.className = 'so-sel-style-pop';
+      stylePop.setAttribute('contenteditable', 'false');
       const filledSlots = customSlots.filter(Boolean);
       const swatchesHtml = QUICK_COLORS.map(c => {
         const disp = resolveDisplayColor(c.hex);
@@ -1146,8 +1436,8 @@
           <div class="so-sel-roles">${rolesHtml}</div>
         </div>
       `;
-      bar.appendChild(stylePop);
-
+      stylePop.addEventListener('pointerdown', e => e.stopPropagation());
+      stylePop.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
       stylePop.querySelectorAll('[data-sel-color]').forEach(btn => {
         bindSafeTap(btn, () => applyColorToSelection(btn.dataset.selColor));
       });
@@ -1159,35 +1449,15 @@
       stylePop.querySelectorAll('[data-sel-role]').forEach(btn => {
         bindSafeTap(btn, () => applyRoleToSelection(btn.dataset.selRole));
       });
+      document.body.appendChild(stylePop);
     }
 
-    bar.addEventListener('pointerdown', e => e.stopPropagation());
-    bar.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
-    bar.querySelectorAll('[data-sel-act]').forEach(btn => {
-      bindSafeTap(btn, () => {
-        const act = btn.dataset.selAct;
-        if (act === 'duplicate') duplicateSelection();
-        else if (act === 'dash') toggleDashOnSelection();
-        else if (act === 'style') {
-          selectionState.colorMenuOpen = !selectionState.colorMenuOpen;
-          renderSelectionOverlay();
-        } else if (act === 'aspect') {
-          prefs.keepAspect = !prefs.keepAspect;
-          savePrefs();
-          renderSelectionOverlay();
-        } else if (act === 'delete') deleteSelection();
-      });
-    });
+    repositionFloatingSelectionUi();
 
-    box.appendChild(bar);
-    overlay.appendChild(box);
-    stageEl.appendChild(overlay);
-
-    // Kutu içinden sürükle -> Taşı; köşelerden sürükle -> Boyutlandır
+    // Kutu içinden sürükle -> Taşı; 8 tutamaçtan sürükle -> Boyutlandır
+    // "Sadece Kalem" açık olsa bile parmakla da doğrudan çalışır!
     box.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('.so-ink-sel-bar')) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (e.pointerType === 'touch' && prefs.inputMode === 'pen-only') return;
       e.preventDefault();
       e.stopPropagation();
 
@@ -1202,12 +1472,19 @@
       setInkActivityFlag(true);
 
       let moved = false;
-      const corner = handleEl ? handleEl.dataset.corner : null;
-      const anchorX = corner && corner.includes('w') ? startBounds.maxX : startBounds.minX;
-      const anchorY = corner && corner.includes('n') ? startBounds.maxY : startBounds.minY;
+      const handle = handleEl ? (handleEl.dataset.handle || handleEl.dataset.corner) : null;
+      const isHorzOnly = handle === 'e' || handle === 'w';
+      const isVertOnly = handle === 'n' || handle === 's';
+      const anchorX = handle
+        ? (handle.includes('w') ? startBounds.maxX : (handle.includes('e') ? startBounds.minX : (startBounds.minX + startBounds.maxX) / 2))
+        : startBounds.minX;
+      const anchorY = handle
+        ? (handle.includes('n') ? startBounds.maxY : (handle.includes('s') ? startBounds.minY : (startBounds.minY + startBounds.maxY) / 2))
+        : startBounds.minY;
 
       const onMove = (ev) => {
         if (ev.pointerId !== e.pointerId) return;
+        ev.preventDefault();
         ev.stopPropagation();
         const pt = getStageCoords(stageEl, doc, ev.clientX, ev.clientY);
         const dx = pt.x - startPt.x;
@@ -1215,7 +1492,7 @@
         if (!moved && Math.hypot(dx, dy) < 2) return;
         moved = true;
 
-        if (!corner) {
+        if (!handle) {
           // Taşıma (clamped)
           const cdx = Math.max(-startBounds.minX, Math.min(doc.w - startBounds.maxX, dx));
           const cdy = Math.max(-startBounds.minY, Math.min(doc.h - startBounds.maxY, dy));
@@ -1225,19 +1502,33 @@
             translateItem(c, cdx, cdy);
             return c;
           });
+        } else if (isHorzOnly) {
+          // Yalnızca enine (yatay) boyutlandırma — oran kilidinden bağımsız
+          const startDx = (handle === 'w' ? startBounds.minX : startBounds.maxX) - anchorX;
+          const curDx = pt.x - anchorX;
+          let sx = Math.abs(startDx) > 4 ? curDx / startDx : 1;
+          sx = Math.max(0.15, Math.min(6, sx));
+          doc.items = origItems.map(orig => itemIds.has(orig.id) ? scaleItemFromOrig(orig, anchorX, anchorY, sx, 1) : orig);
+        } else if (isVertOnly) {
+          // Yalnızca dikine (dikey) boyutlandırma — oran kilidinden bağımsız
+          const startDy = (handle === 'n' ? startBounds.minY : startBounds.maxY) - anchorY;
+          const curDy = pt.y - anchorY;
+          let sy = Math.abs(startDy) > 4 ? curDy / startDy : 1;
+          sy = Math.max(0.15, Math.min(6, sy));
+          doc.items = origItems.map(orig => itemIds.has(orig.id) ? scaleItemFromOrig(orig, anchorX, anchorY, 1, sy) : orig);
         } else {
-          // Köşeden boyutlandırma
-          const startDx = (corner.includes('w') ? startBounds.minX : startBounds.maxX) - anchorX;
-          const startDy = (corner.includes('n') ? startBounds.minY : startBounds.maxY) - anchorY;
+          // 4 Köşe boyutlandırma (oran kilidine göre orantılı veya serbest)
+          const startDx = (handle.includes('w') ? startBounds.minX : startBounds.maxX) - anchorX;
+          const startDy = (handle.includes('n') ? startBounds.minY : startBounds.maxY) - anchorY;
           const curDx = pt.x - anchorX;
           const curDy = pt.y - anchorY;
           let sx = Math.abs(startDx) > 4 ? curDx / startDx : 1;
           let sy = Math.abs(startDy) > 4 ? curDy / startDy : 1;
-          sx = Math.max(0.18, Math.min(5, sx));
-          sy = Math.max(0.18, Math.min(5, sy));
+          sx = Math.max(0.15, Math.min(6, sx));
+          sy = Math.max(0.15, Math.min(6, sy));
           const keepAr = ev.shiftKey ? !prefs.keepAspect : prefs.keepAspect;
           if (keepAr) {
-            const uni = Math.max(0.18, Math.min(5, (sx + sy) / 2));
+            const uni = Math.max(0.15, Math.min(6, (sx + sy) / 2));
             sx = uni;
             sy = uni;
           }
@@ -1251,6 +1542,7 @@
           box.style.top = ((nb.minY / doc.h) * 100) + '%';
           box.style.width = ((nb.w / doc.w) * 100) + '%';
           box.style.height = ((nb.h / doc.h) * 100) + '%';
+          repositionFloatingSelectionUi();
         }
       };
 
@@ -1278,6 +1570,75 @@
     });
   }
 
+  function completeSelectionShapes() {
+    if (!selectionState || !selectionState.itemIds.size || !window.soShapeSnap?.completeSelectedShapes) return;
+    const { inkId, blockEl, itemIds } = selectionState;
+    const doc = getDocForElement(blockEl);
+    const bounds = getSelectionBounds(doc, itemIds);
+    if (!bounds) return;
+    const before = cloneItems(doc.items);
+    const res = window.soShapeSnap.completeSelectedShapes(
+      doc.items,
+      itemIds,
+      bounds,
+      decodeStrokePoints,
+      (origItem, newPts) => {
+        const rebuilt = encodePointsToStroke(
+          newPts,
+          origItem.t === 'fountain' ? 'ballpoint' : (origItem.t || 'ballpoint'),
+          origItem.c || '#1e293b',
+          Number(origItem.sw || 2.4),
+          {
+            preserveExact: true,
+            rawSw: origItem.sw,
+            rawOp: origItem.op != null ? origItem.op : 1,
+            role: origItem.r || 's',
+            dash: origItem.dash
+          }
+        );
+        rebuilt.id = origItem.id;
+        return rebuilt;
+      }
+    );
+    if (!res || !res.changes) {
+      if (typeof window.showStudioToast === 'function') {
+        window.showStudioToast('Seçili çizimlerde kapatılacak açık uç veya köşe boşluğu bulunamadı.', null, null, 2200);
+      }
+      return;
+    }
+    doc.items = res.items;
+    pushHistory(inkId, { type: 'snapshot', before, after: cloneItems(doc.items) });
+    renderSvgIntoBlock(blockEl, doc);
+    renderSelectionOverlay();
+    schedulePersistBlock(blockEl);
+    if (typeof window.showStudioToast === 'function') {
+      window.showStudioToast(`✨ Şekil tamamlandı (${res.changes} köşe/boşluk kapatıldı · Geri Al destekli).`, null, null, 2400);
+    }
+  }
+
+  function cycleSolid3dStyleOnSelection() {
+    if (!selectionState || !selectionState.itemIds.size) return;
+    const { inkId, blockEl, itemIds } = selectionState;
+    const doc = getDocForElement(blockEl);
+    const solids = doc.items.filter(it => itemIds.has(it.id) && it.k === 'solid3d');
+    if (!solids.length) return;
+    const order = ['dashed', 'wire', 'shaded'];
+    const labels = { dashed: 'Kesikli İskelet', wire: 'Tam İskelet', shaded: 'Taralı 3B' };
+    const cur = solids[0].st || 'dashed';
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    const before = cloneItems(doc.items);
+    solids.forEach(s => { s.st = next; });
+    prefs.solid3dStyle = next;
+    savePrefs();
+    pushHistory(inkId, { type: 'snapshot', before, after: cloneItems(doc.items) });
+    renderSvgIntoBlock(blockEl, doc);
+    renderSelectionOverlay();
+    schedulePersistBlock(blockEl);
+    if (typeof window.showStudioToast === 'function') {
+      window.showStudioToast(`🧊 3B stil: ${labels[next]}`, null, null, 1800);
+    }
+  }
+
   function duplicateSelection() {
     if (!selectionState || !selectionState.itemIds.size) return;
     const { inkId, blockEl, itemIds } = selectionState;
@@ -1292,7 +1653,7 @@
     for (let i = 0; i < doc.items.length; i++) {
       if (!itemIds.has(doc.items[i].id)) continue;
       const copy = JSON.parse(JSON.stringify(doc.items[i]));
-      copy.id = (copy.k === 'math' ? 'm_' : copy.k === 'shape' ? 'g_' : 's_') + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+      copy.id = (copy.k === 'solid3d' ? 's3_' : copy.k === 'math' ? 'm_' : copy.k === 'shape' ? 'g_' : 's_') + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
       translateItem(copy, dx, dy);
       clones.push(copy);
       newIds.add(copy.id);
@@ -1406,6 +1767,7 @@
     if (!blockEl.getAttribute('data-ink-id')) blockEl.setAttribute('data-ink-id', inkId);
     if (isScratchpadEl(blockEl)) {
       if (!scratchpadDoc) scratchpadDoc = makeNewDoc(900, 460, prefs.defaultTpl || 'grid');
+      normalizeInkDoc(scratchpadDoc, 900, 460, prefs.defaultTpl || 'grid');
       docCache.set(inkId, scratchpadDoc);
       return scratchpadDoc;
     }
@@ -1413,9 +1775,59 @@
       const w = Number(blockEl.getAttribute('data-ink-w') || 900);
       const h = Number(blockEl.getAttribute('data-ink-h') || 400);
       const tpl = blockEl.getAttribute('data-ink-tpl') || (isOverlayEl(blockEl) ? 'plain' : prefs.defaultTpl);
-      docCache.set(inkId, makeNewDoc(w, h, tpl));
+      const exp = blockEl.getAttribute('data-ink-expand') || null;
+      docCache.set(inkId, makeNewDoc(w, h, tpl, exp));
     }
-    return docCache.get(inkId);
+    const d = docCache.get(inkId);
+    normalizeInkDoc(d, 900, 400, prefs.defaultTpl || 'grid');
+    return d;
+  }
+
+  function applyStageDimensions(blockEl, stage, doc) {
+    if (!stage || !doc || isOverlayEl(blockEl)) return;
+    const docW = Number(doc.width || doc.w || 900);
+    const docH = Number(doc.h || 400);
+    doc.w = docW;
+    doc.width = docW;
+    stage.style.aspectRatio = `${docW} / ${docH}`;
+    if (docW > 900) {
+      stage.style.width = ((docW / 900) * 100).toFixed(2) + '%';
+    } else {
+      stage.style.width = '100%';
+    }
+  }
+
+  function updateBlockExpandUi(blockEl, doc) {
+    if (!blockEl || isOverlayEl(blockEl)) return;
+    const mode = getBlockExpandMode(blockEl, doc);
+    blockEl.setAttribute('data-ink-expand', mode);
+    const sel = blockEl.querySelector('.so-ink-expand-select');
+    if (sel && sel.value !== mode) sel.value = mode;
+    const foot = blockEl.querySelector('.so-ink-block-foot');
+    if (!foot) return;
+    const allowDown = mode === 'down' || mode === 'both';
+    const allowRight = mode === 'right' || mode === 'both';
+    const downBtn = foot.querySelector('.so-ink-extend-down-btn');
+    const rightBtn = foot.querySelector('.so-ink-extend-right-btn');
+    const lockMsg = foot.querySelector('.so-ink-expand-locked-lbl');
+    if (downBtn) downBtn.style.display = allowDown ? 'inline-flex' : 'none';
+    if (rightBtn) rightBtn.style.display = allowRight ? 'inline-flex' : 'none';
+    if (lockMsg) lockMsg.style.display = (!allowDown && !allowRight) ? 'inline-flex' : 'none';
+  }
+
+  function setBlockExpandMode(blockEl, mode) {
+    if (!blockEl || isOverlayEl(blockEl)) return;
+    const clean = sanitizeExpandMode(mode);
+    const doc = getDocForElement(blockEl);
+    doc.expand = clean;
+    prefs.expandMode = clean;
+    savePrefs();
+    updateBlockExpandUi(blockEl, doc);
+    schedulePersistBlock(blockEl);
+    const def = EXPAND_MODES.find(m => m.id === clean);
+    if (typeof window.showStudioToast === 'function' && def) {
+      window.showStudioToast(`Genişleme yönü: ${def.label}`, null, null, 1800);
+    }
   }
 
   function renderSvgIntoBlock(blockEl, doc) {
@@ -1423,11 +1835,13 @@
     if (!stage) return;
     const isOv = isOverlayEl(blockEl);
     const inkId = blockEl.getAttribute('data-ink-id') || 'ink';
+    normalizeInkDoc(doc);
     if (!isOv) {
-      stage.style.aspectRatio = `${doc.w} / ${doc.h}`;
+      applyStageDimensions(blockEl, stage, doc);
       blockEl.setAttribute('data-ink-w', String(doc.w));
       blockEl.setAttribute('data-ink-h', String(doc.h));
       blockEl.setAttribute('data-ink-tpl', doc.tpl || 'grid');
+      if (doc.expand) blockEl.setAttribute('data-ink-expand', doc.expand);
     }
     const oldSvg = stage.querySelector('svg.so-ink-svg');
     const holder = document.createElement('div');
@@ -1441,6 +1855,7 @@
       const found = TEMPLATES.find(t => t.id === doc.tpl);
       tplBtn.textContent = (found ? found.label : 'Kareli') + ' ▾';
     }
+    if (!isOv) updateBlockExpandUi(blockEl, doc);
   }
 
   function rerenderAllVisibleBlocksForTheme() {
@@ -1461,6 +1876,7 @@
     const inkId = blockEl.getAttribute('data-ink-id') || ('ink_' + Date.now());
     blockEl.setAttribute('data-ink-id', inkId);
     blockEl.setAttribute('contenteditable', 'false');
+    normalizeInkDoc(doc);
 
     if (isOv) {
       const stage = document.createElement('div');
@@ -1474,15 +1890,29 @@
     }
 
     const tplObj = TEMPLATES.find(t => t.id === doc.tpl) || TEMPLATES[2];
+    const expMode = getBlockExpandMode(blockEl, doc);
+    const expandOptionsHtml = EXPAND_MODES.map(m =>
+      `<option value="${m.id}"${m.id === expMode ? ' selected' : ''}>${m.label}</option>`
+    ).join('');
     blockEl.innerHTML = '';
 
-    if (!isSp) {
-      const topBar = document.createElement('div');
-      topBar.className = 'so-ink-block-bar';
-      topBar.setAttribute('contenteditable', 'false');
+    const topBar = document.createElement('div');
+    topBar.className = isSp ? 'so-ink-block-bar so-sp-mini-bar' : 'so-ink-block-bar';
+    topBar.setAttribute('contenteditable', 'false');
+    if (isSp) {
+      topBar.innerHTML = `
+        <span class="so-ink-block-badge">${SVG_ICONS.scratchpad}<span>Taslak Tuval</span></span>
+        <div class="so-ink-block-bar-acts">
+          <select class="so-ink-mini-btn so-ink-expand-select" title="Genişleme Yönü Kilidi">${expandOptionsHtml}</select>
+          <button type="button" class="so-ink-mini-btn so-ink-tpl-btn" title="Kağıt arka planını değiştir">${tplObj.label} ▾</button>
+        </div>
+      `;
+      bindSafeTap(topBar.querySelector('.so-ink-tpl-btn'), () => cycleBlockTemplate(blockEl));
+    } else {
       topBar.innerHTML = `
         <span class="so-ink-block-badge">${SVG_ICONS.ballpoint}<span>Çizim Tuvali</span></span>
         <div class="so-ink-block-bar-acts">
+          <select class="so-ink-mini-btn so-ink-expand-select" title="Genişleme Yönü Kilidi">${expandOptionsHtml}</select>
           <button type="button" class="so-ink-mini-btn so-ink-tpl-btn" title="Kağıt arka planını değiştir">${tplObj.label} ▾</button>
           <button type="button" class="so-ink-mini-btn so-ink-clear-btn" title="Bu tuvaldeki tüm çizimleri temizle">${SVG_ICONS.clear}<span>Temizle</span></button>
           <button type="button" class="so-ink-mini-btn so-ink-del-btn" title="Çizim tuvalini karttan sil">${SVG_ICONS.trash}<span>Sil</span></button>
@@ -1491,22 +1921,35 @@
       bindSafeTap(topBar.querySelector('.so-ink-tpl-btn'), () => cycleBlockTemplate(blockEl));
       bindSafeTap(topBar.querySelector('.so-ink-clear-btn'), () => clearInkBlock(blockEl));
       bindSafeTap(topBar.querySelector('.so-ink-del-btn'), () => deleteInkBlock(blockEl));
-      blockEl.appendChild(topBar);
     }
+    const expSel = topBar.querySelector('.so-ink-expand-select');
+    if (expSel) {
+      expSel.addEventListener('pointerdown', e => e.stopPropagation());
+      expSel.addEventListener('change', (e) => setBlockExpandMode(blockEl, e.target.value));
+    }
+    blockEl.appendChild(topBar);
+
+    const scrollWrap = document.createElement('div');
+    scrollWrap.className = 'so-ink-scroll-wrap';
+    scrollWrap.setAttribute('contenteditable', 'false');
 
     const stage = document.createElement('div');
     stage.className = 'so-ink-stage';
     stage.setAttribute('contenteditable', 'false');
-    stage.style.aspectRatio = `${doc.w} / ${doc.h}`;
-    blockEl.appendChild(stage);
+    applyStageDimensions(blockEl, stage, doc);
+    scrollWrap.appendChild(stage);
+    blockEl.appendChild(scrollWrap);
 
     const foot = document.createElement('div');
     foot.className = 'so-ink-block-foot';
     foot.setAttribute('contenteditable', 'false');
     foot.innerHTML = `
-      <button type="button" class="so-ink-extend-btn" title="Çizim tuvalini aşağı doğru 280px uzat">+ Alan Uzat (+280px)</button>
+      <button type="button" class="so-ink-extend-btn so-ink-extend-down-btn" title="Çizim tuvalini aşağı doğru 280px uzat">+ Aşağı (+280px)</button>
+      <button type="button" class="so-ink-extend-btn so-ink-extend-right-btn" title="Çizim tuvalini sağa doğru 320px genişlet">+ Yana (+320px)</button>
+      <span class="so-ink-expand-locked-lbl" style="display:none;">🔒 Genişleme kilitli</span>
     `;
-    bindSafeTap(foot.querySelector('.so-ink-extend-btn'), () => extendCanvasHeight(blockEl, 280, false));
+    bindSafeTap(foot.querySelector('.so-ink-extend-down-btn'), () => extendCanvasHeight(blockEl, 280, false));
+    bindSafeTap(foot.querySelector('.so-ink-extend-right-btn'), () => extendCanvasWidth(blockEl, 320, false));
     blockEl.appendChild(foot);
 
     bindStageEvents(blockEl, stage);
@@ -1522,8 +1965,49 @@
     schedulePersistBlock(blockEl);
     if (typeof window.showStudioToast === 'function') {
       window.showStudioToast(
-        isAuto ? `↕️ Tuval alt sınıra ulaşıldı — otomatik +${deltaPx}px uzatıldı.` : `↕️ Çizim alanı +${deltaPx}px uzatıldı.`,
+        isAuto ? `↕️ Tuval alt sınıra ulaşıldı — otomatik +${deltaPx}px uzatıldı.` : `↕️ Çizim alanı aşağı +${deltaPx}px uzatıldı.`,
         null, null, 2000
+      );
+    }
+  }
+
+  function extendCanvasWidth(blockEl, deltaPx = 320, isAuto = false) {
+    if (!blockEl || isOverlayEl(blockEl)) return;
+    const doc = getDocForElement(blockEl);
+    const nextW = Math.min(12000, Math.round(Number(doc.width || doc.w || 900) + deltaPx));
+    doc.w = nextW;
+    doc.width = nextW;
+    renderSvgIntoBlock(blockEl, doc);
+    if (selectionState && selectionState.blockEl === blockEl) renderSelectionOverlay();
+    schedulePersistBlock(blockEl);
+    const wrap = blockEl.querySelector('.so-ink-scroll-wrap');
+    if (wrap && !isAuto) {
+      requestAnimationFrame(() => {
+        wrap.scrollTo({ left: wrap.scrollWidth, behavior: 'smooth' });
+      });
+    }
+    if (typeof window.showStudioToast === 'function') {
+      window.showStudioToast(
+        isAuto ? `↔️ Tuval sağ sınıra ulaşıldı — otomatik +${deltaPx}px genişletildi.` : `↔️ Çizim alanı yana +${deltaPx}px genişletildi.`,
+        null, null, 2000
+      );
+    }
+  }
+
+  function extendCanvasBoth(blockEl, deltaW = 320, deltaH = 240, isAuto = false) {
+    if (!blockEl || isOverlayEl(blockEl)) return;
+    const doc = getDocForElement(blockEl);
+    const nextW = Math.min(12000, Math.round(Number(doc.width || doc.w || 900) + deltaW));
+    doc.w = nextW;
+    doc.width = nextW;
+    doc.h = Math.min(12000, Math.round(doc.h + deltaH));
+    renderSvgIntoBlock(blockEl, doc);
+    if (selectionState && selectionState.blockEl === blockEl) renderSelectionOverlay();
+    schedulePersistBlock(blockEl);
+    if (typeof window.showStudioToast === 'function') {
+      window.showStudioToast(
+        isAuto ? `✥ Tuval hem aşağı (+${deltaH}px) hem yana (+${deltaW}px) otomatik genişletildi.` : `✥ Tuval iki yönde genişletildi.`,
+        null, null, 2100
       );
     }
   }
@@ -1663,6 +2147,7 @@
     if (!blockEl || !blockEl.isConnected) return;
     const inkId = blockEl.getAttribute('data-ink-id');
     const doc = getDocForElement(blockEl);
+    doc.width = doc.w;
 
     if (isScratchpadEl(blockEl)) {
       await saveScratchpadDraft(doc);
@@ -1779,14 +2264,16 @@
     ctx.restore();
   }
 
-  function drawMathPlacementPreview(ctx, sym, p0, p1, color, sw, scaleX, scaleY) {
-    if (!ctx || !window.soShapeSnap) return;
+  function drawMathPlacementPreview(ctx, stampSpec, p0, p1, color, sw, scaleX, scaleY) {
+    if (!ctx || !window.soShapeSnap || !stampSpec) return;
     clearSingletonCanvas();
     const x = Math.min(p0.x, p1.x);
     const y = Math.min(p0.y, p1.y);
     const w = Math.max(36, Math.abs(p1.x - p0.x));
-    const h = Math.max(24, Math.abs(p1.y - p0.y));
-    const tempStamp = window.soShapeSnap.createMathStamp(sym, x + w / 2, y + h / 2, color, sw, [x, y, w, h]);
+    const h = Math.max(stampSpec.kind === 'solid3d' ? 36 : 24, Math.abs(p1.y - p0.y));
+    const tempStamp = stampSpec.kind === 'solid3d'
+      ? window.soShapeSnap.createSolid3d(stampSpec.sym, x + w / 2, y + h / 2, color, sw, [x, y, w, h], stampSpec.style || prefs.solid3dStyle || 'dashed')
+      : window.soShapeSnap.createMathStamp(stampSpec.sym, x + w / 2, y + h / 2, color, sw, [x, y, w, h]);
     // Kılavuz çerçevesi
     ctx.save();
     ctx.scale(scaleX, scaleY);
@@ -1818,7 +2305,12 @@
       if (e.target.closest('.so-ink-sel-bar')) return;
       const touches = e.touches || [];
       const changed = e.changedTouches || [];
-      // ∑ Yapı yerleştirme veya seçim modunda dokunmatik kullanıcılar da tek parmakla yerleştirebilsin
+      // "Sadece Kalem" açık olsa bile seçili öğe kutusu ve 8 tutamaç parmakla sürüklenebilsin
+      if (e.target.closest('.so-ink-sel-box, .so-sel-handle')) {
+        if (touches.length === 1) e.preventDefault();
+        return;
+      }
+      // ∑ Yapı / 3B şekil yerleştirme veya dokunarak çizimde tek parmak aktif
       if (pendingMathStamp || prefs.inputMode === 'touch-draw') {
         if (touches.length === 1) {
           e.preventDefault();
@@ -1886,14 +2378,17 @@
       const pt = getStageCoords(stageEl, doc, e.clientX, e.clientY);
       pt.t = e.timeStamp || performance.now();
 
-      // 1) ∑ Yapı Etkileşimli Yerleştirme Modu (Dokun veya Sürükle-Boyutlandır)
+      // 1) ∑ Yapı / 🧊 3B Cisim Etkileşimli Yerleştirme Modu (Dokun veya Sürükle-Boyutlandır)
       if (pendingMathStamp && window.soShapeSnap) {
         try { stageEl.setPointerCapture(e.pointerId); } catch (_) {}
         setInkActivityFlag(true);
         const attached = attachSingletonCanvas(stageEl, doc);
+        const spec = typeof pendingMathStamp === 'string'
+          ? { kind: 'math', sym: pendingMathStamp }
+          : { ...pendingMathStamp };
         activeStroke = {
           mode: 'place-math',
-          sym: pendingMathStamp,
+          stampSpec: spec,
           pointerId: e.pointerId,
           pointerType: e.pointerType,
           blockEl,
@@ -1988,6 +2483,7 @@
         ctx: attached.ctx,
         points: [pt],
         pathLen: 0,
+        maxX: pt.x,
         maxY: pt.y,
         prevWRef: { w: baseSw },
         holdTimer: null,
@@ -2019,12 +2515,13 @@
 
         activeStroke.points.push(pt);
         activeStroke.pathLen += stepDist;
+        if (activeStroke.maxX != null && pt.x > activeStroke.maxX) activeStroke.maxX = pt.x;
         if (activeStroke.maxY != null && pt.y > activeStroke.maxY) activeStroke.maxY = pt.y;
 
         if (activeStroke.mode === 'place-math') {
           drawMathPlacementPreview(
             activeStroke.ctx,
-            activeStroke.sym,
+            activeStroke.stampSpec,
             activeStroke.points[0],
             pt,
             activeStroke.color,
@@ -2139,6 +2636,7 @@
 
       if (st.mode === 'place-math') {
         if (isCancel) return;
+        const spec = st.stampSpec || { kind: 'math', sym: st.sym };
         const p0 = st.points[0];
         const pLast = st.points[st.points.length - 1];
         const dragDist = Math.hypot(pLast.x - p0.x, pLast.y - p0.y);
@@ -2147,14 +2645,23 @@
           const bx = Math.min(p0.x, pLast.x);
           const by = Math.min(p0.y, pLast.y);
           const bw = Math.max(36, Math.abs(pLast.x - p0.x));
-          const bh = Math.max(24, Math.abs(pLast.y - p0.y));
-          stamp = window.soShapeSnap.createMathStamp(st.sym, bx + bw / 2, by + bh / 2, st.color, st.baseSw, [bx, by, bw, bh]);
+          const bh = Math.max(spec.kind === 'solid3d' ? 36 : 24, Math.abs(pLast.y - p0.y));
+          stamp = spec.kind === 'solid3d'
+            ? window.soShapeSnap.createSolid3d(spec.sym, bx + bw / 2, by + bh / 2, st.color, st.baseSw, [bx, by, bw, bh], spec.style || prefs.solid3dStyle || 'dashed')
+            : window.soShapeSnap.createMathStamp(spec.sym, bx + bw / 2, by + bh / 2, st.color, st.baseSw, [bx, by, bw, bh]);
         } else {
           // Tek dokunuş: tam dokunulan koordinata varsayılan boyutta yerleştir
-          const def = window.soShapeSnap.MATH_STAMP_LIST.find(m => m.sym === st.sym) || { w: 180, h: 120 };
+          const list = spec.kind === 'solid3d'
+            ? (window.soShapeSnap.SOLID3D_LIST || [])
+            : (window.soShapeSnap.MATH_STAMP_LIST || []);
+          const def = spec.kind === 'solid3d'
+            ? (list.find(m => m.sh === spec.sym) || { w: 160, h: 160 })
+            : (list.find(m => m.sym === spec.sym) || { w: 180, h: 120 });
           const bx = Math.max(8, Math.min(st.doc.w - def.w - 8, p0.x - def.w / 2));
           const by = Math.max(8, Math.min(st.doc.h - def.h - 8, p0.y - def.h / 2));
-          stamp = window.soShapeSnap.createMathStamp(st.sym, p0.x, p0.y, st.color, st.baseSw, [bx, by, def.w, def.h]);
+          stamp = spec.kind === 'solid3d'
+            ? window.soShapeSnap.createSolid3d(spec.sym, p0.x, p0.y, st.color, st.baseSw, [bx, by, def.w, def.h], spec.style || prefs.solid3dStyle || 'dashed')
+            : window.soShapeSnap.createMathStamp(spec.sym, p0.x, p0.y, st.color, st.baseSw, [bx, by, def.w, def.h]);
         }
         st.doc.items.push(stamp);
         pushHistory(st.inkId, { type: 'add', item: stamp });
@@ -2162,7 +2669,8 @@
         renderSvgIntoBlock(st.blockEl, st.doc);
         schedulePersistBlock(st.blockEl);
         if (typeof window.showStudioToast === 'function') {
-          window.showStudioToast(`∑ ${window.soShapeSnap.getShapeLabel(stamp)} yerleştirildi (Seçim aracıyla taşınabilir/boyutlandırılabilir).`, null, null, 2400);
+          const icon = spec.kind === 'solid3d' ? '🧊' : '∑';
+          window.showStudioToast(`${icon} ${window.soShapeSnap.getShapeLabel(stamp)} yerleştirildi (8 tutamaçla boyutlandırılabilir, parça silgiyle kesilebilir).`, null, null, 2500);
         }
         return;
       }
@@ -2232,8 +2740,18 @@
         pushHistory(st.inkId, { type: 'add', item: rawItem });
       }
 
-      if (!isOverlayEl(st.blockEl) && st.maxY >= st.doc.h * 0.85) {
+      const expMode = getBlockExpandMode(st.blockEl, st.doc);
+      const canDown = !isOverlayEl(st.blockEl) && (expMode === 'down' || expMode === 'both');
+      const canRight = !isOverlayEl(st.blockEl) && (expMode === 'right' || expMode === 'both');
+      const needDown = canDown && st.maxY >= st.doc.h * 0.85;
+      const needRight = canRight && st.maxX >= st.doc.w * 0.85;
+
+      if (needDown && needRight) {
+        extendCanvasBoth(st.blockEl, 320, 240, true);
+      } else if (needDown) {
         extendCanvasHeight(st.blockEl, 240, true);
+      } else if (needRight) {
+        extendCanvasWidth(st.blockEl, 320, true);
       } else {
         renderSvgIntoBlock(st.blockEl, st.doc);
         schedulePersistBlock(st.blockEl);
@@ -2340,9 +2858,9 @@
   }
 
   /* ========================================================================
-     7. ∑ YAPI ETKİLEŞİMLİ YERLEŞTİRME MODU (DOKUN VEYA SÜRÜKLE-BOYUTLANDIR)
+     7. ∑ YAPI & 🧊 3B CİSİM ETKİLEŞİMLİ YERLEŞTİRME MODU (DOKUN VEYA SÜRÜKLE)
      ======================================================================== */
-  function startMathPlacement(sym) {
+  function startStampPlacement(kind, sym, style = null) {
     if (!window.soShapeSnap) return;
     closeInkPopovers();
     clearSelection();
@@ -2364,22 +2882,35 @@
       return;
     }
 
-    pendingMathStamp = sym;
+    const cleanKind = kind === 'solid3d' ? 'solid3d' : 'math';
+    pendingMathStamp = {
+      kind: cleanKind,
+      sym,
+      style: cleanKind === 'solid3d' ? (style || prefs.solid3dStyle || 'dashed') : null
+    };
     document.body.classList.add('so-math-placing');
     refreshToolbarControls();
-    const def = window.soShapeSnap.MATH_STAMP_LIST.find(m => m.sym === sym);
+    const def = cleanKind === 'solid3d'
+      ? (window.soShapeSnap.SOLID3D_LIST || []).find(s => s.sh === sym)
+      : (window.soShapeSnap.MATH_STAMP_LIST || []).find(m => m.sym === sym);
+    const prefix = cleanKind === 'solid3d' ? '🧊' : '∑';
     if (typeof window.showStudioToast === 'function') {
-      window.showStudioToast(`∑ ${def ? def.label : 'Yapı'} yerleştirme açık: Tuvalde istediğiniz yere dokunun veya sürükleyip boyut çizin.`, null, null, 3200);
+      window.showStudioToast(`${prefix} ${def ? def.label : 'Yapı'} yerleştirme açık: Tuvalde istediğiniz yere dokunun veya sürükleyip boyut çizin.`, null, null, 3200);
     }
+  }
+
+  function startMathPlacement(sym) {
+    startStampPlacement('math', sym);
   }
 
   function cancelMathPlacement(silent = false) {
     if (!pendingMathStamp) return;
+    const was3d = pendingMathStamp.kind === 'solid3d';
     pendingMathStamp = null;
     document.body.classList.remove('so-math-placing');
     refreshToolbarControls();
     if (!silent && typeof window.showStudioToast === 'function') {
-      window.showStudioToast('∑ Yapı yerleştirme iptal edildi.', null, null, 1400);
+      window.showStudioToast(was3d ? '🧊 3B şekil yerleştirme iptal edildi.' : '∑ Yapı yerleştirme iptal edildi.', null, null, 1400);
     }
   }
 
@@ -2407,7 +2938,10 @@
       const w = Number(el.getAttribute('data-ink-w') || 900);
       const h = Number(el.getAttribute('data-ink-h') || (isOverlayEl(el) ? 600 : 400));
       const tpl = el.getAttribute('data-ink-tpl') || (isOverlayEl(el) ? 'plain' : prefs.defaultTpl);
-      doc = makeNewDoc(w, h, tpl);
+      const exp = el.getAttribute('data-ink-expand') || null;
+      doc = makeNewDoc(w, h, tpl, exp);
+    } else {
+      normalizeInkDoc(doc, Number(el.getAttribute('data-ink-w') || 900), Number(el.getAttribute('data-ink-h') || 400), el.getAttribute('data-ink-tpl') || prefs.defaultTpl);
     }
     docCache.set(inkId, doc);
     el.dataset.hydratedHash = hash;
@@ -2454,7 +2988,8 @@
             hash: n.getAttribute('data-asset') || '',
             w: n.getAttribute('data-ink-w'),
             h: n.getAttribute('data-ink-h'),
-            tpl: n.getAttribute('data-ink-tpl')
+            tpl: n.getAttribute('data-ink-tpl'),
+            expand: n.getAttribute('data-ink-expand')
           });
         });
       }
@@ -2467,6 +3002,7 @@
         if (t.w) live.setAttribute('data-ink-w', t.w);
         if (t.h) live.setAttribute('data-ink-h', t.h);
         if (t.tpl) live.setAttribute('data-ink-tpl', t.tpl);
+        if (t.expand) live.setAttribute('data-ink-expand', t.expand);
         live.dataset.hydratedHash = '';
         await hydrateSingleInkNode(live);
       }
@@ -2503,7 +3039,7 @@
   /* ========================================================================
      9. KART, ÖNCÜL KARTI & GÖRSEL ÜZERİ ÇİZİM EKLEME KANCALARI
      ======================================================================== */
-  function createInkBlockElement({ w = 900, h = 400, tpl = prefs.defaultTpl || 'grid', hash = '' } = {}) {
+  function createInkBlockElement({ w = 900, h = 400, tpl = prefs.defaultTpl || 'grid', hash = '', expand = null } = {}) {
     const inkId = 'ink_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
     const div = document.createElement('div');
     div.className = 'so-ink-block';
@@ -2512,6 +3048,7 @@
     div.setAttribute('data-ink-w', String(w));
     div.setAttribute('data-ink-h', String(h));
     div.setAttribute('data-ink-tpl', tpl);
+    div.setAttribute('data-ink-expand', sanitizeExpandMode(expand || prefs.expandMode));
     div.setAttribute('contenteditable', 'false');
     return div;
   }
@@ -2522,13 +3059,14 @@
     if (!rowEl || !contentEl) return null;
     if (typeof window.pushUndo === 'function') window.pushUndo('active');
 
-    const w = docOverride?.w || 900;
-    const h = docOverride?.h || 400;
+    const w = Number(docOverride?.width || docOverride?.w || 900);
+    const h = Number(docOverride?.h || 400);
     const tpl = docOverride?.tpl || prefs.defaultTpl || 'grid';
-    const blockEl = createInkBlockElement({ w, h, tpl, hash });
+    const expand = docOverride?.expand || prefs.expandMode || 'down';
+    const blockEl = createInkBlockElement({ w, h, tpl, hash, expand });
     const inkId = blockEl.getAttribute('data-ink-id');
 
-    const doc = docOverride ? JSON.parse(JSON.stringify(docOverride)) : makeNewDoc(w, h, tpl);
+    const doc = docOverride ? normalizeInkDoc(JSON.parse(JSON.stringify(docOverride)), w, h, tpl) : makeNewDoc(w, h, tpl, expand);
     docCache.set(inkId, doc);
     contentEl.appendChild(blockEl);
     buildBlockChrome(blockEl, doc);
@@ -2575,6 +3113,7 @@
     if (typeof window.pushUndo === 'function') window.pushUndo('active');
     const inkId = 'ink_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
     const tpl = prefs.defaultTpl || 'grid';
+    const exp = sanitizeExpandMode(prefs.expandMode);
     const newBlk = {
       id: 'blk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
       role: 'Çizim',
@@ -2584,7 +3123,7 @@
       sideNotes: [],
       sideNotesHidden: false,
       pageBreak: false,
-      html: `<div class="so-ink-block" data-ink-id="${inkId}" data-ink-w="900" data-ink-h="460" data-ink-tpl="${tpl}" contenteditable="false"></div>`
+      html: `<div class="so-ink-block" data-ink-id="${inkId}" data-ink-w="900" data-ink-h="460" data-ink-tpl="${tpl}" data-ink-expand="${exp}" contenteditable="false"></div>`
     };
     const pos = Math.max(0, Math.min(note.blocks.length, Number(idx) + 1));
     note.blocks.splice(pos, 0, newBlk);
@@ -2660,12 +3199,12 @@
      10. YEREL GEÇİCİ KARALAMA TAHTASI (BULUTA GİTMEZ, YEREL IDB)
      ======================================================================== */
   async function loadScratchpadDraft() {
-    if (scratchpadDoc) return scratchpadDoc;
+    if (scratchpadDoc) return normalizeInkDoc(scratchpadDoc, 900, 480, prefs.defaultTpl || 'grid');
     try {
       if (typeof window.idbGetStateKey === 'function') {
         const rec = await window.idbGetStateKey(SCRATCHPAD_IDB_KEY);
         if (rec && Array.isArray(rec.items)) {
-          scratchpadDoc = rec;
+          scratchpadDoc = normalizeInkDoc(rec, 900, 480, prefs.defaultTpl || 'grid');
           return scratchpadDoc;
         }
       }
@@ -2675,7 +3214,7 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.items)) {
-          scratchpadDoc = parsed;
+          scratchpadDoc = normalizeInkDoc(parsed, 900, 480, prefs.defaultTpl || 'grid');
           return scratchpadDoc;
         }
       }
@@ -2686,6 +3225,7 @@
 
   async function saveScratchpadDraft(doc) {
     if (!doc) return;
+    normalizeInkDoc(doc, 900, 480, prefs.defaultTpl || 'grid');
     scratchpadDoc = doc;
     try {
       if (typeof window.idbSetStateKey === 'function') {
@@ -2700,6 +3240,9 @@
 
   async function openScratchpadDrawer() {
     ensureInkUiMounted();
+    closeInkPopovers();
+    clearSelection();
+    resetPopoverPositionCache();
     const drawer = document.getElementById('soScratchpadDrawer');
     if (!drawer) return;
     scratchpadOpen = true;
@@ -2720,7 +3263,9 @@
   }
 
   function closeScratchpadDrawer() {
+    closeInkPopovers();
     clearSelection();
+    resetPopoverPositionCache();
     const drawer = document.getElementById('soScratchpadDrawer');
     if (drawer) drawer.classList.remove('open');
     scratchpadOpen = false;
@@ -2736,6 +3281,71 @@
     if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
     if (scratchpadOpen) closeScratchpadDrawer();
     else openScratchpadDrawer();
+  }
+
+  async function saveScratchpadAsNewNote() {
+    const doc = await loadScratchpadDraft();
+    if (!doc || !doc.items.length) {
+      if (typeof window.showStudioToast === 'function') {
+        window.showStudioToast('Karalama tahtası boş — önce bir şeyler çizin.', null, null, 2200);
+      }
+      return;
+    }
+    if (typeof window.createNewNote !== 'function') {
+      if (typeof window.showStudioToast === 'function') {
+        window.showStudioToast('Yeni not oluşturma fonksiyonu hazır değil.', null, null, 2400);
+      }
+      return;
+    }
+
+    const docCopy = normalizeInkDoc(JSON.parse(JSON.stringify(doc)), 900, 480, prefs.defaultTpl || 'grid');
+    let hash = '';
+    if (typeof window.soAssets?.storeJsonAsset === 'function') {
+      hash = await window.soAssets.storeJsonAsset(JSON.stringify(docCopy)).catch(() => '');
+    }
+
+    const monthsTr = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+    const now = new Date();
+    const dd = String(now.getDate()).padStart(2, '0');
+    const mmm = monthsTr[now.getMonth()];
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    const noteTitle = `Karalama — ${dd} ${mmm} ${hh}:${mm}`;
+
+    const inkId = 'ink_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    docCache.set(inkId, docCopy);
+
+    const hashAttr = hash ? ` data-asset="${escAttr(hash)}"` : '';
+    const expandAttr = ` data-ink-expand="${escAttr(docCopy.expand || prefs.expandMode || 'down')}"`;
+    const firstBlock = {
+      id: 'blk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      role: 'Çizim',
+      pin: null,
+      premises: [],
+      premisesHidden: false,
+      sideNotes: [],
+      sideNotesHidden: false,
+      pageBreak: false,
+      html: `<div class="so-ink-block" data-ink-id="${inkId}"${hashAttr} data-ink-w="${docCopy.w}" data-ink-h="${docCopy.h}" data-ink-tpl="${escAttr(docCopy.tpl || 'grid')}"${expandAttr} contenteditable="false"></div>`
+    };
+
+    // Cihaz varsayılan klasörü (sohbet_okulu_device_folder_id), yoksa aktif klasör
+    const deviceFolderId = typeof window.getDeviceDefaultFolderId === 'function' ? window.getDeviceDefaultFolderId() : '';
+    closeScratchpadDrawer();
+    window.createNewNote(false, noteTitle, [firstBlock], deviceFolderId || null);
+
+    setTimeout(() => {
+      hydrateAllInEditor();
+      const liveEl = findBlockByInkId(inkId);
+      if (liveEl) {
+        activeInkId = inkId;
+        highlightActiveBlock(liveEl);
+      }
+    }, 60);
+
+    if (typeof window.showStudioToast === 'function') {
+      window.showStudioToast(`📝 "${noteTitle}" yeni not olarak kaydedildi ve açıldı!`, null, null, 2800);
+    }
   }
 
   async function appendScratchpadToActiveCard() {
@@ -2972,17 +3582,30 @@
   }
 
   function closeInkPopovers() {
-    document.getElementById('soInkMathMenu')?.classList.remove('open');
-    document.getElementById('soInkSettingsMenu')?.classList.remove('open');
-    document.getElementById('soInkThemeMenu')?.classList.remove('open');
+    document.getElementById('soStampPopover')?.classList.remove('open');
+    document.getElementById('soInkSettingsPopover')?.classList.remove('open');
+    document.getElementById('soThemePopover')?.classList.remove('open');
     const slotMenu = document.getElementById('soInkSlotEditMenu');
     if (slotMenu) slotMenu.classList.remove('open');
+    activePopoverState = null;
     activeSlotEditIdx = -1;
   }
 
+  function openBodyAnchoredPopover(popId, className, anchorEl, renderFn, { align = 'right', prefer = 'below' } = {}) {
+    bindFloatingViewportListeners();
+    const menu = ensureBodyPortalEl(popId, className);
+    const wasOpen = menu.classList.contains('open');
+    closeInkPopovers();
+    if (wasOpen) return;
+    if (typeof renderFn === 'function') renderFn(menu);
+    menu.classList.add('open');
+    activePopoverState = { el: menu, anchorEl, align, prefer };
+    positionBodyPopover(menu, anchorEl, { prefer, align, gap: 8, margin: 8 });
+  }
+
   function openSlotEditPopover(slotIdx, anchorEl) {
-    const menu = document.getElementById('soInkSlotEditMenu');
-    if (!menu) return;
+    bindFloatingViewportListeners();
+    const menu = ensureBodyPortalEl('soInkSlotEditMenu', 'so-ink-popover so-ink-slot-pop');
     closeInkPopovers();
     activeSlotEditIdx = slotIdx;
     const curHex = customSlots[slotIdx] || '#0d9488';
@@ -2996,15 +3619,11 @@
         <button type="button" class="so-ink-mode-opt is-danger-opt" id="soSlotResetBtn">✕ Sıfırla</button>
       </div>
     `;
-    if (anchorEl) {
-      const r = anchorEl.getBoundingClientRect();
-      const barRect = document.getElementById('soInkToolbar')?.getBoundingClientRect();
-      if (barRect) {
-        menu.style.left = Math.max(8, Math.min(window.innerWidth - 220, r.left - barRect.left - 40)) + 'px';
-        menu.style.right = 'auto';
-      }
-    }
     menu.classList.add('open');
+    if (anchorEl) {
+      activePopoverState = { el: menu, anchorEl, align: 'center', prefer: 'below' };
+      positionBodyPopover(menu, anchorEl, { prefer: 'below', align: 'center', gap: 8, margin: 8 });
+    }
 
     menu.querySelector('#soSlotEditPicker')?.addEventListener('change', (e) => {
       const val = e.target.value;
@@ -3029,12 +3648,19 @@
     if (uiBootstrapped) return;
     uiBootstrapped = true;
     applyInputModeBodyClass();
+    bindFloatingViewportListeners();
 
     if (!themeObserverBound && typeof MutationObserver !== 'undefined') {
       themeObserverBound = true;
       const obs = new MutationObserver(() => rerenderAllVisibleBlocksForTheme());
       obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     }
+
+    // Body portal popover konteynerlerini hazırla (tuval overflow:hidden dışına çıkar)
+    ensureBodyPortalEl('soStampPopover', 'so-ink-popover so-stamp-pop');
+    ensureBodyPortalEl('soThemePopover', 'so-ink-popover so-ink-theme-pop');
+    ensureBodyPortalEl('soInkSettingsPopover', 'so-ink-popover so-ink-settings-pop');
+    ensureBodyPortalEl('soInkSlotEditMenu', 'so-ink-popover so-ink-slot-pop');
 
     // 1. Üst Kalem Araç Çubuğu
     const bar = document.getElementById('soInkToolbar');
@@ -3090,14 +3716,14 @@
             ${TEMPLATES.map(t => `<option value="${t.id}">${t.label}</option>`).join('')}
           </select>
 
+          <button type="button" class="so-ink-tb-btn so-ink-input-toggle" id="soInkInputModeBtn" title="Tek tıkla Sadece Kalem (Avuç İçi Reddi) / Parmakla da Çiz arasında geç">🖊️ Sadece Kalem</button>
+
           <div class="so-ink-pop-anchor">
-            <button type="button" class="so-ink-tb-btn" id="soInkMathBtn" title="Etkileşimli matematik yapıları (tıkla veya sürükleyerek yerleştir)">${SVG_ICONS.math}<span class="so-ink-tb-lbl">Yapı</span></button>
-            <div class="so-ink-popover" id="soInkMathMenu"></div>
+            <button type="button" class="so-ink-tb-btn" id="soInkMathBtn" title="Matematik yapıları &amp; 3B Geometrik Cisimler (dokun veya sürükle)">${SVG_ICONS.math}<span class="so-ink-tb-lbl">Yapı / 3B</span></button>
           </div>
 
           <div class="so-ink-pop-anchor">
             <button type="button" class="so-ink-tb-btn" id="soInkThemeBtn" title="Tema / Semantik Renk Güncelle">${SVG_ICONS.theme}<span class="so-ink-tb-lbl">Tema</span></button>
-            <div class="so-ink-popover so-ink-theme-pop" id="soInkThemeMenu"></div>
           </div>
 
           <button type="button" class="so-ink-tb-btn" id="soInkUndoBtn" title="Geri Al (Şekil düzeltmede 2 kademeli)">${SVG_ICONS.undo}</button>
@@ -3107,14 +3733,12 @@
 
           <div class="so-ink-pop-anchor">
             <button type="button" class="so-ink-tb-btn" id="soInkSettingsBtn" title="Avuç İçi Reddi ve Hold-to-Snap Ayarları">${SVG_ICONS.settings}</button>
-            <div class="so-ink-popover so-ink-settings-pop" id="soInkSettingsMenu"></div>
           </div>
         </div>
         <div class="so-ink-placing-banner" id="soInkPlacingBanner" style="display:none;">
           <span id="soInkPlacingText">∑ Yapı yerleştirme aktif — tuvalde dokunun veya sürükleyip boyut çizin</span>
           <button type="button" class="so-ink-mini-btn" id="soInkCancelPlaceBtn">✕ İptal</button>
         </div>
-        <div class="so-ink-popover so-ink-slot-pop" id="soInkSlotEditMenu"></div>
       `;
 
       bar.querySelectorAll('[data-ink-tool]').forEach(btn => {
@@ -3136,39 +3760,27 @@
       bar.querySelector('#soInkCustomColor')?.addEventListener('input', (e) => setInkColor(e.target.value));
       bar.querySelector('#soInkRoleSelect')?.addEventListener('change', (e) => setActiveRole(e.target.value));
       bar.querySelector('#soInkTplSelect')?.addEventListener('change', (e) => setDefaultTemplateFromToolbar(e.target.value));
+      bindSafeTap(bar.querySelector('#soInkInputModeBtn'), () => {
+        setInkInputMode(prefs.inputMode === 'pen-only' ? 'touch-draw' : 'pen-only');
+      });
       bindSafeTap(bar.querySelector('#soInkUndoBtn'), () => undoInk());
       bindSafeTap(bar.querySelector('#soInkRedoBtn'), () => redoInk());
       bindSafeTap(bar.querySelector('#soInkScratchpadBtn'), (e) => toggleScratchpadDrawer(e));
       bindSafeTap(bar.querySelector('#soInkCancelPlaceBtn'), () => cancelMathPlacement(false));
 
-      bindSafeTap(bar.querySelector('#soInkMathBtn'), () => {
-        const menu = document.getElementById('soInkMathMenu');
-        const wasOpen = menu?.classList.contains('open');
-        closeInkPopovers();
-        if (menu && !wasOpen) {
-          renderMathPopover(menu);
-          menu.classList.add('open');
-        }
+      const mathBtn = bar.querySelector('#soInkMathBtn');
+      bindSafeTap(mathBtn, () => {
+        openBodyAnchoredPopover('soStampPopover', 'so-ink-popover so-stamp-pop', mathBtn, renderMathPopover, { align: 'center', prefer: 'below' });
       });
 
-      bindSafeTap(bar.querySelector('#soInkThemeBtn'), () => {
-        const menu = document.getElementById('soInkThemeMenu');
-        const wasOpen = menu?.classList.contains('open');
-        closeInkPopovers();
-        if (menu && !wasOpen) {
-          renderThemeRecolorPopover(menu);
-          menu.classList.add('open');
-        }
+      const themeBtn = bar.querySelector('#soInkThemeBtn');
+      bindSafeTap(themeBtn, () => {
+        openBodyAnchoredPopover('soThemePopover', 'so-ink-popover so-ink-theme-pop', themeBtn, renderThemeRecolorPopover, { align: 'right', prefer: 'below' });
       });
 
-      bindSafeTap(bar.querySelector('#soInkSettingsBtn'), () => {
-        const menu = document.getElementById('soInkSettingsMenu');
-        const wasOpen = menu?.classList.contains('open');
-        closeInkPopovers();
-        if (menu && !wasOpen) {
-          renderInkSettingsPopover(menu);
-          menu.classList.add('open');
-        }
+      const settingsBtn = bar.querySelector('#soInkSettingsBtn');
+      bindSafeTap(settingsBtn, () => {
+        openBodyAnchoredPopover('soInkSettingsPopover', 'so-ink-popover so-ink-settings-pop', settingsBtn, renderInkSettingsPopover, { align: 'right', prefer: 'below' });
       });
     }
 
@@ -3194,11 +3806,17 @@
 
     // 3. Karalama Tahtası Çekmecesi butonlarını bağla
     bindSafeTap(document.getElementById('soSpAddToCardBtn'), () => appendScratchpadToActiveCard());
+    bindSafeTap(document.getElementById('soSpSaveAsNoteBtn'), () => saveScratchpadAsNewNote());
     bindSafeTap(document.getElementById('soSpClearBtn'), () => clearScratchpadDrawer());
     bindSafeTap(document.getElementById('soSpCloseBtn'), () => closeScratchpadDrawer());
 
     document.addEventListener('click', (e) => {
-      if (!e.target.closest('.so-ink-pop-anchor') && !e.target.closest('#soInkSlotEditMenu') && !e.target.closest('#soInkCustomSlots')) {
+      if (
+        !e.target.closest('.so-ink-pop-anchor') &&
+        !e.target.closest('.so-ink-popover') &&
+        !e.target.closest('#soInkSlotEditMenu') &&
+        !e.target.closest('#soInkCustomSlots')
+      ) {
         closeInkPopovers();
       }
     });
@@ -3206,17 +3824,82 @@
     refreshToolbarControls();
   }
 
+  function buildSolid3dPreviewThumb(sh, style) {
+    if (!window.soShapeSnap?.renderSolid3dSvg) return '';
+    const sample = { k: 'solid3d', sh, st: style || 'dashed', c: 'currentColor', sw: 2.2, op: 1, box: [6, 5, 44, 42] };
+    return `<svg class="so-3d-thumb" viewBox="0 0 56 52" aria-hidden="true">${window.soShapeSnap.renderSolid3dSvg(sample, 'currentColor')}</svg>`;
+  }
+
   function renderMathPopover(menu) {
-    const list = window.soShapeSnap?.MATH_STAMP_LIST || [];
+    const mathList = window.soShapeSnap?.MATH_STAMP_LIST || [];
+    const solidList = window.soShapeSnap?.SOLID3D_LIST || [];
+    const solidStyles = window.soShapeSnap?.SOLID3D_STYLES || [
+      { id: 'dashed', label: 'Kesikli İskelet', short: 'Kesikli' },
+      { id: 'wire', label: 'Tam İskelet', short: 'Tam' },
+      { id: 'shaded', label: 'Taralı 3B', short: 'Taralı' }
+    ];
+    const activeTab = prefs.stampTab === 'solid3d' ? 'solid3d' : 'math';
+    const curStyle = prefs.solid3dStyle || 'dashed';
+
+    let bodyHtml = '';
+    if (activeTab === 'solid3d') {
+      bodyHtml = `
+        <div class="so-pop-hint" style="margin-bottom:6px;">Stili seçin, ardından cisme tıklayıp tuvalde dokunun veya sürükleyerek çizin.</div>
+        <div class="so-ink-mode-switch" style="margin-bottom:8px;">
+          ${solidStyles.map(st => `<button type="button" class="so-ink-mode-opt ${curStyle === st.id ? 'active' : ''}" data-s3-style="${st.id}" title="${st.label}">${st.label}</button>`).join('')}
+        </div>
+        <div class="so-solid3d-grid">
+          ${solidList.map(s => {
+            const isAct = pendingMathStamp && pendingMathStamp.kind === 'solid3d' && pendingMathStamp.sym === s.sh;
+            return `<button type="button" class="so-math-stamp-btn so-solid3d-btn ${isAct ? 'active' : ''}" data-solid3d="${s.sh}">${buildSolid3dPreviewThumb(s.sh, curStyle)}<span>${s.label}</span></button>`;
+          }).join('')}
+        </div>
+      `;
+    } else {
+      bodyHtml = `
+        <div class="so-pop-hint" style="margin-bottom:8px;">Yapıyı seçin, ardından tuvalde istediğiniz yere dokunun veya sürükleyerek boyutunu çizin.</div>
+        <div class="so-math-grid">
+          ${mathList.map(m => {
+            const isAct = pendingMathStamp && pendingMathStamp.kind === 'math' && pendingMathStamp.sym === m.sym;
+            return `<button type="button" class="so-math-stamp-btn ${isAct ? 'active' : ''}" data-sym="${m.sym}"><strong>${m.short}</strong><span>${m.label.replace(m.short, '').trim()}</span></button>`;
+          }).join('')}
+        </div>
+      `;
+    }
+
     menu.innerHTML = `
-      <div class="so-pop-title">∑ Yapı Yerleştir (Dokun veya Sürükle)</div>
-      <div class="so-pop-hint" style="margin-bottom:8px;">Yapıyı seçin, ardından tuvalde istediğiniz yere dokunun veya sürükleyerek boyutunu çizin.</div>
-      <div class="so-math-grid">
-        ${list.map(m => `<button type="button" class="so-math-stamp-btn ${pendingMathStamp === m.sym ? 'active' : ''}" data-sym="${m.sym}"><strong>${m.short}</strong><span>${m.label.replace(m.short, '').trim()}</span></button>`).join('')}
+      <div class="so-stamp-tabs">
+        <button type="button" class="so-ink-mode-opt ${activeTab === 'math' ? 'active' : ''}" data-stamp-tab="math">∑ Matematik</button>
+        <button type="button" class="so-ink-mode-opt ${activeTab === 'solid3d' ? 'active' : ''}" data-stamp-tab="solid3d">🧊 3B Şekiller</button>
       </div>
+      ${bodyHtml}
     `;
+
+    menu.querySelectorAll('[data-stamp-tab]').forEach(btn => {
+      bindSafeTap(btn, () => {
+        prefs.stampTab = btn.dataset.stampTab === 'solid3d' ? 'solid3d' : 'math';
+        savePrefs();
+        renderMathPopover(menu);
+        if (activePopoverState?.el === menu && activePopoverState.anchorEl) {
+          positionBodyPopover(menu, activePopoverState.anchorEl, { prefer: 'below', align: 'center', gap: 8, margin: 8 });
+        }
+      });
+    });
+
+    menu.querySelectorAll('[data-s3-style]').forEach(btn => {
+      bindSafeTap(btn, () => {
+        prefs.solid3dStyle = btn.dataset.s3Style;
+        savePrefs();
+        renderMathPopover(menu);
+      });
+    });
+
     menu.querySelectorAll('[data-sym]').forEach(btn => {
-      bindSafeTap(btn, () => startMathPlacement(btn.dataset.sym));
+      bindSafeTap(btn, () => startStampPlacement('math', btn.dataset.sym));
+    });
+
+    menu.querySelectorAll('[data-solid3d]').forEach(btn => {
+      bindSafeTap(btn, () => startStampPlacement('solid3d', btn.dataset.solid3d, prefs.solid3dStyle || 'dashed'));
     });
   }
 
@@ -3333,6 +4016,7 @@
     });
 
     bindSafeTap(menu.querySelector('#soThemeApplyBtn'), () => applySemanticThemeRecolor());
+    scheduleFloatingReposition();
   }
 
   function renderInkSettingsPopover(menu) {
@@ -3413,6 +4097,7 @@
         renderInkSettingsPopover(menu);
       });
     });
+    scheduleFloatingReposition();
   }
 
   function renderCustomSlotsRow() {
@@ -3590,6 +4275,16 @@
       const tplSel = document.getElementById('soInkTplSelect');
       if (tplSel) tplSel.value = prefs.defaultTpl || 'grid';
 
+      const inputBtn = document.getElementById('soInkInputModeBtn');
+      if (inputBtn) {
+        const isTouch = prefs.inputMode === 'touch-draw';
+        inputBtn.textContent = isTouch ? '👆 Parmakla da' : '🖊️ Sadece Kalem';
+        inputBtn.classList.toggle('active', isTouch);
+        inputBtn.title = isTouch
+          ? 'Parmakla da Çiz aktif (1 parmak çizer, 2 parmak kaydırır — Sadece Kalem moduna geçmek için dokunun)'
+          : 'Sadece Kalem aktif (Avuç içi reddi açık, parmak sayfayı kaydırır — Parmakla da çizmek için dokunun)';
+      }
+
       const mathBtn = document.getElementById('soInkMathBtn');
       if (mathBtn) mathBtn.classList.toggle('active', Boolean(pendingMathStamp));
 
@@ -3597,9 +4292,14 @@
       if (placeBanner) {
         placeBanner.style.display = pendingMathStamp ? 'flex' : 'none';
         if (pendingMathStamp && window.soShapeSnap) {
-          const def = window.soShapeSnap.MATH_STAMP_LIST.find(m => m.sym === pendingMathStamp);
+          const is3d = pendingMathStamp.kind === 'solid3d';
+          const def = is3d
+            ? (window.soShapeSnap.SOLID3D_LIST || []).find(s => s.sh === pendingMathStamp.sym)
+            : (window.soShapeSnap.MATH_STAMP_LIST || []).find(m => m.sym === pendingMathStamp.sym);
           const txt = document.getElementById('soInkPlacingText');
-          if (txt) txt.textContent = `∑ ${def ? def.label : 'Yapı'} yerleştirme aktif — tuvalde istediğiniz noktaya dokunun veya sürükleyip boyut çizin`;
+          if (txt) {
+            txt.textContent = `${is3d ? '🧊' : '∑'} ${def ? def.label : 'Yapı'} yerleştirme aktif — tuvalde istediğiniz noktaya dokunun veya sürükleyip boyut çizin`;
+          }
         }
       }
 
@@ -3710,7 +4410,10 @@
     closeScratchpadDrawer,
     toggleScratchpadDrawer,
     appendScratchpadToActiveCard,
+    saveScratchpadAsNewNote,
     clearScratchpadDrawer,
+    completeSelectionShapes,
+    startStampPlacement,
     undoInk,
     redoInk,
     onEnterInkMode,

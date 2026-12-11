@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143528" />
-  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.15.2</title>
+  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.15.3</title>
 
   <!-- 8 Eğitim & Okuma Yazı Tipi (Offline'da sistem fontlarına sorunsuz düşer) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -37,7 +37,7 @@
           </div>
           <div>
             <div class="brand-title">Sohbet Okulu</div>
-            <div class="brand-sub">Ders stüdyosu · v4.15.2</div>
+            <div class="brand-sub">Ders stüdyosu · v4.15.3</div>
           </div>
         </div>
         <button type="button" class="sidebar-collapse-icon" onclick="toggleSidebar(event)" title="Sol Paneli Daralt">◧</button>
@@ -149,7 +149,7 @@
         </div>
       </header>
 
-      <!-- KALEM MODU TEK ŞERİT ARAÇ ÇUBUĞU (v4.15.2) -->
+      <!-- KALEM MODU TEK ŞERİT ARAÇ ÇUBUĞU (v4.15.3) -->
       <div class="so-ink-toolbar" id="soInkToolbar" aria-label="Kalem Araç Çubuğu"></div>
 
       <!-- Çoklu Seçili Kartları Blok Halinde Kaydırma & Toplu İşlem Çubuğu -->
@@ -490,7 +490,7 @@
     <button class="mob-nav-btn" onclick="toggleRightDrawer(event)"><span>⚙️</span><span>Ayarlar</span></button>
   </nav>
 
-  <!-- TUŞSUZ STYLUS KENAR HIZLI KAPSÜLÜ & GEÇİCİ KARALAMA TAHTASI (v4.15.2) -->
+  <!-- TUŞSUZ STYLUS KENAR HIZLI KAPSÜLÜ & GEÇİCİ KARALAMA TAHTASI (v4.15.3) -->
   <div class="so-ink-capsule side-right" id="soInkCapsule" aria-label="Hızlı Kalem Kapsülü"></div>
   <aside class="so-scratchpad-drawer" id="soScratchpadDrawer" aria-label="Geçici Karalama Tahtası">
     <div class="so-sp-head">
@@ -500,6 +500,7 @@
       </div>
       <div class="so-sp-actions">
         <button type="button" class="tool-btn active" id="soSpAddToCardBtn" style="height:32px;font-size:12px;">📌 Aktif Karta Ekle</button>
+        <button type="button" class="tool-btn" id="soSpSaveAsNoteBtn" style="height:32px;font-size:12px;" title="Çizimi yeni bir not olarak kaydet ve aç">📝 Yeni Not Olarak Kaydet</button>
         <button type="button" class="card-mini-btn" id="soSpClearBtn" style="border:1px solid var(--border-soft);display:inline-flex;align-items:center;gap:4px;" title="Karalama tahtasını temizle"><svg class="so-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="M5 17l5-5 7-7 2 2-7 7-5 5H5v-2z"/></svg><span>Temizle</span></button>
         <button type="button" class="card-mini-btn" id="soSpCloseBtn" title="Kapat">✕</button>
       </div>
@@ -508,6 +509,11 @@
       <div class="so-ink-block so-scratchpad-block" id="soScratchpadBlock" data-ink-id="so_scratchpad_main" data-ink-w="900" data-ink-h="480" data-ink-tpl="grid" contenteditable="false"></div>
     </div>
   </aside>
+  <!-- BODY-PORTAL KALEM POPOVER KONTEYNERLERİ (v4.15.3 — overflow:hidden kırpılma korumalı) -->
+  <div class="so-ink-popover so-stamp-pop" id="soStampPopover" contenteditable="false"></div>
+  <div class="so-ink-popover so-ink-theme-pop" id="soThemePopover" contenteditable="false"></div>
+  <div class="so-ink-popover so-ink-settings-pop" id="soInkSettingsPopover" contenteditable="false"></div>
+  <div class="so-ink-popover so-ink-slot-pop" id="soInkSlotEditMenu" contenteditable="false"></div>
 
   <!-- MODALLAR -->
   <div class="modal-backdrop" id="transferModal">
@@ -576,11 +582,11 @@
     </div>
   </div>
 
-  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.15.2) -->
+  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.15.3) -->
   <div class="modal-backdrop" id="backupModal">
     <div class="modal-box" style="max-width:680px;">
       <div class="modal-head">
-        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.15.2)</strong>
+        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.15.3)</strong>
         <button class="card-mini-btn" onclick="closeModal('backupModal')">✕ Kapat</button>
       </div>
 
@@ -635,7 +641,12 @@
         <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📜 Sürüm Notları (Son 3 Güncelleme)</div>
 
         <div class="changelog-item">
-          <span class="changelog-ver">v4.15.2 — Faz 2B.2: Tuval Hata Onarımı, Görünür Parça Silgi, Akıllı Seçim/Kement &amp; Semantik Tema Renklendirme (Güncel)</span>
+          <span class="changelog-ver">v4.15.3 — Faz 2B.3: Popover Kırpılma Onarımı, 8 Noktalı Boyutlandırma, Şekli Tamamla, 3B Cisimler &amp; Çift Yönlü Tuval (Güncel)</span>
+          iPad/tablet ekranlarında kırpılma sorununu kesin gidermek için <code>#soInkSettingsPopover</code>, <code>#soStampPopover</code>, <code>#soThemePopover</code>, kompakt yatay seçim kapsülü ve <code>Renk/Rol</code> alt menüsü <code>document.body</code> altında <code>position: fixed</code> + 4 kenardan en az <code>8px</code> viewport sıkıştırmasına (<code>visualViewport</code> uyumlu) taşındı; Karalama Tahtası açılış/kapanışında açık popover'lar ve konum önbelleği sıfırlanır. Seçim kutusuna <strong>8 noktalı boyutlandırma</strong> (4 köşe + oran kilidinden bağımsız 4 enine/dikine kenar ortası tutamacı) eklendi; <em>Sadece Kalem</em> açıkken bile seçili öğeler parmakla taşınıp boyutlandırılabilir ve üst şeride 1-tık <strong>🖊️ Sadece Kalem / 👆 Parmakla da</strong> anahtarı konuldu. Seçim çubuğuna açık uç ve köşe boşluklarını otomatik kapatan <strong>✨ Tamamla</strong>, <code>∑ Yapı</code> menüsüne <strong>🧊 3B Şekiller</strong> sekmesi (Küp, Prizma, Silindir, Koni, Küre, Kare/Üçgen Piramit · <em>Kesikli İskelet / Tam İskelet / Taralı 3B</em>), Karalama Tahtasına <strong>📝 Yeni Not Olarak Kaydet</strong> ve tüm tuvallere <code>.so-ink-scroll-wrap</code> ile <strong>Çift Yönlü Genişleme Kilidi</strong> (<code>↕️ Sadece Aşağı / ↔️ Sadece Yana / ✥ İki Yön / 🔒 Kilitli</code>) eklendi.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.15.2 — Faz 2B.2: Tuval Hata Onarımı, Görünür Parça Silgi, Akıllı Seçim/Kement &amp; Semantik Tema Renklendirme</span>
           iPad testindeki tuval sağ üst <strong>Temizle / Tuvali Sil</strong> <code>[object Object]</code> onay hatası ve dokunma/kalem olayı engeli onarıldı; tüm kalem araçları (eğik uçlu gerçek <strong>Fosforlu Kalem</strong> dahil) net inline SVG ikonlara geçirildi ve <strong>📝 Karalama Tahtası</strong> üst çubuk + tablet hızlı kapsülüne doğrudan eklendi. <code>∑ Yapı</code> artık rastgele değil <strong>dokunulan veya sürüklenen koordinat/boyutta</strong> yerleşir. <strong>Görünür yarı saydam silgi halkası</strong> (3 çap) ile çizgi/şekil kenarlarını vektörel bölen <strong>Parça Silgi</strong>, <strong>Serbest Kement / Dikdörtgen Seçim</strong> + <em>Tümü / El Yazısı / Şekiller</em> filtresi, 4 köşe boyutlandırma ve <strong>Çoğalt / Kesik Çizgi / Renk-Rol / Temizle</strong> yüzer çubuğu eklendi. 7 akılda kalıcı renk (gece modu otomatik açık tonlu), <strong>5 cihaz-bazlı boş <code>+</code> kişisel renk slotu</strong>, 1 harflik semantik rol etiketleme (<code>h/t/m/s/a</code>) ve rol onay kutulu <strong>🎨 Tema / Renk Güncelle</strong> paneli devreye alındı.
         </div>
 

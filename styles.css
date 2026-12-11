@@ -2479,9 +2479,10 @@
       .premise-box-head button, .side-note-head button, .modal-backdrop,
       .inline-box-unwrap-btn, .inline-premise-promote-btn, .inline-pin-remove,
       .auto-page-break-badge, .a4-page-guide, .parkur-wrap, .parkur-btn, .so-progress-marker, .block-row.filtered-out,
-      .so-ink-toolbar, .so-ink-capsule, .so-scratchpad-drawer, .so-ink-block-bar, .so-ink-block-foot, .so-ink-active-canvas, .so-ink-sel-overlay, .so-eraser-ring, .so-ink-placing-banner { display: none !important; }
+      .so-ink-toolbar, .so-ink-capsule, .so-scratchpad-drawer, .so-ink-block-bar, .so-ink-block-foot, .so-ink-active-canvas, .so-ink-sel-overlay, .so-ink-sel-bar, .so-sel-style-pop, .so-ink-popover, .so-eraser-ring, .so-ink-placing-banner { display: none !important; }
       .so-ink-block { break-inside: avoid; page-break-inside: avoid; border: none !important; box-shadow: none !important; margin: 8px 0 !important; }
       .so-ink-block.allow-internal-break { break-inside: auto; page-break-inside: auto; }
+      .so-ink-scroll-wrap { overflow: visible !important; }
       .so-ink-stage, .so-ink-svg { display: block !important; width: 100% !important; max-width: 100% !important; }
       body, .app-shell, .workspace-wrap, .editor-scroll, body.a4-view-mode .editor-scroll {
         height: auto !important; overflow: visible !important; background: #fff !important; color: var(--text-main) !important; padding: 0 !important;
@@ -3296,31 +3297,68 @@
       cursor: pointer;
     }
 
-    /* Kalem Popover Menüleri (∑ Yapı & ⚙️ Ayarlar) */
+    /* Kalem Popover Menüleri (Body Portal — position: fixed + viewport clamp) */
     .so-ink-pop-anchor { position: relative; display: inline-flex; }
     .so-ink-popover {
       display: none;
-      position: absolute;
-      top: calc(100% + 6px);
-      right: 0;
+      position: fixed;
+      top: 0;
+      left: 0;
       min-width: 248px;
-      max-width: min(310px, calc(100vw - 24px));
+      max-width: min(330px, calc(100vw - 16px));
+      max-height: calc(100vh - 16px);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
       padding: 12px;
       border-radius: 14px;
       background: var(--bg-elevated);
       border: 1px solid var(--border-soft);
-      box-shadow: 0 14px 36px rgba(0,0,0,0.22);
-      z-index: 115;
+      box-shadow: 0 14px 36px rgba(0,0,0,0.24);
+      z-index: 1050;
       color: var(--text-main);
       font-size: 12.5px;
+      -webkit-user-select: none;
+      user-select: none;
     }
     .so-ink-popover.open { display: block; }
-    @media (max-width: 720px) {
-      .so-ink-popover {
-        position: fixed;
-        top: 108px;
-        right: 12px;
-      }
+    .so-stamp-pop {
+      min-width: 276px;
+      max-width: min(350px, calc(100vw - 16px));
+    }
+    .so-stamp-tabs {
+      display: flex;
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+    .so-solid3d-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .so-solid3d-btn {
+      padding: 7px 6px;
+      gap: 3px;
+    }
+    .so-3d-thumb {
+      width: 44px;
+      height: 40px;
+      display: block;
+      color: var(--text-main);
+    }
+    .so-solid3d-btn.active .so-3d-thumb {
+      color: var(--accent);
+    }
+    .so-ink-input-toggle {
+      border: 1px solid var(--border-soft);
+      background: var(--bg-subtle);
+      padding: 0 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .so-ink-input-toggle.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
     }
     .so-pop-title { font-weight: 700; font-size: 12.5px; margin-bottom: 7px; color: var(--text-main); }
     .so-pop-hint { font-size: 11px; color: var(--text-muted); line-height: 1.4; margin-top: 4px; }
@@ -3453,6 +3491,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 6px;
       padding: 4px 10px;
       background: var(--bg-subtle);
@@ -3461,7 +3500,20 @@
       color: var(--text-muted);
     }
     .so-ink-block-badge { font-weight: 700; }
-    .so-ink-block-bar-acts { display: flex; align-items: center; gap: 4px; }
+    .so-ink-block-bar-acts { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+    .so-ink-expand-select {
+      max-width: 138px;
+      padding: 0 6px;
+      font-weight: 600;
+    }
+    .so-ink-scroll-wrap {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      background: var(--bg-paper);
+    }
     .so-ink-mini-btn {
       height: 26px;
       padding: 0 8px;
@@ -3512,11 +3564,17 @@
     .so-ink-block-foot {
       display: flex;
       justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
       padding: 5px 8px;
       background: var(--bg-subtle);
       border-top: 1px dashed var(--border-soft);
     }
     .so-ink-extend-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       height: 28px;
       padding: 0 14px;
       border-radius: 999px;
@@ -3529,6 +3587,14 @@
       cursor: pointer;
     }
     .so-ink-extend-btn:hover { background: var(--accent-soft); }
+    .so-ink-expand-locked-lbl {
+      display: inline-flex;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 3px 10px;
+    }
 
     /* Görsel Üzeri Sabit Oranlı Vektör İşaretleme Katmanı */
     .inline-photo-stage {
@@ -3615,7 +3681,7 @@
       background: var(--accent-soft);
       color: var(--accent);
     }
-    .so-sp-actions { display: flex; align-items: center; gap: 6px; }
+    .so-sp-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
     .so-sp-body {
       flex: 1;
       overflow-y: auto;
@@ -3853,7 +3919,7 @@
       font-size: 12px;
     }
 
-    /* Seçim / Kement Kutusu, 4 Köşe Tutamacı & Yüzer Mini Eylem Çubuğu */
+    /* Seçim / Kement Kutusu, 8 Noktalı Tutamaç & Body-Portal Kompakt Yatay Yüzer Çubuk */
     .so-ink-sel-overlay {
       position: absolute;
       inset: 0;
@@ -3871,50 +3937,96 @@
     }
     .so-sel-handle {
       position: absolute;
-      width: 16px;
-      height: 16px;
+      width: 18px;
+      height: 18px;
       border-radius: 50%;
       background: #fff;
       border: 2.5px solid var(--accent);
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.24);
+      box-shadow: 0 1px 5px rgba(0, 0, 0, 0.28);
       touch-action: none;
+      z-index: 3;
     }
-    .so-sel-nw { left: -8px; top: -8px; cursor: nwse-resize; }
-    .so-sel-ne { right: -8px; top: -8px; cursor: nesw-resize; }
-    .so-sel-sw { left: -8px; bottom: -8px; cursor: nesw-resize; }
-    .so-sel-se { right: -8px; bottom: -8px; cursor: nwse-resize; }
-    .so-ink-sel-bar {
+    .so-sel-handle::after {
+      content: '';
       position: absolute;
+      inset: -9px;
+    }
+    .so-sel-nw { left: -9px; top: -9px; cursor: nwse-resize; }
+    .so-sel-ne { right: -9px; top: -9px; cursor: nesw-resize; }
+    .so-sel-sw { left: -9px; bottom: -9px; cursor: nesw-resize; }
+    .so-sel-se { right: -9px; bottom: -9px; cursor: nwse-resize; }
+    .so-sel-handle.so-sel-edge {
+      border-radius: 999px;
+      background: var(--bg-elevated);
+    }
+    .so-sel-n {
       left: 50%;
-      bottom: calc(100% + 10px);
+      top: -7px;
+      width: 24px;
+      height: 12px;
       transform: translateX(-50%);
-      display: flex;
+      cursor: ns-resize;
+    }
+    .so-sel-s {
+      left: 50%;
+      bottom: -7px;
+      width: 24px;
+      height: 12px;
+      transform: translateX(-50%);
+      cursor: ns-resize;
+    }
+    .so-sel-e {
+      right: -7px;
+      top: 50%;
+      width: 12px;
+      height: 24px;
+      transform: translateY(-50%);
+      cursor: ew-resize;
+    }
+    .so-sel-w {
+      left: -7px;
+      top: 50%;
+      width: 12px;
+      height: 24px;
+      transform: translateY(-50%);
+      cursor: ew-resize;
+    }
+    .so-ink-sel-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      display: inline-flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
       align-items: center;
-      flex-wrap: wrap;
       gap: 4px;
-      padding: 4px 6px;
-      border-radius: 11px;
+      padding: 5px 8px;
+      border-radius: 999px;
       background: var(--bg-elevated);
       border: 1px solid var(--border-soft);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
       white-space: nowrap;
-      z-index: 9;
-      max-width: min(92vw, 440px);
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      z-index: 1045;
+      max-width: calc(100vw - 16px);
+      -webkit-user-select: none;
+      user-select: none;
     }
-    .so-ink-sel-bar.is-below {
-      bottom: auto;
-      top: calc(100% + 10px);
-    }
+    .so-ink-sel-bar::-webkit-scrollbar { display: none; }
     .so-sel-count {
       font-size: 11px;
       font-weight: 700;
       color: var(--text-muted);
       padding: 0 5px;
+      flex-shrink: 0;
     }
     .so-sel-act {
       height: 30px;
       padding: 0 8px;
-      border-radius: 7px;
+      border-radius: 999px;
       border: 1px solid transparent;
       background: var(--bg-subtle);
       color: var(--text-main);
@@ -3925,6 +4037,7 @@
       display: inline-flex;
       align-items: center;
       gap: 4px;
+      flex-shrink: 0;
       touch-action: manipulation;
     }
     .so-sel-act:hover { border-color: var(--accent); }
@@ -3941,13 +4054,22 @@
       color: #fff;
     }
     .so-sel-style-pop {
-      width: 100%;
-      margin-top: 4px;
-      padding-top: 6px;
-      border-top: 1px solid var(--border-soft);
+      position: fixed;
+      top: 0;
+      left: 0;
+      min-width: 244px;
+      max-width: min(340px, calc(100vw - 16px));
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-soft);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+      z-index: 1060;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 7px;
+      -webkit-user-select: none;
+      user-select: none;
     }
     .so-sel-style-row {
       display: flex;

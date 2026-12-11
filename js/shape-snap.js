@@ -24,6 +24,22 @@
     { sym: 'coord_axes', label: '┼ X-Y Ekseni', short: '┼', w: 230, h: 185 }
   ];
 
+  const SOLID3D_STYLES = [
+    { id: 'dashed', label: 'Kesikli İskelet', short: 'Kesikli' },
+    { id: 'wire', label: 'Tam İskelet', short: 'Tam' },
+    { id: 'shaded', label: 'Taralı 3B', short: 'Taralı' }
+  ];
+
+  const SOLID3D_LIST = [
+    { sh: 'cube', label: 'Küp', w: 156, h: 156 },
+    { sh: 'prism', label: 'Dikdörtgen Prizma', w: 214, h: 144 },
+    { sh: 'cylinder', label: 'Silindir', w: 142, h: 188 },
+    { sh: 'cone', label: 'Koni', w: 152, h: 188 },
+    { sh: 'sphere', label: 'Küre', w: 164, h: 164 },
+    { sh: 'sq_pyramid', label: 'Kare Piramit', w: 176, h: 180 },
+    { sh: 'tri_pyramid', label: 'Üçgen Piramit', w: 170, h: 176 }
+  ];
+
   function round1(n) {
     return Math.round(n * 10) / 10;
   }
@@ -533,6 +549,314 @@
     return '';
   }
 
+  function createSolid3d(sh, cx, cy, color = '#1e293b', sw = 2.4, customBox = null, style = 'dashed') {
+    const def = SOLID3D_LIST.find(s => s.sh === sh) || SOLID3D_LIST[0];
+    const st = SOLID3D_STYLES.some(s => s.id === style) ? style : 'dashed';
+    let box;
+    if (Array.isArray(customBox) && customBox.length >= 4) {
+      box = [
+        round1(Math.max(4, customBox[0])),
+        round1(Math.max(4, customBox[1])),
+        round1(Math.max(36, customBox[2])),
+        round1(Math.max(36, customBox[3]))
+      ];
+    } else {
+      const x = round1(Math.max(16, cx - def.w / 2));
+      const y = round1(Math.max(16, cy - def.h / 2));
+      box = [x, y, def.w, def.h];
+    }
+    return {
+      id: 's3_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+      k: 'solid3d',
+      sh: def.sh,
+      st,
+      r: 's',
+      c: color,
+      sw: round1(Math.max(1.8, sw)),
+      op: 1,
+      box
+    };
+  }
+
+  function polyToPathD(pts, closed = false) {
+    if (!pts || pts.length < 2) return '';
+    let d = `M${round1(pts[0].x)} ${round1(pts[0].y)}`;
+    for (let i = 1; i < pts.length; i++) {
+      d += ` L${round1(pts[i].x)} ${round1(pts[i].y)}`;
+    }
+    if (closed) d += ' Z';
+    return d;
+  }
+
+  function sampleEllipseArc(cx, cy, rx, ry, aStart, aEnd, steps = 24) {
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const ang = aStart + ((aEnd - aStart) * i) / steps;
+      pts.push({
+        x: round1(cx + rx * Math.cos(ang)),
+        y: round1(cy + ry * Math.sin(ang))
+      });
+    }
+    return pts;
+  }
+
+  function buildConvexPolyHatchPaths(poly, spacing = 10, angleRad = Math.PI / 4) {
+    if (!poly || poly.length < 3) return [];
+    const cosA = Math.cos(angleRad);
+    const sinA = Math.sin(angleRad);
+    const nx = -sinA;
+    const ny = cosA;
+    let minP = Infinity;
+    let maxP = -Infinity;
+    for (let i = 0; i < poly.length; i++) {
+      const proj = poly[i].x * nx + poly[i].y * ny;
+      if (proj < minP) minP = proj;
+      if (proj > maxP) maxP = proj;
+    }
+    const step = Math.max(6, spacing);
+    const paths = [];
+    for (let d = minP + step * 0.7; d < maxP - step * 0.35; d += step) {
+      const hits = [];
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i];
+        const b = poly[(i + 1) % poly.length];
+        const pa = a.x * nx + a.y * ny - d;
+        const pb = b.x * nx + b.y * ny - d;
+        if ((pa <= 0 && pb >= 0) || (pa >= 0 && pb <= 0)) {
+          const denom = pb - pa;
+          if (Math.abs(denom) < 1e-6) continue;
+          const t = -pa / denom;
+          if (t >= -1e-4 && t <= 1 + 1e-4) {
+            const x = a.x + (b.x - a.x) * t;
+            const y = a.y + (b.y - a.y) * t;
+            const along = x * cosA + y * sinA;
+            hits.push({ x, y, along });
+          }
+        }
+      }
+      if (hits.length >= 2) {
+        hits.sort((u, v) => u.along - v.along);
+        const p1 = hits[0];
+        const p2 = hits[hits.length - 1];
+        if (Math.hypot(p2.x - p1.x, p2.y - p1.y) > 3) {
+          paths.push(`M${round1(p1.x)} ${round1(p1.y)} L${round1(p2.x)} ${round1(p2.y)}`);
+        }
+      }
+    }
+    return paths;
+  }
+
+  function buildSolid3dGeometry(item) {
+    const [x, y, w, h] = item.box || [40, 40, 156, 156];
+    const frontPaths = [];
+    const backPaths = [];
+    const frontPolys = [];
+    const backPolys = [];
+    const shadeFills = [];
+    const hatchPaths = [];
+
+    const addSeg = (a, b, isBack = false) => {
+      const poly = [{ x: round1(a.x), y: round1(a.y) }, { x: round1(b.x), y: round1(b.y) }];
+      const d = `M${poly[0].x} ${poly[0].y} L${poly[1].x} ${poly[1].y}`;
+      if (isBack) {
+        backPaths.push(d);
+        backPolys.push(poly);
+      } else {
+        frontPaths.push(d);
+        frontPolys.push(poly);
+      }
+    };
+
+    const addPoly = (pts, isBack = false, closed = false) => {
+      const clean = pts.map(p => ({ x: round1(p.x), y: round1(p.y) }));
+      const poly = closed ? clean.concat([clean[0]]) : clean;
+      const d = polyToPathD(clean, closed);
+      if (isBack) {
+        backPaths.push(d);
+        backPolys.push(poly);
+      } else {
+        frontPaths.push(d);
+        frontPolys.push(poly);
+      }
+    };
+
+    const hatchSpacing = Math.max(7, Math.min(14, Math.min(w, h) * 0.085));
+
+    if (item.sh === 'cube' || item.sh === 'prism') {
+      const dx = item.sh === 'cube' ? w * 0.27 : w * 0.23;
+      const dy = item.sh === 'cube' ? h * 0.24 : h * 0.22;
+      const f0 = { x, y: y + dy };
+      const f1 = { x: x + w - dx, y: y + dy };
+      const f2 = { x: x + w - dx, y: y + h };
+      const f3 = { x, y: y + h };
+      const b0 = { x: x + dx, y };
+      const b1 = { x: x + w, y };
+      const b2 = { x: x + w, y: y + h - dy };
+      const b3 = { x: x + dx, y: y + h - dy };
+
+      addPoly([f0, f1, f2, f3], false, true);
+      addPoly([f0, b0, b1, f1], false, false);
+      addPoly([b1, b2, f2], false, false);
+
+      addSeg(b0, b3, true);
+      addSeg(b3, b2, true);
+      addSeg(f3, b3, true);
+
+      const rightFace = [f1, b1, b2, f2];
+      const topFace = [f0, b0, b1, f1];
+      shadeFills.push({ d: polyToPathD(rightFace, true), opacity: 0.11 });
+      shadeFills.push({ d: polyToPathD(topFace, true), opacity: 0.05 });
+      hatchPaths.push(...buildConvexPolyHatchPaths(rightFace, hatchSpacing, -Math.PI / 4));
+    } else if (item.sh === 'cylinder') {
+      const cx = x + w / 2;
+      const rx = w / 2;
+      const ry = Math.max(6, Math.min(h * 0.17, rx * 0.44));
+      const topY = y + ry;
+      const botY = y + h - ry;
+
+      const topEll = sampleEllipseArc(cx, topY, rx, ry, 0, Math.PI * 2, 32);
+      const botFront = sampleEllipseArc(cx, botY, rx, ry, 0, Math.PI, 20);
+      const botBack = sampleEllipseArc(cx, botY, rx, ry, Math.PI, Math.PI * 2, 20);
+
+      addPoly(topEll, false, false);
+      addSeg({ x, y: topY }, { x, y: botY }, false);
+      addSeg({ x: x + w, y: topY }, { x: x + w, y: botY }, false);
+      addPoly(botFront, false, false);
+      addPoly(botBack, true, false);
+
+      shadeFills.push({ d: polyToPathD(topEll, true), opacity: 0.06 });
+      const shadeArcTop = sampleEllipseArc(cx, topY, rx, ry, 0, Math.PI * 0.36, 10);
+      const shadeArcBot = sampleEllipseArc(cx, botY, rx, ry, Math.PI * 0.36, 0, 10);
+      shadeFills.push({ d: polyToPathD(shadeArcTop.concat(shadeArcBot), true), opacity: 0.10 });
+      const cols = [0.22, 0.38, 0.54, 0.70, 0.85];
+      cols.forEach(frac => {
+        const ang = Math.acos(frac);
+        const hx = cx + rx * Math.cos(ang);
+        const yOff = ry * Math.sin(ang);
+        hatchPaths.push(`M${round1(hx)} ${round1(topY + yOff + 2)} L${round1(hx)} ${round1(botY + yOff - 2)}`);
+      });
+    } else if (item.sh === 'cone') {
+      const cx = x + w / 2;
+      const rx = w / 2;
+      const ry = Math.max(6, Math.min(h * 0.17, rx * 0.44));
+      const botY = y + h - ry;
+      const apex = { x: cx, y };
+
+      const botFront = sampleEllipseArc(cx, botY, rx, ry, 0, Math.PI, 20);
+      const botBack = sampleEllipseArc(cx, botY, rx, ry, Math.PI, Math.PI * 2, 20);
+
+      addSeg(apex, { x, y: botY }, false);
+      addSeg(apex, { x: x + w, y: botY }, false);
+      addPoly(botFront, false, false);
+      addPoly(botBack, true, false);
+
+      const shadeArc = sampleEllipseArc(cx, botY, rx, ry, 0, Math.PI * 0.38, 12);
+      shadeFills.push({ d: polyToPathD([apex, ...shadeArc], true), opacity: 0.10 });
+      [0.08, 0.17, 0.26, 0.34].forEach(frac => {
+        const ang = Math.PI * frac;
+        const bx = cx + rx * Math.cos(ang);
+        const by = botY + ry * Math.sin(ang);
+        const sx = apex.x + (bx - apex.x) * 0.22;
+        const sy = apex.y + (by - apex.y) * 0.22;
+        hatchPaths.push(`M${round1(sx)} ${round1(sy)} L${round1(bx)} ${round1(by)}`);
+      });
+    } else if (item.sh === 'sphere') {
+      const cx = x + w / 2;
+      const cy = y + h / 2;
+      const rx = w / 2;
+      const ry = h / 2;
+      const eqRy = Math.max(5, ry * 0.30);
+
+      const outer = sampleEllipseArc(cx, cy, rx, ry, 0, Math.PI * 2, 36);
+      const eqFront = sampleEllipseArc(cx, cy, rx, eqRy, 0, Math.PI, 20);
+      const eqBack = sampleEllipseArc(cx, cy, rx, eqRy, Math.PI, Math.PI * 2, 20);
+
+      addPoly(outer, false, false);
+      addPoly(eqFront, false, false);
+      addPoly(eqBack, true, false);
+
+      const outerCres = sampleEllipseArc(cx, cy, rx, ry, -Math.PI * 0.15, Math.PI * 0.65, 16);
+      const innerCres = sampleEllipseArc(cx - rx * 0.18, cy - ry * 0.14, rx * 0.86, ry * 0.86, Math.PI * 0.56, -Math.PI * 0.08, 14);
+      const clippedInner = innerCres.filter(p => ((p.x - cx) / rx) ** 2 + ((p.y - cy) / ry) ** 2 <= 1.02);
+      if (clippedInner.length >= 3) {
+        shadeFills.push({ d: polyToPathD(outerCres.concat(clippedInner), true), opacity: 0.10 });
+      }
+      [0.35, 0.55, 0.72, 0.86].forEach(lat => {
+        const arc = sampleEllipseArc(cx, cy, rx * lat, ry * 0.96, -Math.PI * 0.12, Math.PI * 0.45, 12);
+        const d = polyToPathD(arc, false);
+        if (d) hatchPaths.push(d);
+      });
+    } else if (item.sh === 'sq_pyramid') {
+      const apex = { x: x + w * 0.50, y };
+      const p0 = { x, y: y + h };
+      const p1 = { x: x + w * 0.72, y: y + h };
+      const p2 = { x: x + w, y: y + h * 0.73 };
+      const p3 = { x: x + w * 0.28, y: y + h * 0.73 };
+
+      addPoly([p0, p1, p2], false, false);
+      addSeg(apex, p0, false);
+      addSeg(apex, p1, false);
+      addSeg(apex, p2, false);
+
+      addPoly([p0, p3, p2], true, false);
+      addSeg(apex, p3, true);
+
+      const rightFace = [apex, p1, p2];
+      shadeFills.push({ d: polyToPathD(rightFace, true), opacity: 0.12 });
+      hatchPaths.push(...buildConvexPolyHatchPaths(rightFace, hatchSpacing, -Math.PI / 5));
+    } else if (item.sh === 'tri_pyramid') {
+      const apex = { x: x + w * 0.50, y };
+      const p0 = { x, y: y + h * 0.85 };
+      const p1 = { x: x + w * 0.62, y: y + h };
+      const p2 = { x: x + w, y: y + h * 0.78 };
+
+      addPoly([p0, p1, p2], false, false);
+      addSeg(apex, p0, false);
+      addSeg(apex, p1, false);
+      addSeg(apex, p2, false);
+
+      addSeg(p0, p2, true);
+
+      const rightFace = [apex, p1, p2];
+      shadeFills.push({ d: polyToPathD(rightFace, true), opacity: 0.12 });
+      hatchPaths.push(...buildConvexPolyHatchPaths(rightFace, hatchSpacing, -Math.PI / 5));
+    }
+
+    return { frontPaths, backPaths, frontPolys, backPolys, shadeFills, hatchPaths };
+  }
+
+  function renderSolid3dSvg(item, colorOverride = null) {
+    const c = escAttr(colorOverride || item.c || '#1e293b');
+    const sw = Number(item.sw || 2.4);
+    const op = item.op != null ? Number(item.op) : 1;
+    const idAttr = item.id ? ` data-item-id="${escAttr(item.id)}"` : '';
+    const style = item.st || 'dashed';
+    const geo = buildSolid3dGeometry(item);
+    const d1 = round1(Math.max(5, sw * 2.3));
+    const d2 = round1(Math.max(4, sw * 1.8));
+    const dashStr = `${d1} ${d2}`;
+    const frontDash = item.dash ? ` stroke-dasharray="${dashStr}"` : '';
+
+    const parts = [];
+    if (style === 'shaded') {
+      geo.shadeFills.forEach(sf => {
+        parts.push(`<path d="${sf.d}" fill="${c}" fill-opacity="${sf.opacity}" stroke="none"/>`);
+      });
+      if (geo.hatchPaths.length) {
+        parts.push(`<path d="${geo.hatchPaths.join(' ')}" fill="none" stroke="${c}" stroke-width="${round1(Math.max(0.8, sw * 0.52))}" stroke-linecap="round" opacity="${round1(op * 0.30)}"/>`);
+      }
+    }
+    if (geo.backPaths.length) {
+      const backDash = (style === 'wire' && !item.dash) ? '' : ` stroke-dasharray="${dashStr}"`;
+      const backOp = style === 'wire' ? op : round1(op * 0.72);
+      parts.push(`<path d="${geo.backPaths.join(' ')}" fill="none" stroke="${c}" stroke-width="${round1(style === 'wire' ? sw : Math.max(1.3, sw * 0.88))}" stroke-linecap="round" stroke-linejoin="round" opacity="${backOp}"${backDash}/>`);
+    }
+    if (geo.frontPaths.length) {
+      parts.push(`<path d="${geo.frontPaths.join(' ')}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"${frontDash}/>`);
+    }
+    return `<g${idAttr} class="so-solid3d">${parts.join('')}</g>`;
+  }
+
   function renderMathStampSvg(item, colorOverride = null) {
     const c = escAttr(colorOverride || item.c || '#1e293b');
     const sw = Number(item.sw || 2.4);
@@ -595,6 +919,46 @@
       for (const d of paths) {
         ctx.stroke(new Path2D(d));
       }
+    } else if (item.k === 'solid3d' && typeof Path2D !== 'undefined') {
+      const style = item.st || 'dashed';
+      const geo = buildSolid3dGeometry(item);
+      const col = colorOverride || item.c || '#1e293b';
+      const baseOp = item.op != null ? Number(item.op) : 1;
+      if (style === 'shaded') {
+        ctx.fillStyle = col;
+        for (const sf of geo.shadeFills) {
+          ctx.globalAlpha = sf.opacity * baseOp;
+          ctx.fill(new Path2D(sf.d));
+        }
+        if (geo.hatchPaths.length) {
+          ctx.save();
+          ctx.setLineDash([]);
+          ctx.lineWidth = Math.max(0.8, sw * 0.52);
+          ctx.globalAlpha = baseOp * 0.30;
+          for (const hp of geo.hatchPaths) ctx.stroke(new Path2D(hp));
+          ctx.restore();
+        }
+      }
+      if (geo.backPaths.length) {
+        ctx.save();
+        ctx.globalAlpha = style === 'wire' ? baseOp : baseOp * 0.72;
+        ctx.lineWidth = style === 'wire' ? sw : Math.max(1.3, sw * 0.88);
+        if (style !== 'wire' || item.dash) {
+          ctx.setLineDash([Math.max(5, sw * 2.3), Math.max(4, sw * 1.8)]);
+        } else {
+          ctx.setLineDash([]);
+        }
+        for (const bp of geo.backPaths) ctx.stroke(new Path2D(bp));
+        ctx.restore();
+      }
+      if (geo.frontPaths.length) {
+        ctx.save();
+        ctx.globalAlpha = baseOp;
+        ctx.lineWidth = sw;
+        if (!item.dash) ctx.setLineDash([]);
+        for (const fp of geo.frontPaths) ctx.stroke(new Path2D(fp));
+        ctx.restore();
+      }
     }
     ctx.restore();
   }
@@ -638,6 +1002,20 @@
     } else if (item.k === 'math' && Array.isArray(item.box)) {
       const [bx, by, bw, bh] = item.box;
       return x >= bx - tol && x <= bx + bw + tol && y >= by - tol && y <= by + bh + tol;
+    } else if (item.k === 'solid3d' && Array.isArray(item.box)) {
+      const [bx, by, bw, bh] = item.box;
+      if (x < bx - tol || x > bx + bw + tol || y < by - tol || y > by + bh + tol) return false;
+      const geo = buildSolid3dGeometry(item);
+      const allPolys = geo.frontPolys.concat(geo.backPolys);
+      for (let i = 0; i < allPolys.length; i++) {
+        const poly = allPolys[i];
+        for (let j = 0; j < poly.length - 1; j++) {
+          if (pointToSegmentDist(x, y, poly[j].x, poly[j].y, poly[j + 1].x, poly[j + 1].y) <= tol) {
+            return true;
+          }
+        }
+      }
+      return false;
     }
     return false;
   }
@@ -647,6 +1025,10 @@
     if (item.k === 'math') {
       const f = MATH_STAMP_LIST.find(m => m.sym === item.sym);
       return f ? f.label : 'Yapı';
+    }
+    if (item.k === 'solid3d') {
+      const f = SOLID3D_LIST.find(s => s.sh === item.sh);
+      return f ? f.label : '3B Cisim';
     }
     const map = {
       line: 'Düz Çizgi',
@@ -805,8 +1187,24 @@
           arrowHeadSegments(ox, b, ox, y, 10)
         ];
       }
+    } else if (item.k === 'solid3d' && Array.isArray(item.box)) {
+      const geo = buildSolid3dGeometry(item);
+      return geo.frontPolys.concat(geo.backPolys);
     }
     return [];
+  }
+
+  function shapeOrStampToStyledPolylines(item) {
+    if (!item) return [];
+    if (item.k === 'solid3d' && Array.isArray(item.box)) {
+      const geo = buildSolid3dGeometry(item);
+      const isWire = item.st === 'wire';
+      const out = [];
+      geo.frontPolys.forEach(pts => out.push({ pts, dash: Boolean(item.dash) }));
+      geo.backPolys.forEach(pts => out.push({ pts, dash: !isWire || Boolean(item.dash) }));
+      return out;
+    }
+    return shapeOrStampToPolylines(item).map(pts => ({ pts, dash: Boolean(item.dash) }));
   }
 
   function splitPolylineByCircle(pts, cx, cy, r) {
@@ -911,7 +1309,7 @@
 
   function getShapeOrStampBounds(item) {
     if (!item) return null;
-    if (item.k === 'math' && Array.isArray(item.box) && item.box.length >= 4) {
+    if ((item.k === 'math' || item.k === 'solid3d') && Array.isArray(item.box) && item.box.length >= 4) {
       const [x, y, w, h] = item.box;
       return { minX: x, minY: y, maxX: x + w, maxY: y + h, w, h };
     }
@@ -941,7 +1339,7 @@
 
   function translateShapeOrStamp(item, dx, dy) {
     if (!item) return;
-    if (item.k === 'math' && Array.isArray(item.box)) {
+    if ((item.k === 'math' || item.k === 'solid3d') && Array.isArray(item.box)) {
       item.box[0] = round1(item.box[0] + dx);
       item.box[1] = round1(item.box[1] + dy);
     } else if (item.k === 'shape' && Array.isArray(item.pts)) {
@@ -960,17 +1358,18 @@
 
   function scaleShapeOrStamp(item, ox, oy, sx, sy) {
     if (!item) return;
-    if (item.k === 'math' && Array.isArray(item.box)) {
+    if ((item.k === 'math' || item.k === 'solid3d') && Array.isArray(item.box)) {
       const [x, y, w, h] = item.box;
       const nx1 = ox + (x - ox) * sx;
       const ny1 = oy + (y - oy) * sy;
       const nx2 = ox + (x + w - ox) * sx;
       const ny2 = oy + (y + h - oy) * sy;
+      const minSize = item.k === 'solid3d' ? 24 : 16;
       item.box = [
         round1(Math.min(nx1, nx2)),
         round1(Math.min(ny1, ny2)),
-        round1(Math.max(16, Math.abs(nx2 - nx1))),
-        round1(Math.max(12, Math.abs(ny2 - ny1)))
+        round1(Math.max(minSize, Math.abs(nx2 - nx1))),
+        round1(Math.max(item.k === 'solid3d' ? 24 : 12, Math.abs(ny2 - ny1)))
       ];
     } else if (item.k === 'shape' && Array.isArray(item.pts)) {
       const p = item.pts;
@@ -1001,21 +1400,336 @@
     }
   }
 
+  /* ========================================================================
+     ✨ ŞEKLİ TAMAMLA (BOŞLUK & KÖŞE KAPATICI)
+     ======================================================================== */
+  function outwardTangent(pts, isStart) {
+    if (!pts || pts.length < 2) return { x: 1, y: 0 };
+    const endPt = isStart ? pts[0] : pts[pts.length - 1];
+    let refPt = isStart ? pts[1] : pts[pts.length - 2];
+    if (pts.length > 2) {
+      let acc = 0;
+      if (isStart) {
+        for (let i = 1; i < pts.length; i++) {
+          acc += dist(pts[i - 1], pts[i]);
+          refPt = pts[i];
+          if (acc >= 14) break;
+        }
+      } else {
+        for (let i = pts.length - 2; i >= 0; i--) {
+          acc += dist(pts[i + 1], pts[i]);
+          refPt = pts[i];
+          if (acc >= 14) break;
+        }
+      }
+    }
+    const dx = endPt.x - refPt.x;
+    const dy = endPt.y - refPt.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-4) return { x: 1, y: 0 };
+    return { x: dx / len, y: dy / len };
+  }
+
+  function intersectLines(p1, d1, p2, d2) {
+    const cross = d1.x * d2.y - d1.y * d2.x;
+    if (Math.abs(cross) < 0.18) return null;
+    const rx = p2.x - p1.x;
+    const ry = p2.y - p1.y;
+    const t = (rx * d2.y - ry * d2.x) / cross;
+    const u = (rx * d1.y - ry * d1.x) / cross;
+    return {
+      x: p1.x + d1.x * t,
+      y: p1.y + d1.y * t,
+      t,
+      u
+    };
+  }
+
+  function closestPointOnSegment(px, py, ax, ay, bx, by) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq < 1e-6) return { x: ax, y: ay, t: 0, dist: Math.hypot(px - ax, py - ay) };
+    let t = ((px - ax) * dx + (py - ay) * dy) / lenSq;
+    t = Math.max(0, Math.min(1, t));
+    const qx = ax + t * dx;
+    const qy = ay + t * dy;
+    return { x: qx, y: qy, t, dist: Math.hypot(px - qx, py - qy) };
+  }
+
+  function moveOrExtendEndpoint(obj, which, targetPt) {
+    const tPt = { x: round1(targetPt.x), y: round1(targetPt.y) };
+    if (obj.kind === 'line') {
+      if (which === 'start') obj.pts[0] = tPt;
+      else obj.pts[obj.pts.length - 1] = tPt;
+      obj.dirty = true;
+      return;
+    }
+    const cur = which === 'start' ? obj.pts[0] : obj.pts[obj.pts.length - 1];
+    const d = dist(cur, tPt);
+    if (d < 0.4) return;
+    if (obj.pts.length === 2 || d <= 6) {
+      if (which === 'start') obj.pts[0] = tPt;
+      else obj.pts[obj.pts.length - 1] = tPt;
+    } else {
+      if (which === 'start') obj.pts.unshift(tPt);
+      else obj.pts.push(tPt);
+    }
+    obj.dirty = true;
+  }
+
+  function completeSelectedShapes(docItems, selectedIds, selectionBounds, decodeStrokePts, encodeStrokePts) {
+    if (!Array.isArray(docItems) || !selectedIds || !selectedIds.size || !selectionBounds) {
+      return { changes: 0, items: docItems };
+    }
+    const diag = Math.hypot(selectionBounds.w || 0, selectionBounds.h || 0);
+    const tol = Math.min(32, Math.max(10, diag * 0.12));
+
+    const working = [];
+    const staticSegs = [];
+
+    for (let idx = 0; idx < docItems.length; idx++) {
+      const it = docItems[idx];
+      if (!selectedIds.has(it.id)) continue;
+
+      if (it.k === 'shape' && it.sh === 'line' && Array.isArray(it.pts) && it.pts.length >= 4) {
+        working.push({
+          docIdx: idx,
+          item: it,
+          kind: 'line',
+          pts: [{ x: it.pts[0], y: it.pts[1] }, { x: it.pts[2], y: it.pts[3] }],
+          closed: false,
+          dirty: false
+        });
+      } else if (it.k === 'stroke' && it.t !== 'highlighter' && typeof decodeStrokePts === 'function') {
+        const raw = decodeStrokePts(it);
+        if (raw.length >= 2) {
+          const isClosed = raw.length >= 4 && dist(raw[0], raw[raw.length - 1]) <= 2.5;
+          working.push({
+            docIdx: idx,
+            item: it,
+            kind: 'stroke',
+            pts: raw.map(p => ({ x: p.x, y: p.y })),
+            closed: isClosed,
+            dirty: false
+          });
+        }
+      } else {
+        const polys = shapeOrStampToPolylines(it);
+        for (const poly of polys) {
+          for (let j = 0; j < poly.length - 1; j++) {
+            staticSegs.push({ a: poly[j], b: poly[j + 1], docIdx: idx });
+          }
+        }
+      }
+    }
+
+    let changes = 0;
+
+    // 3) Başlangıcı ve bitişi yakın tek çizgiyi kapalı çokgene çevir
+    for (let i = 0; i < working.length; i++) {
+      const obj = working[i];
+      if (obj.closed || obj.kind !== 'stroke' || obj.pts.length < 3) continue;
+      const totalLen = pathLength(obj.pts);
+      const gap = dist(obj.pts[0], obj.pts[obj.pts.length - 1]);
+      if (totalLen > tol * 2.1 && gap <= tol && gap > 0.8) {
+        const dStart = outwardTangent(obj.pts, true);
+        const dEnd = outwardTangent(obj.pts, false);
+        const hit = intersectLines(obj.pts[0], dStart, obj.pts[obj.pts.length - 1], dEnd);
+        let corner;
+        if (hit && hit.t >= -4 && hit.u >= -4 && dist(obj.pts[0], hit) <= tol * 1.15 && dist(obj.pts[obj.pts.length - 1], hit) <= tol * 1.15) {
+          corner = { x: round1(hit.x), y: round1(hit.y) };
+        } else {
+          corner = {
+            x: round1((obj.pts[0].x + obj.pts[obj.pts.length - 1].x) / 2),
+            y: round1((obj.pts[0].y + obj.pts[obj.pts.length - 1].y) / 2)
+          };
+        }
+        moveOrExtendEndpoint(obj, 'start', corner);
+        moveOrExtendEndpoint(obj, 'end', corner);
+        obj.closed = true;
+        changes++;
+      }
+    }
+
+    // Açık uç noktaları topla
+    const endpoints = [];
+    for (let i = 0; i < working.length; i++) {
+      const obj = working[i];
+      if (obj.closed) continue;
+      endpoints.push({
+        wIdx: i,
+        which: 'start',
+        pt: obj.pts[0],
+        dir: outwardTangent(obj.pts, true),
+        snapped: false
+      });
+      endpoints.push({
+        wIdx: i,
+        which: 'end',
+        pt: obj.pts[obj.pts.length - 1],
+        dir: outwardTangent(obj.pts, false),
+        snapped: false
+      });
+    }
+
+    // 1) Birbirine yakın açık uç noktaları (2'li veya 3'lü küp köşesi dahil) ortak köşede birleştir
+    const visited = new Array(endpoints.length).fill(false);
+    for (let i = 0; i < endpoints.length; i++) {
+      if (visited[i]) continue;
+      const cluster = [i];
+      visited[i] = true;
+      for (let q = 0; q < cluster.length; q++) {
+        const cur = endpoints[cluster[q]];
+        for (let j = 0; j < endpoints.length; j++) {
+          if (visited[j]) continue;
+          const cand = endpoints[j];
+          if (cand.wIdx === cur.wIdx) continue;
+          if (dist(cur.pt, cand.pt) <= tol) {
+            // Kümenin aşırı büyümesini engelle
+            const withinAll = cluster.every(ci => dist(endpoints[ci].pt, cand.pt) <= tol * 1.45);
+            if (withinAll) {
+              visited[j] = true;
+              cluster.push(j);
+            }
+          }
+        }
+      }
+      if (cluster.length < 2) continue;
+
+      let joinPt = null;
+      if (cluster.length === 2) {
+        const eA = endpoints[cluster[0]];
+        const eB = endpoints[cluster[1]];
+        const hit = intersectLines(eA.pt, eA.dir, eB.pt, eB.dir);
+        if (hit && hit.t >= -6 && hit.u >= -6 && dist(eA.pt, hit) <= tol * 1.2 && dist(eB.pt, hit) <= tol * 1.2) {
+          joinPt = { x: round1(hit.x), y: round1(hit.y) };
+        }
+      }
+      if (!joinPt) {
+        let sx = 0, sy = 0;
+        for (const ci of cluster) {
+          sx += endpoints[ci].pt.x;
+          sy += endpoints[ci].pt.y;
+        }
+        joinPt = { x: round1(sx / cluster.length), y: round1(sy / cluster.length) };
+      }
+
+      for (const ci of cluster) {
+        const ep = endpoints[ci];
+        moveOrExtendEndpoint(working[ep.wIdx], ep.which, joinPt);
+        ep.pt = joinPt;
+        ep.snapped = true;
+      }
+      changes++;
+    }
+
+    // 2) Kalan açık uç noktaları başka kenar doğrusuna veya uzantısına uzatıp kapat
+    const getAllTargetSegments = (excludeDocIdx) => {
+      const segs = [];
+      for (const s of staticSegs) {
+        if (s.docIdx !== excludeDocIdx) segs.push(s);
+      }
+      for (let i = 0; i < working.length; i++) {
+        const obj = working[i];
+        if (obj.docIdx === excludeDocIdx) continue;
+        const pts = obj.pts;
+        for (let j = 0; j < pts.length - 1; j++) {
+          segs.push({ a: pts[j], b: pts[j + 1], docIdx: obj.docIdx });
+        }
+      }
+      return segs;
+    };
+
+    for (let i = 0; i < endpoints.length; i++) {
+      const ep = endpoints[i];
+      if (ep.snapped) continue;
+      const owner = working[ep.wIdx];
+      const segs = getAllTargetSegments(owner.docIdx);
+      if (!segs.length) continue;
+
+      let bestPt = null;
+      let bestScore = Infinity;
+
+      for (let s = 0; s < segs.length; s++) {
+        const { a, b } = segs[s];
+        const segLen = dist(a, b);
+        if (segLen < 2) continue;
+
+        // 2a: Doğrudan kenara en yakın nokta
+        const proj = closestPointOnSegment(ep.pt.x, ep.pt.y, a.x, a.y, b.x, b.y);
+        if (proj.dist <= tol && proj.dist > 0.8 && proj.dist < bestScore) {
+          bestScore = proj.dist;
+          bestPt = { x: proj.x, y: proj.y };
+        }
+
+        // 2b: Uç doğrultusunun kenar doğrusuna (veya küçük uzantısına) ileri kesişimi
+        const segDir = { x: (b.x - a.x) / segLen, y: (b.y - a.y) / segLen };
+        const hit = intersectLines(ep.pt, ep.dir, a, segDir);
+        if (hit && hit.t >= -4 && hit.t <= tol * 1.35) {
+          const marginU = Math.min(tol * 0.45, segLen * 0.2);
+          if (hit.u >= -marginU && hit.u <= segLen + marginU) {
+            const dHit = dist(ep.pt, hit);
+            // İleri uzantı düzlüğü koruduğu için hafif öncelikli
+            const score = dHit * 0.82;
+            if (dHit <= tol * 1.25 && dHit > 0.8 && score < bestScore) {
+              bestScore = score;
+              bestPt = { x: hit.x, y: hit.y };
+            }
+          }
+        }
+      }
+
+      if (bestPt) {
+        moveOrExtendEndpoint(owner, ep.which, bestPt);
+        ep.snapped = true;
+        changes++;
+      }
+    }
+
+    if (!changes) return { changes: 0, items: docItems };
+
+    const nextItems = docItems.slice();
+    for (let i = 0; i < working.length; i++) {
+      const obj = working[i];
+      if (!obj.dirty) continue;
+      if (obj.kind === 'line') {
+        const copy = JSON.parse(JSON.stringify(obj.item));
+        copy.pts = [
+          round1(obj.pts[0].x),
+          round1(obj.pts[0].y),
+          round1(obj.pts[obj.pts.length - 1].x),
+          round1(obj.pts[obj.pts.length - 1].y)
+        ];
+        nextItems[obj.docIdx] = copy;
+      } else if (obj.kind === 'stroke' && typeof encodeStrokePts === 'function') {
+        nextItems[obj.docIdx] = encodeStrokePts(obj.item, obj.pts);
+      }
+    }
+    return { changes, items: nextItems };
+  }
+
   window.soShapeSnap = {
     DEFAULT_SNAP_CATEGORIES,
     MATH_STAMP_LIST,
+    SOLID3D_LIST,
+    SOLID3D_STYLES,
     rdpSimplify,
     recognizeShape,
     createMathStamp,
+    createSolid3d,
     renderShapeSvg,
     renderMathStampSvg,
+    renderSolid3dSvg,
     drawShapePreviewOnCanvas,
     hitTestShapeOrStamp,
     shapeOrStampToPolylines,
+    shapeOrStampToStyledPolylines,
     splitPolylineByCircle,
     getShapeOrStampBounds,
     translateShapeOrStamp,
     scaleShapeOrStamp,
+    completeSelectedShapes,
     getShapeLabel
   };
 })();
