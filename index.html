@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143528" />
-  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.15.3</title>
+  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.15.4</title>
 
   <!-- 8 Eğitim & Okuma Yazı Tipi (Offline'da sistem fontlarına sorunsuz düşer) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -37,7 +37,7 @@
           </div>
           <div>
             <div class="brand-title">Sohbet Okulu</div>
-            <div class="brand-sub">Ders stüdyosu · v4.15.3</div>
+            <div class="brand-sub">Ders stüdyosu · v4.15.4</div>
           </div>
         </div>
         <button type="button" class="sidebar-collapse-icon" onclick="toggleSidebar(event)" title="Sol Paneli Daralt">◧</button>
@@ -127,6 +127,7 @@
             <button type="button" class="mode-seg-btn" id="modeBtnText" onclick="setStudioMode('text')" title="Metin Düzenleme Modu (Klavye)">⌨️ <span class="mode-lbl">Metin</span></button>
             <button type="button" class="mode-seg-btn" id="modeBtnInk" onclick="setStudioMode('ink')" title="Kalem / Çizim Modu (Avuç içi reddi + vektör tuval)">🖊️ <span class="mode-lbl">Kalem</span></button>
           </div>
+          <button type="button" class="tool-btn topbar-scratchpad-btn" id="topbarZoomBoxBtn" onclick="toggleZoomBox(event)" title="Zoom Box (iPadOS Scribble geniş yazma alanı)">🔍 <span class="tb-lbl">Zoom Box</span></button>
           <button type="button" class="tool-btn topbar-scratchpad-btn" id="topbarScratchpadBtn" onclick="toggleScratchpadDrawer(event)" title="Geçici Karalama Tahtasını Aç / Kapat">📝 <span class="tb-lbl">Karalama</span></button>
           <button type="button" class="tool-btn topbar-timer-pill" id="topbarTimerPill" onclick="openStudyTimerModal(event)" title="Çalışma sayacı, Pomodoro ve istatistikler"><span id="topbarTimerText">⏱</span></button>
           <button class="tool-btn mobile-only-btn" id="btnMobileInNoteSearch" onclick="toggleInNoteSearchBar()" title="Bu not içinde ara">🔍 <span class="tb-lbl">Ara</span></button>
@@ -149,7 +150,7 @@
         </div>
       </header>
 
-      <!-- KALEM MODU TEK ŞERİT ARAÇ ÇUBUĞU (v4.15.3) -->
+      <!-- KALEM MODU TEK ŞERİT ARAÇ ÇUBUĞU (v4.15.4) -->
       <div class="so-ink-toolbar" id="soInkToolbar" aria-label="Kalem Araç Çubuğu"></div>
 
       <!-- Çoklu Seçili Kartları Blok Halinde Kaydırma & Toplu İşlem Çubuğu -->
@@ -490,7 +491,7 @@
     <button class="mob-nav-btn" onclick="toggleRightDrawer(event)"><span>⚙️</span><span>Ayarlar</span></button>
   </nav>
 
-  <!-- TUŞSUZ STYLUS KENAR HIZLI KAPSÜLÜ & GEÇİCİ KARALAMA TAHTASI (v4.15.3) -->
+  <!-- TUŞSUZ STYLUS KENAR HIZLI KAPSÜLÜ & GEÇİCİ KARALAMA TAHTASI (v4.15.4) -->
   <div class="so-ink-capsule side-right" id="soInkCapsule" aria-label="Hızlı Kalem Kapsülü"></div>
   <aside class="so-scratchpad-drawer" id="soScratchpadDrawer" aria-label="Geçici Karalama Tahtası">
     <div class="so-sp-head">
@@ -509,7 +510,7 @@
       <div class="so-ink-block so-scratchpad-block" id="soScratchpadBlock" data-ink-id="so_scratchpad_main" data-ink-w="900" data-ink-h="480" data-ink-tpl="grid" contenteditable="false"></div>
     </div>
   </aside>
-  <!-- BODY-PORTAL KALEM POPOVER KONTEYNERLERİ (v4.15.3 — overflow:hidden kırpılma korumalı) -->
+  <!-- BODY-PORTAL KALEM POPOVER KONTEYNERLERİ (v4.15.4 — overflow:hidden kırpılma korumalı) -->
   <div class="so-ink-popover so-stamp-pop" id="soStampPopover" contenteditable="false"></div>
   <div class="so-ink-popover so-ink-theme-pop" id="soThemePopover" contenteditable="false"></div>
   <div class="so-ink-popover so-ink-settings-pop" id="soInkSettingsPopover" contenteditable="false"></div>
@@ -582,11 +583,11 @@
     </div>
   </div>
 
-  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.15.3) -->
+  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.15.4) -->
   <div class="modal-backdrop" id="backupModal">
     <div class="modal-box" style="max-width:680px;">
       <div class="modal-head">
-        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.15.3)</strong>
+        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.15.4)</strong>
         <button class="card-mini-btn" onclick="closeModal('backupModal')">✕ Kapat</button>
       </div>
 
@@ -641,7 +642,12 @@
         <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📜 Sürüm Notları (Son 3 Güncelleme)</div>
 
         <div class="changelog-item">
-          <span class="changelog-ver">v4.15.3 — Faz 2B.3: Popover Kırpılma Onarımı, 8 Noktalı Boyutlandırma, Şekli Tamamla, 3B Cisimler &amp; Çift Yönlü Tuval (Güncel)</span>
+          <span class="changelog-ver">v4.15.4 — Faz 2C Final: Yana Genişleme + Oto-Uzama/Daraltma, Grafik Rolü, Döndürme/Aynalama, 2D/3D Grafik &amp; Tablo, Zoom Box ve Tekrar Bandı (Güncel)</span>
+          Yana genişlemeyi kilitleyen <code>.card-content * { max-width: 100% !important; }</code> çakışması ve kaydırma sarmalayıcısı onarıldı; tuval sahnesi + SVG gerçek piksel genişliğine geçirildi, alt çubuğa her zaman erişilebilir <strong>[ + Aşağı (+280px) ] [ + Yana (+320px) ] [ ↙️ Daralt ]</strong> (geri alınabilir boşluk toplayıcı) ve üst bara 1-tık <strong>⚡ Oto Uzama: Açık / Kapalı</strong> anahtarı eklendi, aktif <code>&lt;canvas&gt;</code> yatay kaydırmayla (<code>scrollLeft</code>) sıfır kayma ile hizalandı. Semantik rollere ve tüm 5 tema paletine bağımsız <strong>Grafik (<code>g</code>)</strong> rolü; seçim kutusuna 15° mıknatıslanmalı <strong>Serbest Döndürme (<code>↻</code>)</strong> tutamacı ve kapsüle <strong>↻ 90° / ⇄ / ⇅</strong> düğmeleri eklendi. Yeni izole <code>js/math-widgets.js</code> modülüyle <strong>2D X–Y</strong> (nokta &amp; kesikli eksen iz düşümleri, doğru/eğri), <strong>3D X–Y–Z</strong> (İzometrik / Mühendislik / Yatay, 3B iz düşüm kutusu) ve <strong>Vektör Tablo</strong> (Ham / Hibrit) eklendi. Yeni <code>js/zoom-box.js</code> ile iPadOS Scribble uyumlu <strong>Zoom Box</strong> (<em>Temiz Metin / El Yazısı Stili</em>) ve kalem araç çubuğuna <strong>🎞️ Tekrar Bandı (Tape)</strong> (<code>📖 Oku</code> modunda dokun-aç/kapa, baskıda varsayılan açık + isteğe bağlı <em>Çalışma Kağıdı kapalı bas</em>) devreye alındı.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.15.3 — Faz 2B.3: Popover Kırpılma Onarımı, 8 Noktalı Boyutlandırma, Şekli Tamamla, 3B Cisimler &amp; Çift Yönlü Tuval</span>
           iPad/tablet ekranlarında kırpılma sorununu kesin gidermek için <code>#soInkSettingsPopover</code>, <code>#soStampPopover</code>, <code>#soThemePopover</code>, kompakt yatay seçim kapsülü ve <code>Renk/Rol</code> alt menüsü <code>document.body</code> altında <code>position: fixed</code> + 4 kenardan en az <code>8px</code> viewport sıkıştırmasına (<code>visualViewport</code> uyumlu) taşındı; Karalama Tahtası açılış/kapanışında açık popover'lar ve konum önbelleği sıfırlanır. Seçim kutusuna <strong>8 noktalı boyutlandırma</strong> (4 köşe + oran kilidinden bağımsız 4 enine/dikine kenar ortası tutamacı) eklendi; <em>Sadece Kalem</em> açıkken bile seçili öğeler parmakla taşınıp boyutlandırılabilir ve üst şeride 1-tık <strong>🖊️ Sadece Kalem / 👆 Parmakla da</strong> anahtarı konuldu. Seçim çubuğuna açık uç ve köşe boşluklarını otomatik kapatan <strong>✨ Tamamla</strong>, <code>∑ Yapı</code> menüsüne <strong>🧊 3B Şekiller</strong> sekmesi (Küp, Prizma, Silindir, Koni, Küre, Kare/Üçgen Piramit · <em>Kesikli İskelet / Tam İskelet / Taralı 3B</em>), Karalama Tahtasına <strong>📝 Yeni Not Olarak Kaydet</strong> ve tüm tuvallere <code>.so-ink-scroll-wrap</code> ile <strong>Çift Yönlü Genişleme Kilidi</strong> (<code>↕️ Sadece Aşağı / ↔️ Sadece Yana / ✥ İki Yön / 🔒 Kilitli</code>) eklendi.
         </div>
 
@@ -1056,6 +1062,10 @@
           <input type="checkbox" id="printFitTablesChk" checked onchange="refreshPrintOptimizerSummary()" />
           <span>Tabloları A4 genişliğine otomatik sığdır ve başlık satırını her sayfada tekrarla</span>
         </label>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" id="printClosedTapesChk" onchange="refreshPrintOptimizerSummary()" />
+          <span>🎞️ Tekrar bantlarını kapalı bas (Çalışma Kağıdı)</span>
+        </label>
         <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:4px;">
           <button class="tool-btn" id="btnTogglePrintPreviewBadges" onclick="togglePrintPreviewBadges()">👁️ Sayfa Sınırlarını Göster</button>
           <button class="tool-btn active" onclick="executeSmartPrint()">🖨️ PDF Al / Yazdır</button>
@@ -1076,6 +1086,8 @@
   <script defer src="./js/import-export.js"></script>
   <script defer src="./js/feedback.js"></script>
   <script defer src="./js/shape-snap.js"></script>
+  <script defer src="./js/math-widgets.js"></script>
+  <script defer src="./js/zoom-box.js"></script>
   <script defer src="./js/ink-layer.js"></script>
 </body>
 </html>

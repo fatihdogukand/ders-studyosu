@@ -1871,9 +1871,9 @@
         const active = document.activeElement;
         if (active) {
           if (row && row.contains(active)) return;
-          if (active.closest('#selectionPopover, #contextualPopover, .contextual-popover, .modal-backdrop.open, .modal-overlay, .modal, [role="dialog"], .card-dropdown-menu.open')) return;
+          if (active.closest('#soZoomBox, .so-zoom-box, #selectionPopover, #contextualPopover, .contextual-popover, .modal-backdrop.open, .modal-overlay, .modal, [role="dialog"], .card-dropdown-menu.open')) return;
         }
-        if (document.querySelector('.modal-backdrop.open, .modal-overlay.open, .contextual-popover.open, [role="dialog"]')) return;
+        if (document.querySelector('#soZoomBox.open, .modal-backdrop.open, .modal-overlay.open, .contextual-popover.open, [role="dialog"]')) return;
         finishSingleCardEdit();
       }, 150);
     });

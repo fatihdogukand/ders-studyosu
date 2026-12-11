@@ -514,13 +514,85 @@
     return ` stroke-dasharray="${d1} ${d2}"`;
   }
 
+  function hasLocalTransform(item) {
+    if (!item) return false;
+    return Boolean((item.rot && Math.abs(Number(item.rot)) > 0.01) || item.fx || item.fy);
+  }
+
+  function getItemRawCenter(item) {
+    if (!item) return { x: 0, y: 0 };
+    if ((item.k === 'math' || item.k === 'solid3d') && Array.isArray(item.box) && item.box.length >= 4) {
+      return { x: item.box[0] + item.box[2] / 2, y: item.box[1] + item.box[3] / 2 };
+    }
+    if (item.k === 'shape' && Array.isArray(item.pts)) {
+      const p = item.pts;
+      if (item.sh === 'rect' && p.length >= 4) {
+        return { x: p[0] + p[2] / 2, y: p[1] + p[3] / 2 };
+      }
+      if (item.sh === 'ellipse' && p.length >= 4) {
+        return { x: p[0], y: p[1] };
+      }
+    }
+    return { x: 0, y: 0 };
+  }
+
+  function getSvgTransformAttr(item) {
+    if (!hasLocalTransform(item)) return '';
+    const c = getItemRawCenter(item);
+    const rot = round1(Number(item.rot || 0));
+    const sx = item.fx ? -1 : 1;
+    const sy = item.fy ? -1 : 1;
+    const parts = [`translate(${round1(c.x)} ${round1(c.y)})`];
+    if (rot) parts.push(`rotate(${rot})`);
+    if (sx !== 1 || sy !== 1) parts.push(`scale(${sx} ${sy})`);
+    parts.push(`translate(${round1(-c.x)} ${round1(-c.y)})`);
+    return ` transform="${parts.join(' ')}"`;
+  }
+
+  function transformPtByItem(pt, item) {
+    if (!hasLocalTransform(item)) return pt;
+    const c = getItemRawCenter(item);
+    const sx = item.fx ? -1 : 1;
+    const sy = item.fy ? -1 : 1;
+    let dx = (pt.x - c.x) * sx;
+    let dy = (pt.y - c.y) * sy;
+    const rad = (Number(item.rot || 0) * Math.PI) / 180;
+    if (rad) {
+      const cos = Math.cos(rad), sin = Math.sin(rad);
+      const rx = dx * cos - dy * sin;
+      const ry = dx * sin + dy * cos;
+      dx = rx;
+      dy = ry;
+    }
+    return { x: round1(c.x + dx), y: round1(c.y + dy) };
+  }
+
+  function inverseTransformPtByItem(x, y, item) {
+    if (!hasLocalTransform(item)) return { x, y };
+    const c = getItemRawCenter(item);
+    let dx = x - c.x;
+    let dy = y - c.y;
+    const rad = (-Number(item.rot || 0) * Math.PI) / 180;
+    if (rad) {
+      const cos = Math.cos(rad), sin = Math.sin(rad);
+      const rx = dx * cos - dy * sin;
+      const ry = dx * sin + dy * cos;
+      dx = rx;
+      dy = ry;
+    }
+    const sx = item.fx ? -1 : 1;
+    const sy = item.fy ? -1 : 1;
+    return { x: c.x + dx * sx, y: c.y + dy * sy };
+  }
+
   function renderShapeSvg(item, colorOverride = null) {
     const c = escAttr(colorOverride || item.c || '#1e293b');
     const sw = Number(item.sw || 2.4);
     const op = item.op != null ? Number(item.op) : 1;
     const idAttr = item.id ? ` data-item-id="${escAttr(item.id)}"` : '';
     const dashAttr = getDashAttr(item, sw);
-    const common = `fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"${dashAttr}`;
+    const tfAttr = (item.sh === 'rect' || item.sh === 'ellipse') ? getSvgTransformAttr(item) : '';
+    const common = `fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"${dashAttr}${tfAttr}`;
     const p = item.pts || [];
 
     if (item.sh === 'line' && p.length >= 4) {
@@ -854,7 +926,8 @@
     if (geo.frontPaths.length) {
       parts.push(`<path d="${geo.frontPaths.join(' ')}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"${frontDash}/>`);
     }
-    return `<g${idAttr} class="so-solid3d">${parts.join('')}</g>`;
+    const tfAttr = getSvgTransformAttr(item);
+    return `<g${idAttr} class="so-solid3d"${tfAttr}>${parts.join('')}</g>`;
   }
 
   function renderMathStampSvg(item, colorOverride = null) {
@@ -863,9 +936,10 @@
     const op = item.op != null ? Number(item.op) : 1;
     const idAttr = item.id ? ` data-item-id="${escAttr(item.id)}"` : '';
     const dashAttr = getDashAttr(item, sw);
+    const tfAttr = getSvgTransformAttr(item);
     const paths = buildMathStampPaths(item);
     if (!paths.length) return '';
-    return `<path${idAttr} d="${paths.join(' ')}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"${dashAttr}/>`;
+    return `<path${idAttr} d="${paths.join(' ')}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"${dashAttr}${tfAttr}/>`;
   }
 
   function drawShapePreviewOnCanvas(ctx, item, scaleX, scaleY, colorOverride = null) {
@@ -966,6 +1040,9 @@
   function hitTestShapeOrStamp(item, x, y, radius = 14) {
     if (!item) return false;
     const tol = radius + Number(item.sw || 2.4) * 0.5;
+    const inv = hasLocalTransform(item) ? inverseTransformPtByItem(x, y, item) : { x, y };
+    const lx = inv.x;
+    const ly = inv.y;
     if (item.k === 'shape') {
       const p = item.pts || [];
       if ((item.sh === 'line' || item.sh === 'arrow') && p.length >= 4) {
@@ -974,10 +1051,10 @@
       if (item.sh === 'rect' && p.length >= 4) {
         const [rx, ry, rw, rh] = p;
         return (
-          pointToSegmentDist(x, y, rx, ry, rx + rw, ry) <= tol ||
-          pointToSegmentDist(x, y, rx + rw, ry, rx + rw, ry + rh) <= tol ||
-          pointToSegmentDist(x, y, rx + rw, ry + rh, rx, ry + rh) <= tol ||
-          pointToSegmentDist(x, y, rx, ry + rh, rx, ry) <= tol
+          pointToSegmentDist(lx, ly, rx, ry, rx + rw, ry) <= tol ||
+          pointToSegmentDist(lx, ly, rx + rw, ry, rx + rw, ry + rh) <= tol ||
+          pointToSegmentDist(lx, ly, rx + rw, ry + rh, rx, ry + rh) <= tol ||
+          pointToSegmentDist(lx, ly, rx, ry + rh, rx, ry) <= tol
         );
       }
       if (item.sh === 'triangle' && p.length >= 6) {
@@ -990,7 +1067,7 @@
       if (item.sh === 'ellipse' && p.length >= 4) {
         const [cx, cy, rx, ry] = p;
         const rAvg = Math.max(1, (rx + ry) / 2);
-        const norm = Math.hypot((x - cx) / Math.max(1, rx), (y - cy) / Math.max(1, ry));
+        const norm = Math.hypot((lx - cx) / Math.max(1, rx), (ly - cy) / Math.max(1, ry));
         return Math.abs(norm - 1) * rAvg <= tol;
       }
       if (item.sh === 'axes' && p.length >= 6) {
@@ -1001,16 +1078,16 @@
       }
     } else if (item.k === 'math' && Array.isArray(item.box)) {
       const [bx, by, bw, bh] = item.box;
-      return x >= bx - tol && x <= bx + bw + tol && y >= by - tol && y <= by + bh + tol;
+      return lx >= bx - tol && lx <= bx + bw + tol && ly >= by - tol && ly <= by + bh + tol;
     } else if (item.k === 'solid3d' && Array.isArray(item.box)) {
       const [bx, by, bw, bh] = item.box;
-      if (x < bx - tol || x > bx + bw + tol || y < by - tol || y > by + bh + tol) return false;
+      if (lx < bx - tol || lx > bx + bw + tol || ly < by - tol || ly > by + bh + tol) return false;
       const geo = buildSolid3dGeometry(item);
       const allPolys = geo.frontPolys.concat(geo.backPolys);
       for (let i = 0; i < allPolys.length; i++) {
         const poly = allPolys[i];
         for (let j = 0; j < poly.length - 1; j++) {
-          if (pointToSegmentDist(x, y, poly[j].x, poly[j].y, poly[j + 1].x, poly[j + 1].y) <= tol) {
+          if (pointToSegmentDist(lx, ly, poly[j].x, poly[j].y, poly[j + 1].x, poly[j + 1].y) <= tol) {
             return true;
           }
         }
@@ -1194,17 +1271,22 @@
     return [];
   }
 
+  function applyTransformToPolys(polys, item) {
+    if (!hasLocalTransform(item)) return polys;
+    return polys.map(poly => poly.map(pt => transformPtByItem(pt, item)));
+  }
+
   function shapeOrStampToStyledPolylines(item) {
     if (!item) return [];
     if (item.k === 'solid3d' && Array.isArray(item.box)) {
       const geo = buildSolid3dGeometry(item);
       const isWire = item.st === 'wire';
       const out = [];
-      geo.frontPolys.forEach(pts => out.push({ pts, dash: Boolean(item.dash) }));
-      geo.backPolys.forEach(pts => out.push({ pts, dash: !isWire || Boolean(item.dash) }));
+      applyTransformToPolys(geo.frontPolys, item).forEach(pts => out.push({ pts, dash: Boolean(item.dash) }));
+      applyTransformToPolys(geo.backPolys, item).forEach(pts => out.push({ pts, dash: !isWire || Boolean(item.dash) }));
       return out;
     }
-    return shapeOrStampToPolylines(item).map(pts => ({ pts, dash: Boolean(item.dash) }));
+    return applyTransformToPolys(shapeOrStampToPolylines(item), item).map(pts => ({ pts, dash: Boolean(item.dash) }));
   }
 
   function splitPolylineByCircle(pts, cx, cy, r) {
@@ -1307,11 +1389,28 @@
     return pieces;
   }
 
+  function computeTransformedBoxBounds(x, y, w, h, item) {
+    if (!hasLocalTransform(item)) {
+      return { minX: x, minY: y, maxX: x + w, maxY: y + h, w, h };
+    }
+    const corners = [
+      transformPtByItem({ x, y }, item),
+      transformPtByItem({ x: x + w, y }, item),
+      transformPtByItem({ x: x + w, y: y + h }, item),
+      transformPtByItem({ x, y: y + h }, item)
+    ];
+    const xs = corners.map(c => c.x);
+    const ys = corners.map(c => c.y);
+    const minX = Math.min(...xs), maxX = Math.max(...xs);
+    const minY = Math.min(...ys), maxY = Math.max(...ys);
+    return { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY };
+  }
+
   function getShapeOrStampBounds(item) {
     if (!item) return null;
     if ((item.k === 'math' || item.k === 'solid3d') && Array.isArray(item.box) && item.box.length >= 4) {
       const [x, y, w, h] = item.box;
-      return { minX: x, minY: y, maxX: x + w, maxY: y + h, w, h };
+      return computeTransformedBoxBounds(x, y, w, h, item);
     }
     if (item.k === 'shape') {
       const p = item.pts || [];
@@ -1321,7 +1420,7 @@
         return { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY };
       }
       if (item.sh === 'rect' && p.length >= 4) {
-        return { minX: p[0], minY: p[1], maxX: p[0] + p[2], maxY: p[1] + p[3], w: p[2], h: p[3] };
+        return computeTransformedBoxBounds(p[0], p[1], p[2], p[3], item);
       }
       if ((item.sh === 'triangle' || item.sh === 'axes') && p.length >= 6) {
         const xs = [p[0], p[2], p[4]], ys = [p[1], p[3], p[5]];
@@ -1331,7 +1430,7 @@
       }
       if (item.sh === 'ellipse' && p.length >= 4) {
         const [cx, cy, rx, ry] = p;
-        return { minX: cx - rx, minY: cy - ry, maxX: cx + rx, maxY: cy + ry, w: rx * 2, h: ry * 2 };
+        return computeTransformedBoxBounds(cx - rx, cy - ry, rx * 2, ry * 2, item);
       }
     }
     return null;
@@ -1709,6 +1808,110 @@
     return { changes, items: nextItems };
   }
 
+  function rotatePointAround(px, py, cx, cy, rad) {
+    const cos = Math.cos(rad), sin = Math.sin(rad);
+    const dx = px - cx, dy = py - cy;
+    return { x: round1(cx + dx * cos - dy * sin), y: round1(cy + dx * sin + dy * cos) };
+  }
+
+  function rotateShapeOrStamp(item, cx, cy, deg) {
+    if (!item || !deg) return;
+    const rad = (deg * Math.PI) / 180;
+    if ((item.k === 'math' || item.k === 'solid3d') && Array.isArray(item.box) && item.box.length >= 4) {
+      const icx = item.box[0] + item.box[2] / 2;
+      const icy = item.box[1] + item.box[3] / 2;
+      const nr = rotatePointAround(icx, icy, cx, cy, rad);
+      item.box[0] = round1(item.box[0] + (nr.x - icx));
+      item.box[1] = round1(item.box[1] + (nr.y - icy));
+      const nextRot = ((Number(item.rot || 0) + deg) % 360 + 360) % 360;
+      if (Math.abs(nextRot) < 0.05 || Math.abs(nextRot - 360) < 0.05) delete item.rot;
+      else item.rot = round1(nextRot);
+      return;
+    }
+    if (item.k === 'shape' && Array.isArray(item.pts)) {
+      const p = item.pts;
+      if (item.sh === 'rect' && p.length >= 4) {
+        const icx = p[0] + p[2] / 2;
+        const icy = p[1] + p[3] / 2;
+        const nr = rotatePointAround(icx, icy, cx, cy, rad);
+        p[0] = round1(p[0] + (nr.x - icx));
+        p[1] = round1(p[1] + (nr.y - icy));
+        const nextRot = ((Number(item.rot || 0) + deg) % 360 + 360) % 360;
+        if (Math.abs(nextRot) < 0.05 || Math.abs(nextRot - 360) < 0.05) delete item.rot;
+        else item.rot = round1(nextRot);
+      } else if (item.sh === 'ellipse' && p.length >= 4) {
+        const nr = rotatePointAround(p[0], p[1], cx, cy, rad);
+        p[0] = nr.x;
+        p[1] = nr.y;
+        const nextRot = ((Number(item.rot || 0) + deg) % 360 + 360) % 360;
+        if (Math.abs(nextRot) < 0.05 || Math.abs(nextRot - 360) < 0.05) delete item.rot;
+        else item.rot = round1(nextRot);
+      } else {
+        for (let i = 0; i + 1 < p.length; i += 2) {
+          const nr = rotatePointAround(p[i], p[i + 1], cx, cy, rad);
+          p[i] = nr.x;
+          p[i + 1] = nr.y;
+        }
+      }
+    }
+  }
+
+  function flipShapeOrStamp(item, cx, cy, axis) {
+    if (!item) return;
+    const isH = axis === 'x';
+    if ((item.k === 'math' || item.k === 'solid3d') && Array.isArray(item.box) && item.box.length >= 4) {
+      const icx = item.box[0] + item.box[2] / 2;
+      const icy = item.box[1] + item.box[3] / 2;
+      if (isH) {
+        const ncx = 2 * cx - icx;
+        item.box[0] = round1(ncx - item.box[2] / 2);
+        if (item.fx) delete item.fx; else item.fx = 1;
+      } else {
+        const ncy = 2 * cy - icy;
+        item.box[1] = round1(ncy - item.box[3] / 2);
+        if (item.fy) delete item.fy; else item.fy = 1;
+      }
+      if (item.rot) {
+        const nr = ((-Number(item.rot)) % 360 + 360) % 360;
+        if (Math.abs(nr) < 0.05 || Math.abs(nr - 360) < 0.05) delete item.rot;
+        else item.rot = round1(nr);
+      }
+      return;
+    }
+    if (item.k === 'shape' && Array.isArray(item.pts)) {
+      const p = item.pts;
+      if (item.sh === 'rect' && p.length >= 4) {
+        const icx = p[0] + p[2] / 2;
+        const icy = p[1] + p[3] / 2;
+        if (isH) {
+          p[0] = round1((2 * cx - icx) - p[2] / 2);
+          if (item.fx) delete item.fx; else item.fx = 1;
+        } else {
+          p[1] = round1((2 * cy - icy) - p[3] / 2);
+          if (item.fy) delete item.fy; else item.fy = 1;
+        }
+        if (item.rot) {
+          const nr = ((-Number(item.rot)) % 360 + 360) % 360;
+          if (Math.abs(nr) < 0.05 || Math.abs(nr - 360) < 0.05) delete item.rot;
+          else item.rot = round1(nr);
+        }
+      } else if (item.sh === 'ellipse' && p.length >= 4) {
+        if (isH) p[0] = round1(2 * cx - p[0]);
+        else p[1] = round1(2 * cy - p[1]);
+        if (item.rot) {
+          const nr = ((-Number(item.rot)) % 360 + 360) % 360;
+          if (Math.abs(nr) < 0.05 || Math.abs(nr - 360) < 0.05) delete item.rot;
+          else item.rot = round1(nr);
+        }
+      } else {
+        for (let i = 0; i + 1 < p.length; i += 2) {
+          if (isH) p[i] = round1(2 * cx - p[i]);
+          else p[i + 1] = round1(2 * cy - p[i + 1]);
+        }
+      }
+    }
+  }
+
   window.soShapeSnap = {
     DEFAULT_SNAP_CATEGORIES,
     MATH_STAMP_LIST,
@@ -1729,6 +1932,8 @@
     getShapeOrStampBounds,
     translateShapeOrStamp,
     scaleShapeOrStamp,
+    rotateShapeOrStamp,
+    flipShapeOrStamp,
     completeSelectedShapes,
     getShapeLabel
   };

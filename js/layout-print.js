@@ -307,7 +307,7 @@
     let printPreviewBadgesVisible = false;
 
     function clearAutoPageBreaks() {
-      document.body.classList.remove('print-fit-tables', 'print-clean-book');
+      document.body.classList.remove('print-fit-tables', 'print-clean-book', 'print-closed-tapes');
       document.querySelectorAll('.auto-page-break').forEach(el => el.classList.remove('auto-page-break'));
       document.querySelectorAll('.allow-internal-break').forEach(el => el.classList.remove('allow-internal-break'));
       document.querySelectorAll('.print-keep-with-next').forEach(el => el.classList.remove('print-keep-with-next'));
@@ -524,9 +524,11 @@
       const strategy = document.getElementById('printStrategySelect')?.value || 'smart-book';
       const unitBreakOn = Boolean(document.getElementById('printUnitBreakChk')?.checked);
       const fitTables = document.getElementById('printFitTablesChk')?.checked !== false;
+      const closeTapes = Boolean(document.getElementById('printClosedTapesChk')?.checked);
       const plan = computeAutoPageBreaks(strategy, unitBreakOn);
       applyComputedPrintBreaks(plan, strategy, false);
       if (fitTables) document.body.classList.add('print-fit-tables');
+      if (closeTapes) document.body.classList.add('print-closed-tapes');
       closeModal('printOptimizerModal');
 
       const cleanup = () => {

@@ -1,5 +1,5 @@
     /* ==========================================================================
-       SOHBET OKULU v4.15.3 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
+       SOHBET OKULU v4.15.4 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
        ========================================================================== */
     const MOBILE_MAX_W = 720, TABLET_MAX_W = 1180;
     const DB_KEY = 'ders_studyosu_db_v1';
@@ -19,7 +19,7 @@
     const ROMANS = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.'];
 
     let db = {
-      version: '4.15.3',
+      version: '4.15.4',
       folders: [],
       deletedFolderIds: {},
       deletedNoteIds: {},
@@ -682,10 +682,10 @@
             if (inkDoc && Array.isArray(inkDoc.items)) {
               const isOv = ink.classList.contains('so-ink-overlay');
               const inkId = ink.getAttribute('data-ink-id') || 'svg';
-              const docW = Number(inkDoc.width || inkDoc.w || 900);
-              const docH = Number(inkDoc.h || 400);
-              const widthStyle = !isOv && docW > 900 ? `width:${((docW / 900) * 100).toFixed(2)}%;` : '';
-              const stageHtml = `<div class="so-ink-stage${isOv ? ' so-ink-overlay-stage' : ''}" style="${isOv ? '' : `aspect-ratio:${docW} / ${docH};${widthStyle}`}">${window.soInk.renderDocToSvgString(inkDoc, { inkId, isOverlay: isOv })}</div>`;
+              const docW = Number(inkDoc.width || inkDoc.w || 680);
+              const docH = Number(inkDoc.height || inkDoc.h || 400);
+              const sizeStyle = isOv ? '' : `width:${docW}px;height:${docH}px;`;
+              const stageHtml = `<div class="so-ink-stage${isOv ? ' so-ink-overlay-stage' : ''}" style="${sizeStyle}">${window.soInk.renderDocToSvgString(inkDoc, { inkId, isOverlay: isOv })}</div>`;
               ink.innerHTML = isOv ? stageHtml : `<div class="so-ink-scroll-wrap">${stageHtml}</div>`;
             }
           } else {
@@ -1105,7 +1105,7 @@
 
       if (parsed) {
         db = {
-          version: '4.15.3',
+          version: '4.15.4',
           folders: Array.isArray(parsed.folders) ? parsed.folders : [],
           deletedFolderIds: (parsed.deletedFolderIds && typeof parsed.deletedFolderIds === 'object') ? parsed.deletedFolderIds : {},
           deletedNoteIds: (parsed.deletedNoteIds && typeof parsed.deletedNoteIds === 'object') ? parsed.deletedNoteIds : {},
@@ -2007,7 +2007,7 @@
     window.onCloudPowerStateChange = (st) => updatePowerSyncBadgeUI(st);
 
     function saveDatabase(triggerCloud = true, immediatePersist = false) {
-      db.version = '4.15.3';
+      db.version = '4.15.4';
       if (triggerCloud) {
         db.updatedAt = Date.now();
         const activeNote = getActiveNote();
@@ -2298,6 +2298,7 @@
 
       const scope = (rootEl && typeof rootEl.querySelectorAll === 'function') ? rootEl : document;
       scope.querySelectorAll('[contenteditable="true"], .card-content, .premise-text-area, .side-note-body').forEach(el => {
+        if (el.closest('#soZoomBox, [data-kb-exempt="1"]')) return;
         if (keyboardLocked && el.contentEditable === 'true') {
           el.setAttribute('inputmode', 'none');
         } else {

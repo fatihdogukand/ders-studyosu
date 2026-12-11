@@ -79,6 +79,7 @@
     { id: 't', label: 'Genel Yazı', short: 'Genel', defColor: '#1e293b' },
     { id: 'm', label: 'İşlem / Formül', short: 'İşlem', defColor: '#7c3aed' },
     { id: 's', label: 'Şekil / Çizim', short: 'Şekil', defColor: '#0d9488' },
+    { id: 'g', label: 'Grafik / Tablo', short: 'Grafik', defColor: '#0284c7' },
     { id: 'a', label: 'Önemli / Vurgu', short: 'Önemli', defColor: '#e11d48' }
   ];
 
@@ -86,27 +87,27 @@
     {
       id: 'classic',
       name: 'Klasik Akademi',
-      colors: { h: '#1d4ed8', t: '#1e293b', m: '#7c3aed', s: '#0d9488', a: '#e11d48' }
+      colors: { h: '#1d4ed8', t: '#1e293b', m: '#7c3aed', s: '#0d9488', g: '#0284c7', a: '#e11d48' }
     },
     {
       id: 'teal_earth',
       name: 'Turkuaz & Toprak',
-      colors: { h: '#0d9488', t: '#1e293b', m: '#92400e', s: '#15803d', a: '#d97706' }
+      colors: { h: '#0d9488', t: '#1e293b', m: '#92400e', s: '#15803d', g: '#0369a1', a: '#d97706' }
     },
     {
       id: 'pastel',
       name: 'Pastel Odak',
-      colors: { h: '#4f46e5', t: '#334155', m: '#0f766e', s: '#9333ea', a: '#e11d48' }
+      colors: { h: '#4f46e5', t: '#334155', m: '#0f766e', s: '#9333ea', g: '#0891b2', a: '#e11d48' }
     },
     {
       id: 'neon',
       name: 'Gece Neon',
-      colors: { h: '#38bdf8', t: '#e2e8f0', m: '#facc15', s: '#34d399', a: '#fb7185' }
+      colors: { h: '#38bdf8', t: '#e2e8f0', m: '#facc15', s: '#34d399', g: '#22d3ee', a: '#fb7185' }
     },
     {
       id: 'contrast',
       name: 'Yüksek Kontrast',
-      colors: { h: '#b91c1c', t: '#0f172a', m: '#1d4ed8', s: '#047857', a: '#c2410c' }
+      colors: { h: '#b91c1c', t: '#0f172a', m: '#1d4ed8', s: '#047857', g: '#0369a1', a: '#c2410c' }
     }
   ];
 
@@ -149,7 +150,9 @@
     lock: `<svg class="so-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`,
     unlock: `<svg class="so-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>`,
     sparkle: `<svg class="so-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>`,
-    cube3d: `<svg class="so-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>`
+    cube3d: `<svg class="so-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>`,
+    tape: `<svg class="so-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 7v10M17 7v10M10 10l4 4M14 10l-4 4" stroke-width="1.5"/></svg>`,
+    zoombox: `<svg class="so-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 14h10M7 10h6"/></svg>`
   };
 
   const PEN_TOOLS = [
@@ -158,6 +161,7 @@
     { id: 'pencil', label: 'Kurşun' },
     { id: 'marker', label: 'Keçeli' },
     { id: 'highlighter', label: 'Fosforlu' },
+    { id: 'tape', label: 'Bant' },
     { id: 'eraser', label: 'Silgi' },
     { id: 'select', label: 'Seçim' }
   ];
@@ -170,14 +174,15 @@
     selectMode: 'lasso', // 'lasso' | 'rect'
     selectFilter: 'all', // 'all' | 'handwriting' | 'shapes'
     keepAspect: true,
-    activeRole: 't',    // 'h' | 't' | 'm' | 's' | 'a'
+    activeRole: 't',    // 'h' | 't' | 'm' | 's' | 'g' | 'a'
     color: '#1e293b',
     hlColor: '#fde047',
     width: 2.8,
     defaultTpl: 'grid',
     expandMode: 'down', // 'down' | 'right' | 'both' | 'locked'
+    autoExpand: true,   // true = kenara çizince otomatik uzar, false = yalnız manuel butonlarla uzar
     solid3dStyle: 'dashed', // 'dashed' | 'wire' | 'shaded'
-    stampTab: 'math', // 'math' | 'solid3d'
+    stampTab: 'math', // 'math' | 'solid3d' | 'widget'
     inputMode: 'pen-only', // 'pen-only' | 'touch-draw'
     handSide: 'right',
     capsuleY: 220,
@@ -206,6 +211,7 @@
       t: { enabled: true, color: '#1e293b' },
       m: { enabled: true, color: '#7c3aed' },
       s: { enabled: true, color: '#0d9488' },
+      g: { enabled: true, color: '#0284c7' },
       a: { enabled: true, color: '#e11d48' }
     }
   };
@@ -217,15 +223,18 @@
   const warnedSizeIds = new Set();
 
   let activeInkId = null;           // Son etkileşim kurulan çizim bloğu
-  let activeStroke = null;          // O an devam eden vuruş / yerleştirme / kement
-  let pendingMathStamp = null;      // { kind: 'math'|'solid3d', sym, style } etkileşimli yerleştirme modu
+  let activeStroke = null;          // O an devam eden vuruş / yerleştirme / kement / bant
+  let pendingMathStamp = null;      // { kind: 'math'|'solid3d'|'widget', sym, style, rawMode } etkileşimli yerleştirme modu
+  let pendingGraphPointTarget = null; // { inkId, blockEl, itemId } 2D grafik üstüne tek dokunuşla nokta ekleme modu
   let selectionState = null;        // { inkId, blockEl, itemIds: Set<string>, colorMenuOpen: boolean }
+  let lastStageTapInfo = { time: 0, x: 0, y: 0, inkId: null };
   let activeSlotEditIdx = -1;       // Kişisel renk slotu düzenleme menüsü için indeks
   let activePopoverState = null;    // { el, anchorEl, align, prefer } açık portal popover konum önbelleği
   let floatingUiEventsBound = false;
   let floatingRepositionRaf = 0;
   let singletonCanvas = null;
   let singletonCtx = null;
+  let singletonOffsetPxX = 0;
   let sleepCanvasTimer = null;
   let inkIdleFlagTimer = null;
   let scratchpadOpen = false;
@@ -359,7 +368,9 @@
 
   function getItemRole(item) {
     if (!item) return 't';
+    if (item.k === 'tape') return null;
     if (item.r && SEMANTIC_ROLES.some(sr => sr.id === item.r)) return item.r;
+    if (item.k === 'widget') return 'g';
     if (item.k === 'shape' || item.k === 'math' || item.k === 'solid3d') return 's';
     if (item.k === 'stroke' && item.t === 'highlighter') return null;
     return 't';
@@ -368,7 +379,7 @@
   function matchesSelectionFilter(item, filterMode) {
     if (!item) return false;
     if (!filterMode || filterMode === 'all') return true;
-    const isShapeLike = item.k === 'shape' || item.k === 'math' || item.k === 'solid3d' || item.r === 's';
+    const isShapeLike = item.k === 'shape' || item.k === 'math' || item.k === 'solid3d' || item.k === 'widget' || item.r === 's' || item.r === 'g';
     if (filterMode === 'shapes') return isShapeLike;
     if (filterMode === 'handwriting') return item.k === 'stroke' && !isShapeLike;
     return true;
@@ -393,13 +404,22 @@
     return sanitizeExpandMode(prefs.expandMode);
   }
 
-  function normalizeInkDoc(doc, fallbackW = 900, fallbackH = 400, fallbackTpl = prefs.defaultTpl || 'grid') {
+  function getBlockAutoExpand(blockEl, doc) {
+    if (doc && typeof doc.autoExpand === 'boolean') return doc.autoExpand;
+    const attr = blockEl?.getAttribute?.('data-ink-auto-expand');
+    if (attr === '0') return false;
+    if (attr === '1') return true;
+    return prefs.autoExpand !== false;
+  }
+
+  function normalizeInkDoc(doc, fallbackW = 680, fallbackH = 400, fallbackTpl = prefs.defaultTpl || 'grid') {
     if (!doc || typeof doc !== 'object') return makeNewDoc(fallbackW, fallbackH, fallbackTpl);
-    const w = Math.max(200, Math.min(12000, Math.round(Number(doc.width || doc.w || fallbackW) || 900)));
-    const h = Math.max(160, Math.min(12000, Math.round(Number(doc.h || fallbackH) || 400)));
+    const w = Math.max(200, Math.min(12000, Math.round(Number(doc.width || doc.w || fallbackW) || 680)));
+    const h = Math.max(160, Math.min(12000, Math.round(Number(doc.height || doc.h || fallbackH) || 400)));
     doc.w = w;
     doc.width = w;
     doc.h = h;
+    doc.height = h;
     if (!TEMPLATES.some(t => t.id === doc.tpl)) {
       doc.tpl = TEMPLATES.some(t => t.id === fallbackTpl) ? fallbackTpl : 'grid';
     }
@@ -407,19 +427,24 @@
     if (doc.expand && !EXPAND_MODES.some(m => m.id === doc.expand)) {
       delete doc.expand;
     }
+    if (typeof doc.autoExpand !== 'boolean') {
+      doc.autoExpand = prefs.autoExpand !== false;
+    }
     return doc;
   }
 
-  function makeNewDoc(w = 900, h = 400, tpl = prefs.defaultTpl || 'grid', expand = null) {
-    const cleanW = Math.max(200, Math.min(12000, Math.round(Number(w) || 900)));
+  function makeNewDoc(w = 680, h = 400, tpl = prefs.defaultTpl || 'grid', expand = null, autoExpand = null) {
+    const cleanW = Math.max(200, Math.min(12000, Math.round(Number(w) || 680)));
     const cleanH = Math.max(160, Math.min(12000, Math.round(Number(h) || 400)));
     return {
       v: 1,
       w: cleanW,
       width: cleanW,
       h: cleanH,
+      height: cleanH,
       tpl: TEMPLATES.some(t => t.id === tpl) ? tpl : 'grid',
       expand: expand ? sanitizeExpandMode(expand) : sanitizeExpandMode(prefs.expandMode),
+      autoExpand: typeof autoExpand === 'boolean' ? autoExpand : (prefs.autoExpand !== false),
       gridSize: 28,
       bg: 'transparent',
       items: []
@@ -637,9 +662,64 @@
     return `<path${idAttr} d="${d}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"${dashAttr}/>`;
   }
 
+  function getTapeTransformAttr(item) {
+    if (!item || !Array.isArray(item.box)) return '';
+    const hasTf = (item.rot && Math.abs(Number(item.rot)) > 0.01) || item.fx || item.fy;
+    if (!hasTf) return '';
+    const cx = round1(item.box[0] + item.box[2] / 2);
+    const cy = round1(item.box[1] + item.box[3] / 2);
+    const parts = [`translate(${cx} ${cy})`];
+    if (item.rot) parts.push(`rotate(${round1(item.rot)})`);
+    if (item.fx || item.fy) parts.push(`scale(${item.fx ? -1 : 1} ${item.fy ? -1 : 1})`);
+    parts.push(`translate(${round1(-cx)} ${round1(-cy)})`);
+    return ` transform="${parts.join(' ')}"`;
+  }
+
+  function renderTapeSvg(item, opts = {}) {
+    if (!item || !Array.isArray(item.box) || item.box.length < 4) return '';
+    const [x, y, w, h] = item.box;
+    const isOpen = Boolean(item.open);
+    const c = escAttr(resolveDisplayColor(item.c || '#f59e0b', { forceLight: opts.forceLight, isHighlighter: false }));
+    const idAttr = item.id ? ` data-item-id="${escAttr(item.id)}" data-tape-id="${escAttr(item.id)}"` : '';
+    const tfAttr = getTapeTransformAttr(item);
+    const fillOp = isOpen ? '0.10' : '0.96';
+    const dashAttr = isOpen ? ' stroke-dasharray="6 4"' : '';
+
+    // Kapalı bantta ince çapraz doku şeridi
+    const stripes = [];
+    if (!isOpen && w > 18 && h > 10) {
+      const step = 14;
+      for (let sx = x - h; sx < x + w; sx += step) {
+        const x1 = Math.max(x + 2, sx);
+        const y1 = Math.min(y + h - 2, y + (x1 - sx));
+        const x2 = Math.min(x + w - 2, sx + h);
+        const y2 = Math.max(y + 2, y + h - (sx + h - x2));
+        if (x2 > x1 + 1 && y1 > y2 + 1) {
+          stripes.push(`M${round1(x1)} ${round1(y1)} L${round1(x2)} ${round1(y2)}`);
+        }
+      }
+    }
+    const stripeHtml = stripes.length
+      ? `<path class="so-tape-stripes" d="${stripes.join(' ')}" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2" stroke-linecap="round"/>`
+      : '';
+    const lblHtml = !isOpen && w >= 42 && h >= 20
+      ? `<text class="so-tape-lbl" x="${round1(x + w / 2)}" y="${round1(y + h / 2 + 4)}" fill="#ffffff" fill-opacity="0.92" font-size="${Math.min(13, Math.max(10, Math.round(h * 0.42)))}" font-weight="700" text-anchor="middle">🎞️</text>`
+      : '';
+
+    return `<g${idAttr} class="so-ink-tape ${isOpen ? 'is-open' : 'is-closed'}"${tfAttr}>` +
+      `<rect class="so-tape-bg" x="${round1(x)}" y="${round1(y)}" width="${round1(w)}" height="${round1(h)}" rx="6" fill="${c}" fill-opacity="${fillOp}" stroke="${c}" stroke-width="1.8"${dashAttr}/>` +
+      stripeHtml + lblHtml +
+      `</g>`;
+  }
+
   function renderItemSvg(item, opts = {}) {
     if (!item) return '';
     if (item.k === 'stroke') return renderStrokeSvg(item, opts);
+    if (item.k === 'tape') return renderTapeSvg(item, opts);
+    if (item.k === 'widget' && window.soMathWidgets?.renderWidgetSvg) {
+      const c = resolveDisplayColor(item.c || '#0284c7', opts);
+      return window.soMathWidgets.renderWidgetSvg(item, c, opts);
+    }
     if (item.k === 'shape' && window.soShapeSnap) {
       const c = resolveDisplayColor(item.c || '#1e293b', opts);
       return window.soShapeSnap.renderShapeSvg(item, c);
@@ -698,30 +778,34 @@
   }
 
   function renderDocToSvgString(doc, { inkId = 'svg', isOverlay = false, forceLight = false } = {}) {
-    const docW = Number(doc.width || doc.w || 900);
-    const docH = Number(doc.h || 400);
+    const docW = Number(doc.width || doc.w || 680);
+    const docH = Number(doc.height || doc.h || 400);
     const safeUid = String(inkId || 'svg').replace(/[^a-zA-Z0-9_]/g, '') + '_' + Math.random().toString(36).slice(2, 6);
     const { defs, bg } = renderTemplateDefsAndBg(doc, safeUid, isOverlay);
     const hlParts = [];
     const fgParts = [];
+    const tapeParts = [];
     const items = Array.isArray(doc.items) ? doc.items : [];
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
       const markup = renderItemSvg(it, { forceLight });
       if (!markup) continue;
-      if (it.k === 'stroke' && it.t === 'highlighter') hlParts.push(markup);
+      if (it.k === 'tape') tapeParts.push(markup);
+      else if (it.k === 'stroke' && it.t === 'highlighter') hlParts.push(markup);
       else fgParts.push(markup);
     }
-    return `<svg class="so-ink-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${docW} ${docH}" preserveAspectRatio="xMidYMid meet">` +
+    const sizeAttrs = isOverlay ? '' : ` width="${docW}" height="${docH}"`;
+    return `<svg class="so-ink-svg" xmlns="http://www.w3.org/2000/svg"${sizeAttrs} viewBox="0 0 ${docW} ${docH}" preserveAspectRatio="xMidYMid meet">` +
       (defs ? `<defs>${defs}</defs>` : '') +
       bg +
       `<g class="so-ink-hl-layer">${hlParts.join('')}</g>` +
       `<g class="so-ink-fg-layer">${fgParts.join('')}</g>` +
+      (tapeParts.length ? `<g class="so-ink-tape-layer">${tapeParts.join('')}</g>` : '') +
       `</svg>`;
   }
 
   /* ========================================================================
-     2. SINGLETON AKTİF CANVAS HAVUZU (DPR <= 2, MAX 2048px, 3 SN UYUTMA)
+     2. SINGLETON AKTİF CANVAS HAVUZU (DPR <= 2, MAX 2048px, scrollLeft HİZALI)
      ======================================================================== */
   function ensureSingletonCanvas() {
     if (!singletonCanvas) {
@@ -741,8 +825,20 @@
     }
     const canvas = ensureSingletonCanvas();
     const rect = stageEl.getBoundingClientRect();
-    const cssW = Math.max(10, Math.round(rect.width));
-    const cssH = Math.max(10, Math.round(rect.height));
+    const fullCssW = Math.max(10, Math.round(rect.width));
+    const fullCssH = Math.max(10, Math.round(rect.height));
+    const scrollWrap = stageEl.closest('.so-ink-scroll-wrap');
+
+    let sliceLeftCss = 0;
+    let cssW = fullCssW;
+    if (scrollWrap && fullCssW > 960 && scrollWrap.clientWidth > 60) {
+      const sLeft = Math.max(0, scrollWrap.scrollLeft || 0);
+      sliceLeftCss = Math.max(0, Math.floor(sLeft - 100));
+      const sliceRightCss = Math.min(fullCssW, Math.ceil(sLeft + scrollWrap.clientWidth + 100));
+      cssW = Math.max(10, Math.round(sliceRightCss - sliceLeftCss));
+    }
+    const cssH = fullCssH;
+
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const maxPx = 2048;
     const scaleClamp = Math.min(1, maxPx / Math.max(1, cssW * dpr), maxPx / Math.max(1, cssH * dpr));
@@ -753,17 +849,35 @@
     if (canvas.parentNode !== stageEl) {
       stageEl.appendChild(canvas);
     }
+    canvas.style.left = sliceLeftCss + 'px';
+    canvas.style.top = '0px';
+    canvas.style.right = 'auto';
+    canvas.style.bottom = 'auto';
+    canvas.style.width = cssW + 'px';
+    canvas.style.height = cssH + 'px';
+
     if (canvas.width !== pxW || canvas.height !== pxH) {
       canvas.width = pxW;
       canvas.height = pxH;
     }
+
+    const docW = Math.max(1, Number(doc.width || doc.w || fullCssW));
+    const docH = Math.max(1, Number(doc.height || doc.h || fullCssH));
+    const cssScaleX = fullCssW / docW;
+    const docSliceW = cssW / Math.max(0.001, cssScaleX);
+    const docOffsetX = sliceLeftCss / Math.max(0.001, cssScaleX);
+    const scaleX = pxW / Math.max(1, docSliceW);
+    const scaleY = pxH / docH;
+    singletonOffsetPxX = docOffsetX * scaleX;
+
     singletonCtx.setTransform(1, 0, 0, 1, 0, 0);
     singletonCtx.clearRect(0, 0, pxW, pxH);
+    singletonCtx.setTransform(1, 0, 0, 1, -singletonOffsetPxX, 0);
     return {
       canvas,
       ctx: singletonCtx,
-      scaleX: pxW / Math.max(1, doc.w),
-      scaleY: pxH / Math.max(1, doc.h)
+      scaleX,
+      scaleY
     };
   }
 
@@ -771,6 +885,7 @@
     if (singletonCanvas && singletonCtx) {
       singletonCtx.setTransform(1, 0, 0, 1, 0, 0);
       singletonCtx.clearRect(0, 0, singletonCanvas.width, singletonCanvas.height);
+      singletonCtx.setTransform(1, 0, 0, 1, -singletonOffsetPxX, 0);
     }
   }
 
@@ -816,9 +931,27 @@
     return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
   }
 
+  function hitTestTape(item, x, y, radius = 4) {
+    if (!item || !Array.isArray(item.box) || item.box.length < 4) return false;
+    const [bx, by, bw, bh] = item.box;
+    let lx = x, ly = y;
+    if (item.rot && Math.abs(Number(item.rot)) > 0.01) {
+      const cx = bx + bw / 2, cy = by + bh / 2;
+      const rad = (-Number(item.rot) * Math.PI) / 180;
+      const dx = x - cx, dy = y - cy;
+      lx = cx + dx * Math.cos(rad) - dy * Math.sin(rad);
+      ly = cy + dx * Math.sin(rad) + dy * Math.cos(rad);
+    }
+    return lx >= bx - radius && lx <= bx + bw + radius && ly >= by - radius && ly <= by + bh + radius;
+  }
+
   function hitTestItem(item, x, y, radius) {
     if (!item) return false;
-    if (item.k === 'shape' || item.k === 'math') {
+    if (item.k === 'tape') return hitTestTape(item, x, y, Math.min(8, radius));
+    if (item.k === 'widget') {
+      return window.soMathWidgets?.hitTestWidget ? window.soMathWidgets.hitTestWidget(item, x, y, radius) : false;
+    }
+    if (item.k === 'shape' || item.k === 'math' || item.k === 'solid3d') {
       return window.soShapeSnap ? window.soShapeSnap.hitTestShapeOrStamp(item, x, y, radius) : false;
     }
     if (item.k === 'stroke') {
@@ -916,7 +1049,8 @@
       const nextItems = [];
       for (let i = 0; i < items.length; i++) {
         const it = items[i];
-        if (!hitTestItem(it, x, y, radius)) {
+        // Parça silgi, grafik/tablo içine el yazısıyla yazılanları silerken alttaki grafiği/tabloyu yanlışlıkla silmesin
+        if (it.k === 'widget' || !hitTestItem(it, x, y, radius)) {
           nextItems.push(it);
           continue;
         }
@@ -967,6 +1101,25 @@
       const pad = Math.max(3, Number(item.sw || 2.4) * 0.5);
       return { minX: minX - pad, minY: minY - pad, maxX: maxX + pad, maxY: maxY + pad, w: (maxX - minX) + pad * 2, h: (maxY - minY) + pad * 2 };
     }
+    if (item.k === 'tape' && Array.isArray(item.box) && item.box.length >= 4) {
+      const [bx, by, bw, bh] = item.box;
+      if (!item.rot || Math.abs(Number(item.rot)) <= 0.01) {
+        return { minX: bx, minY: by, maxX: bx + bw, maxY: by + bh, w: bw, h: bh };
+      }
+      const cx = bx + bw / 2, cy = by + bh / 2;
+      const rad = (Number(item.rot) * Math.PI) / 180;
+      const cos = Math.cos(rad), sin = Math.sin(rad);
+      const pts = [[bx, by], [bx + bw, by], [bx + bw, by + bh], [bx, by + bh]].map(([px, py]) => {
+        const dx = px - cx, dy = py - cy;
+        return { x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos };
+      });
+      const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+      const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+      return { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY };
+    }
+    if (item.k === 'widget' && window.soMathWidgets?.getWidgetBounds) {
+      return window.soMathWidgets.getWidgetBounds(item);
+    }
     if (window.soShapeSnap?.getShapeOrStampBounds) {
       const b = window.soShapeSnap.getShapeOrStampBounds(item);
       if (!b) return null;
@@ -1013,6 +1166,17 @@
   function getItemSamplePoints(item) {
     if (!item) return [];
     if (item.k === 'stroke') return decodeStrokePoints(item);
+    if (item.k === 'tape' || item.k === 'widget') {
+      const b = getItemBounds(item);
+      if (!b) return [];
+      const cx = (b.minX + b.maxX) / 2, cy = (b.minY + b.maxY) / 2;
+      return [
+        { x: b.minX, y: b.minY }, { x: b.maxX, y: b.minY },
+        { x: b.maxX, y: b.maxY }, { x: b.minX, y: b.maxY },
+        { x: cx, y: cy }, { x: cx, y: b.minY }, { x: cx, y: b.maxY },
+        { x: b.minX, y: cy }, { x: b.maxX, y: cy }
+      ];
+    }
     if (window.soShapeSnap?.shapeOrStampToPolylines) {
       const polys = window.soShapeSnap.shapeOrStampToPolylines(item);
       const out = [];
@@ -1072,6 +1236,11 @@
     if (item.k === 'stroke' && Array.isArray(item.o)) {
       item.o[0] = Math.round(item.o[0] + dx * 10);
       item.o[1] = Math.round(item.o[1] + dy * 10);
+    } else if (item.k === 'tape' && Array.isArray(item.box)) {
+      item.box[0] = round1(item.box[0] + dx);
+      item.box[1] = round1(item.box[1] + dy);
+    } else if (item.k === 'widget' && window.soMathWidgets?.translateWidget) {
+      window.soMathWidgets.translateWidget(item, dx, dy);
     } else if (window.soShapeSnap?.translateShapeOrStamp) {
       window.soShapeSnap.translateShapeOrStamp(item, dx, dy);
     }
@@ -1102,10 +1271,104 @@
       copy.d = deltas;
       return copy;
     }
+    if (copy.k === 'tape' && Array.isArray(copy.box)) {
+      const [x, y, w, h] = copy.box;
+      const nx1 = ox + (x - ox) * sx, ny1 = oy + (y - oy) * sy;
+      const nx2 = ox + (x + w - ox) * sx, ny2 = oy + (y + h - oy) * sy;
+      copy.box = [round1(Math.min(nx1, nx2)), round1(Math.min(ny1, ny2)), round1(Math.max(24, Math.abs(nx2 - nx1))), round1(Math.max(16, Math.abs(ny2 - ny1)))];
+      return copy;
+    }
+    if (copy.k === 'widget' && window.soMathWidgets?.scaleWidget) {
+      window.soMathWidgets.scaleWidget(copy, ox, oy, sx, sy);
+      return copy;
+    }
     if (window.soShapeSnap?.scaleShapeOrStamp) {
       window.soShapeSnap.scaleShapeOrStamp(copy, ox, oy, sx, sy);
     }
     return copy;
+  }
+
+  function reencodeStrokePtsInto(copy, pts) {
+    if (!pts.length) return copy;
+    const nox = Math.round(pts[0].x * 10);
+    const noy = Math.round(pts[0].y * 10);
+    const deltas = [];
+    let prevX = nox, prevY = noy;
+    for (let i = 1; i < pts.length; i++) {
+      const cx = Math.round(pts[i].x * 10);
+      const cy = Math.round(pts[i].y * 10);
+      deltas.push(cx - prevX, cy - prevY);
+      prevX = cx;
+      prevY = cy;
+    }
+    copy.o = [nox, noy];
+    copy.d = deltas;
+    return copy;
+  }
+
+  function rotateItemFromOrig(origItem, cx, cy, deg) {
+    const copy = JSON.parse(JSON.stringify(origItem));
+    if (!deg) return copy;
+    const rad = (deg * Math.PI) / 180;
+    const cos = Math.cos(rad), sin = Math.sin(rad);
+    if (copy.k === 'stroke') {
+      const pts = decodeStrokePoints(origItem).map(p => {
+        const dx = p.x - cx, dy = p.y - cy;
+        return { x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos };
+      });
+      return reencodeStrokePtsInto(copy, pts);
+    }
+    if (copy.k === 'tape' && Array.isArray(copy.box)) {
+      const icx = copy.box[0] + copy.box[2] / 2;
+      const icy = copy.box[1] + copy.box[3] / 2;
+      const dx = icx - cx, dy = icy - cy;
+      copy.box[0] = round1(copy.box[0] + (cx + dx * cos - dy * sin - icx));
+      copy.box[1] = round1(copy.box[1] + (cy + dx * sin + dy * cos - icy));
+      const nr = ((Number(copy.rot || 0) + deg) % 360 + 360) % 360;
+      if (Math.abs(nr) < 0.05 || Math.abs(nr - 360) < 0.05) delete copy.rot;
+      else copy.rot = round1(nr);
+      return copy;
+    }
+    if (copy.k === 'widget' && window.soMathWidgets?.rotateWidget) {
+      window.soMathWidgets.rotateWidget(copy, cx, cy, deg);
+      return copy;
+    }
+    if (window.soShapeSnap?.rotateShapeOrStamp) {
+      window.soShapeSnap.rotateShapeOrStamp(copy, cx, cy, deg);
+    }
+    return copy;
+  }
+
+  function flipItemInPlace(item, cx, cy, axis) {
+    if (!item) return;
+    const isH = axis === 'x';
+    if (item.k === 'stroke') {
+      const pts = decodeStrokePoints(item).map(p => ({
+        x: isH ? (2 * cx - p.x) : p.x,
+        y: isH ? p.y : (2 * cy - p.y)
+      }));
+      reencodeStrokePtsInto(item, pts);
+      return;
+    }
+    if (item.k === 'tape' && Array.isArray(item.box)) {
+      const icx = item.box[0] + item.box[2] / 2;
+      const icy = item.box[1] + item.box[3] / 2;
+      if (isH) item.box[0] = round1((2 * cx - icx) - item.box[2] / 2);
+      else item.box[1] = round1((2 * cy - icy) - item.box[3] / 2);
+      if (item.rot) {
+        const nr = ((-Number(item.rot)) % 360 + 360) % 360;
+        if (Math.abs(nr) < 0.05 || Math.abs(nr - 360) < 0.05) delete item.rot;
+        else item.rot = round1(nr);
+      }
+      return;
+    }
+    if (item.k === 'widget' && window.soMathWidgets?.flipWidget) {
+      window.soMathWidgets.flipWidget(item, cx, cy, axis);
+      return;
+    }
+    if (window.soShapeSnap?.flipShapeOrStamp) {
+      window.soShapeSnap.flipShapeOrStamp(item, cx, cy, axis);
+    }
   }
 
   /* ========================================================================
@@ -1298,6 +1561,7 @@
     document.getElementById('soInkSelectionBar')?.remove();
     document.getElementById('soInkSelectionStylePopover')?.remove();
     selectionState = null;
+    pendingGraphPointTarget = null;
   }
 
   function renderSelectionOverlay() {
@@ -1327,6 +1591,8 @@
     const selectedItems = doc.items.filter(it => itemIds.has(it.id));
     const allDashed = selectedItems.length > 0 && selectedItems.every(it => Boolean(it.dash));
     const selectedSolids = selectedItems.filter(it => it.k === 'solid3d');
+    const selectedTapes = selectedItems.filter(it => it.k === 'tape');
+    const singleWidget = (selectedItems.length === 1 && selectedItems[0].k === 'widget') ? selectedItems[0] : null;
     const solidStyleMap = { dashed: 'Kesikli', wire: 'Tam', shaded: 'Taralı' };
     const solidStyleLbl = selectedSolids.length ? (solidStyleMap[selectedSolids[0].st || 'dashed'] || 'Kesikli') : '';
 
@@ -1340,7 +1606,26 @@
     box.style.top = topPct + '%';
     box.style.width = widthPct + '%';
     box.style.height = heightPct + '%';
-    box.title = 'Taşımak için sürükleyin (parmak veya kalemle)';
+    box.title = singleWidget
+      ? 'Taşımak için sürükleyin · Düzenlemek için çift dokunun'
+      : 'Taşımak için sürükleyin (parmak veya kalemle)';
+
+    // Üst ortada saplı serbest döndürme tutamacı (↻) + canlı açı rozeti
+    const rotStem = document.createElement('div');
+    rotStem.className = 'so-sel-rot-stem';
+    box.appendChild(rotStem);
+
+    const rotHandle = document.createElement('div');
+    rotHandle.className = 'so-sel-rot-handle';
+    rotHandle.dataset.handle = 'rotate';
+    rotHandle.title = 'Serbest döndür (15° mıknatıslanmalı · parmak veya kalemle)';
+    rotHandle.textContent = '↻';
+    box.appendChild(rotHandle);
+
+    const angleBadge = document.createElement('div');
+    angleBadge.className = 'so-sel-angle-badge';
+    angleBadge.style.display = 'none';
+    box.appendChild(angleBadge);
 
     const handleDefs = [
       { id: 'nw', title: 'Köşeden boyutlandır' },
@@ -1369,12 +1654,19 @@
     bar.id = 'soInkSelectionBar';
     bar.className = 'so-ink-sel-bar';
     bar.setAttribute('contenteditable', 'false');
+    const isPtMode = Boolean(singleWidget && pendingGraphPointTarget && pendingGraphPointTarget.itemId === singleWidget.id);
     bar.innerHTML = `
       <span class="so-sel-count">${selectedItems.length}</span>
-      <button type="button" class="so-sel-act" data-sel-act="complete" title="Açık uçları ve köşe boşluklarını otomatik kapat (Geri Alınabilir)">${SVG_ICONS.sparkle}<span>Tamamla</span></button>
+      ${singleWidget ? `<button type="button" class="so-sel-act active" data-sel-act="edit-widget" title="Grafik / Tablo parametrelerini düzenle">⚙️<span>Düzenle</span></button>` : ''}
+      ${singleWidget && singleWidget.widget === 'graph2d' ? `<button type="button" class="so-sel-act ${isPtMode ? 'active' : ''}" data-sel-act="add-pt-2d" title="Grafik üstüne dokunarak doğrudan nokta ekle">📍<span>Nokta</span></button>` : ''}
+      ${selectedTapes.length ? `<button type="button" class="so-sel-act" data-sel-act="toggle-tape" title="Seçili tekrar bantlarını aç veya kapat">👁️<span>${selectedTapes.every(t => t.open) ? 'Kapat' : 'Aç'}</span></button>` : ''}
+      ${!singleWidget && !selectedTapes.length ? `<button type="button" class="so-sel-act" data-sel-act="complete" title="Açık uçları ve köşe boşluklarını otomatik kapat (Geri Alınabilir)">${SVG_ICONS.sparkle}<span>Tamamla</span></button>` : ''}
       ${selectedSolids.length ? `<button type="button" class="so-sel-act" data-sel-act="solid3d-style" title="3B Görünüm Stilini Değiştir (Kesikli → Tam → Taralı)">${SVG_ICONS.cube3d}<span>${solidStyleLbl}</span></button>` : ''}
+      <button type="button" class="so-sel-act" data-sel-act="rot90" title="Seçimi 90° saat yönünde döndür (Geri Alınabilir)">↻<span>90°</span></button>
+      <button type="button" class="so-sel-act" data-sel-act="flip-h" title="Yatay Aynala (Sol ↔ Sağ)">⇄</button>
+      <button type="button" class="so-sel-act" data-sel-act="flip-v" title="Dikey Aynala (Üst ↕ Alt)">⇅</button>
       <button type="button" class="so-sel-act" data-sel-act="duplicate" title="Kopyala / Çoğalt">${SVG_ICONS.duplicate}<span>Çoğalt</span></button>
-      <button type="button" class="so-sel-act ${allDashed ? 'active' : ''}" data-sel-act="dash" title="Kesik / Düz çizgiye çevir">${SVG_ICONS.dashed}<span>Kesik</span></button>
+      ${!singleWidget && !selectedTapes.length ? `<button type="button" class="so-sel-act ${allDashed ? 'active' : ''}" data-sel-act="dash" title="Kesik / Düz çizgiye çevir">${SVG_ICONS.dashed}<span>Kesik</span></button>` : ''}
       <button type="button" class="so-sel-act ${selectionState.colorMenuOpen ? 'active' : ''}" data-sel-act="style" title="Renk veya Semantik Rol Değiştir">${SVG_ICONS.theme}<span>Renk/Rol</span></button>
       <button type="button" class="so-sel-act ${prefs.keepAspect ? 'active' : ''}" data-sel-act="aspect" title="${prefs.keepAspect ? 'Köşelerde Oran Kilidi Açık' : 'Köşelerde Serbest Boyutlandırma Açık'}">${prefs.keepAspect ? SVG_ICONS.lock : SVG_ICONS.unlock}</button>
       <button type="button" class="so-sel-act is-danger" data-sel-act="delete" title="Seçili Alanı Temizle">${SVG_ICONS.trash}</button>
@@ -1385,8 +1677,14 @@
     bar.querySelectorAll('[data-sel-act]').forEach(btn => {
       bindSafeTap(btn, () => {
         const act = btn.dataset.selAct;
-        if (act === 'complete') completeSelectionShapes();
+        if (act === 'edit-widget') openWidgetEditorForSelection();
+        else if (act === 'add-pt-2d') toggleGraph2dPointModeForSelection();
+        else if (act === 'toggle-tape') toggleSelectedTapes();
+        else if (act === 'complete') completeSelectionShapes();
         else if (act === 'solid3d-style') cycleSolid3dStyleOnSelection();
+        else if (act === 'rot90') rotateSelectionBy(90);
+        else if (act === 'flip-h') flipSelectionAxis('x');
+        else if (act === 'flip-v') flipSelectionAxis('y');
         else if (act === 'duplicate') duplicateSelection();
         else if (act === 'dash') toggleDashOnSelection();
         else if (act === 'style') {
@@ -1454,15 +1752,34 @@
 
     repositionFloatingSelectionUi();
 
-    // Kutu içinden sürükle -> Taşı; 8 tutamaçtan sürükle -> Boyutlandır
+    // Kutu içinden sürükle -> Taşı; 8 tutamaçtan -> Boyutlandır; ↻ tutamacından -> Serbest Döndür
     // "Sadece Kalem" açık olsa bile parmakla da doğrudan çalışır!
+    let boxLastTapTs = 0;
     box.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
 
-      const handleEl = e.target.closest('.so-sel-handle');
+      const rotHandleEl = e.target.closest('.so-sel-rot-handle');
+      const handleEl = rotHandleEl || e.target.closest('.so-sel-handle');
       const startPt = getStageCoords(stageEl, doc, e.clientX, e.clientY);
+
+      // 2D Grafik nokta ekleme modu aktifse doğrudan dokunulan koordinata nokta bırak
+      if (!handleEl && singleWidget && pendingGraphPointTarget && pendingGraphPointTarget.itemId === singleWidget.id && window.soMathWidgets?.addPoint2dAtCanvasCoord) {
+        const before = cloneItems(doc.items);
+        const addedPt = window.soMathWidgets.addPoint2dAtCanvasCoord(singleWidget, startPt.x, startPt.y);
+        if (addedPt) {
+          pushHistory(selectionState.inkId, { type: 'snapshot', before, after: cloneItems(doc.items) });
+          renderSvgIntoBlock(blockEl, doc);
+          renderSelectionOverlay();
+          schedulePersistBlock(blockEl);
+          if (typeof window.showStudioToast === 'function') {
+            window.showStudioToast(`📍 ${addedPt.lbl}(${addedPt.x}, ${addedPt.y}) noktası iz düşümüyle eklendi.`, null, null, 1800);
+          }
+        }
+        return;
+      }
+
       const origItems = cloneItems(doc.items);
       const startBounds = getSelectionBounds(doc, itemIds);
       if (!startBounds) return;
@@ -1473,13 +1790,17 @@
 
       let moved = false;
       const handle = handleEl ? (handleEl.dataset.handle || handleEl.dataset.corner) : null;
+      const isRotate = handle === 'rotate';
       const isHorzOnly = handle === 'e' || handle === 'w';
       const isVertOnly = handle === 'n' || handle === 's';
+      const centerX = (startBounds.minX + startBounds.maxX) / 2;
+      const centerY = (startBounds.minY + startBounds.maxY) / 2;
+      const startRotAng = Math.atan2(startPt.y - centerY, startPt.x - centerX);
       const anchorX = handle
-        ? (handle.includes('w') ? startBounds.maxX : (handle.includes('e') ? startBounds.minX : (startBounds.minX + startBounds.maxX) / 2))
+        ? (handle.includes('w') ? startBounds.maxX : (handle.includes('e') ? startBounds.minX : centerX))
         : startBounds.minX;
       const anchorY = handle
-        ? (handle.includes('n') ? startBounds.maxY : (handle.includes('s') ? startBounds.minY : (startBounds.minY + startBounds.maxY) / 2))
+        ? (handle.includes('n') ? startBounds.maxY : (handle.includes('s') ? startBounds.minY : centerY))
         : startBounds.minY;
 
       const onMove = (ev) => {
@@ -1492,7 +1813,17 @@
         if (!moved && Math.hypot(dx, dy) < 2) return;
         moved = true;
 
-        if (!handle) {
+        if (isRotate) {
+          const curAng = Math.atan2(pt.y - centerY, pt.x - centerX);
+          let deg = ((curAng - startRotAng) * 180) / Math.PI;
+          const nearest15 = Math.round(deg / 15) * 15;
+          const snapped = Math.abs(deg - nearest15) <= 3.5;
+          if (snapped) deg = nearest15;
+          doc.items = origItems.map(orig => itemIds.has(orig.id) ? rotateItemFromOrig(orig, centerX, centerY, deg) : orig);
+          angleBadge.style.display = 'inline-flex';
+          angleBadge.classList.toggle('is-snapped', snapped);
+          angleBadge.textContent = `${Math.round(deg)}°`;
+        } else if (!handle) {
           // Taşıma (clamped)
           const cdx = Math.max(-startBounds.minX, Math.min(doc.w - startBounds.maxX, dx));
           const cdy = Math.max(-startBounds.minY, Math.min(doc.h - startBounds.maxY, dy));
@@ -1503,21 +1834,18 @@
             return c;
           });
         } else if (isHorzOnly) {
-          // Yalnızca enine (yatay) boyutlandırma — oran kilidinden bağımsız
           const startDx = (handle === 'w' ? startBounds.minX : startBounds.maxX) - anchorX;
           const curDx = pt.x - anchorX;
           let sx = Math.abs(startDx) > 4 ? curDx / startDx : 1;
           sx = Math.max(0.15, Math.min(6, sx));
           doc.items = origItems.map(orig => itemIds.has(orig.id) ? scaleItemFromOrig(orig, anchorX, anchorY, sx, 1) : orig);
         } else if (isVertOnly) {
-          // Yalnızca dikine (dikey) boyutlandırma — oran kilidinden bağımsız
           const startDy = (handle === 'n' ? startBounds.minY : startBounds.maxY) - anchorY;
           const curDy = pt.y - anchorY;
           let sy = Math.abs(startDy) > 4 ? curDy / startDy : 1;
           sy = Math.max(0.15, Math.min(6, sy));
           doc.items = origItems.map(orig => itemIds.has(orig.id) ? scaleItemFromOrig(orig, anchorX, anchorY, 1, sy) : orig);
         } else {
-          // 4 Köşe boyutlandırma (oran kilidine göre orantılı veya serbest)
           const startDx = (handle.includes('w') ? startBounds.minX : startBounds.maxX) - anchorX;
           const startDy = (handle.includes('n') ? startBounds.minY : startBounds.maxY) - anchorY;
           const curDx = pt.x - anchorX;
@@ -1552,6 +1880,7 @@
         targetEl.removeEventListener('pointerup', onEnd);
         targetEl.removeEventListener('pointercancel', onEnd);
         try { targetEl.releasePointerCapture(e.pointerId); } catch (_) {}
+        angleBadge.style.display = 'none';
         setInkActivityFlag(false);
         if (moved) {
           pushHistory(selectionState.inkId, {
@@ -1561,6 +1890,14 @@
           });
           schedulePersistBlock(blockEl);
           renderSelectionOverlay();
+        } else if (!handle) {
+          const now = Date.now();
+          if (singleWidget && now - boxLastTapTs < 380) {
+            boxLastTapTs = 0;
+            openWidgetEditorForSelection();
+          } else {
+            boxLastTapTs = now;
+          }
         }
       };
 
@@ -1568,6 +1905,100 @@
       targetEl.addEventListener('pointerup', onEnd);
       targetEl.addEventListener('pointercancel', onEnd);
     });
+  }
+
+  function rotateSelectionBy(deg) {
+    if (!selectionState || !selectionState.itemIds.size) return;
+    const { inkId, blockEl, itemIds } = selectionState;
+    const doc = getDocForElement(blockEl);
+    const bounds = getSelectionBounds(doc, itemIds);
+    if (!bounds) return;
+    const cx = (bounds.minX + bounds.maxX) / 2;
+    const cy = (bounds.minY + bounds.maxY) / 2;
+    const before = cloneItems(doc.items);
+    doc.items = doc.items.map(it => itemIds.has(it.id) ? rotateItemFromOrig(it, cx, cy, deg) : it);
+    pushHistory(inkId, { type: 'snapshot', before, after: cloneItems(doc.items) });
+    renderSvgIntoBlock(blockEl, doc);
+    renderSelectionOverlay();
+    schedulePersistBlock(blockEl);
+  }
+
+  function flipSelectionAxis(axis) {
+    if (!selectionState || !selectionState.itemIds.size) return;
+    const { inkId, blockEl, itemIds } = selectionState;
+    const doc = getDocForElement(blockEl);
+    const bounds = getSelectionBounds(doc, itemIds);
+    if (!bounds) return;
+    const cx = (bounds.minX + bounds.maxX) / 2;
+    const cy = (bounds.minY + bounds.maxY) / 2;
+    const before = cloneItems(doc.items);
+    doc.items.forEach(it => {
+      if (itemIds.has(it.id)) flipItemInPlace(it, cx, cy, axis);
+    });
+    pushHistory(inkId, { type: 'snapshot', before, after: cloneItems(doc.items) });
+    renderSvgIntoBlock(blockEl, doc);
+    renderSelectionOverlay();
+    schedulePersistBlock(blockEl);
+    if (typeof window.showStudioToast === 'function') {
+      window.showStudioToast(axis === 'x' ? '⇄ Yatay aynalandı.' : '⇅ Dikey aynalandı.', null, null, 1500);
+    }
+  }
+
+  function toggleSelectedTapes() {
+    if (!selectionState || !selectionState.itemIds.size) return;
+    const { inkId, blockEl, itemIds } = selectionState;
+    const doc = getDocForElement(blockEl);
+    const tapes = doc.items.filter(it => itemIds.has(it.id) && it.k === 'tape');
+    if (!tapes.length) return;
+    const before = cloneItems(doc.items);
+    const nextOpen = !tapes.every(t => Boolean(t.open));
+    tapes.forEach(t => { t.open = nextOpen; });
+    pushHistory(inkId, { type: 'snapshot', before, after: cloneItems(doc.items) });
+    renderSvgIntoBlock(blockEl, doc);
+    renderSelectionOverlay();
+    schedulePersistBlock(blockEl);
+  }
+
+  function openWidgetEditorForItem(blockEl, doc, item) {
+    if (!blockEl || !doc || !item || item.k !== 'widget' || !window.soMathWidgets?.openEditor) return;
+    const inkId = blockEl.getAttribute('data-ink-id');
+    window.soMathWidgets.openEditor(item, (newCfg) => {
+      const before = cloneItems(doc.items);
+      const live = doc.items.find(it => it.id === item.id);
+      if (!live) return;
+      live.cfg = newCfg;
+      pushHistory(inkId, { type: 'snapshot', before, after: cloneItems(doc.items) });
+      renderSvgIntoBlock(blockEl, doc);
+      if (selectionState && selectionState.blockEl === blockEl) renderSelectionOverlay();
+      schedulePersistBlock(blockEl);
+      if (typeof window.showStudioToast === 'function') {
+        window.showStudioToast(`✓ ${window.soMathWidgets.getWidgetLabel(live)} güncellendi.`, null, null, 2000);
+      }
+    });
+  }
+
+  function openWidgetEditorForSelection() {
+    if (!selectionState || selectionState.itemIds.size !== 1) return;
+    const { blockEl, itemIds } = selectionState;
+    const doc = getDocForElement(blockEl);
+    const id = [...itemIds][0];
+    const item = doc.items.find(it => it.id === id && it.k === 'widget');
+    if (item) openWidgetEditorForItem(blockEl, doc, item);
+  }
+
+  function toggleGraph2dPointModeForSelection() {
+    if (!selectionState || selectionState.itemIds.size !== 1) return;
+    const { inkId, blockEl, itemIds } = selectionState;
+    const id = [...itemIds][0];
+    if (pendingGraphPointTarget && pendingGraphPointTarget.itemId === id) {
+      pendingGraphPointTarget = null;
+    } else {
+      pendingGraphPointTarget = { inkId, blockEl, itemId: id };
+      if (typeof window.showStudioToast === 'function') {
+        window.showStudioToast('📍 Grafik üstüne dokunun: her dokunuş otomatik iz düşümlü nokta ekler.', null, null, 2600);
+      }
+    }
+    renderSelectionOverlay();
   }
 
   function completeSelectionShapes() {
@@ -1653,7 +2084,7 @@
     for (let i = 0; i < doc.items.length; i++) {
       if (!itemIds.has(doc.items[i].id)) continue;
       const copy = JSON.parse(JSON.stringify(doc.items[i]));
-      copy.id = (copy.k === 'solid3d' ? 's3_' : copy.k === 'math' ? 'm_' : copy.k === 'shape' ? 'g_' : 's_') + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+      copy.id = (copy.k === 'widget' ? 'w_' : copy.k === 'tape' ? 'tp_' : copy.k === 'solid3d' ? 's3_' : copy.k === 'math' ? 'm_' : copy.k === 'shape' ? 'g_' : 's_') + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
       translateItem(copy, dx, dy);
       clones.push(copy);
       newIds.add(copy.id);
@@ -1766,52 +2197,75 @@
     const inkId = blockEl.getAttribute('data-ink-id') || ('ink_' + Date.now());
     if (!blockEl.getAttribute('data-ink-id')) blockEl.setAttribute('data-ink-id', inkId);
     if (isScratchpadEl(blockEl)) {
-      if (!scratchpadDoc) scratchpadDoc = makeNewDoc(900, 460, prefs.defaultTpl || 'grid');
-      normalizeInkDoc(scratchpadDoc, 900, 460, prefs.defaultTpl || 'grid');
+      if (!scratchpadDoc) scratchpadDoc = makeNewDoc(680, 460, prefs.defaultTpl || 'grid');
+      normalizeInkDoc(scratchpadDoc, 680, 460, prefs.defaultTpl || 'grid');
       docCache.set(inkId, scratchpadDoc);
       return scratchpadDoc;
     }
     if (!docCache.has(inkId)) {
-      const w = Number(blockEl.getAttribute('data-ink-w') || 900);
+      const w = Number(blockEl.getAttribute('data-ink-w') || 680);
       const h = Number(blockEl.getAttribute('data-ink-h') || 400);
       const tpl = blockEl.getAttribute('data-ink-tpl') || (isOverlayEl(blockEl) ? 'plain' : prefs.defaultTpl);
       const exp = blockEl.getAttribute('data-ink-expand') || null;
-      docCache.set(inkId, makeNewDoc(w, h, tpl, exp));
+      const autoAttr = blockEl.getAttribute('data-ink-auto-expand');
+      const autoExp = autoAttr === '0' ? false : (autoAttr === '1' ? true : null);
+      docCache.set(inkId, makeNewDoc(w, h, tpl, exp, autoExp));
     }
     const d = docCache.get(inkId);
-    normalizeInkDoc(d, 900, 400, prefs.defaultTpl || 'grid');
+    normalizeInkDoc(d, 680, 400, prefs.defaultTpl || 'grid');
     return d;
+  }
+
+  function computeEffectiveStageWidth(blockEl, doc) {
+    const scrollWrap = blockEl?.querySelector?.('.so-ink-scroll-wrap');
+    const wrapW = (scrollWrap && scrollWrap.clientWidth > 60) ? Math.round(scrollWrap.clientWidth) : 680;
+    return Math.max(Number(doc?.width || doc?.w) || 0, wrapW);
   }
 
   function applyStageDimensions(blockEl, stage, doc) {
     if (!stage || !doc || isOverlayEl(blockEl)) return;
-    const docW = Number(doc.width || doc.w || 900);
-    const docH = Number(doc.h || 400);
-    doc.w = docW;
-    doc.width = docW;
-    stage.style.aspectRatio = `${docW} / ${docH}`;
-    if (docW > 900) {
-      stage.style.width = ((docW / 900) * 100).toFixed(2) + '%';
-    } else {
-      stage.style.width = '100%';
-    }
+    const effW = Math.min(12000, computeEffectiveStageWidth(blockEl, doc));
+    const effH = Math.max(160, Math.min(12000, Math.round(Number(doc.height || doc.h) || 400)));
+    doc.w = effW;
+    doc.width = effW;
+    doc.h = effH;
+    doc.height = effH;
+    stage.style.aspectRatio = '';
+    stage.style.width = effW + 'px';
+    stage.style.height = effH + 'px';
   }
 
   function updateBlockExpandUi(blockEl, doc) {
     if (!blockEl || isOverlayEl(blockEl)) return;
     const mode = getBlockExpandMode(blockEl, doc);
+    const autoOn = getBlockAutoExpand(blockEl, doc);
     blockEl.setAttribute('data-ink-expand', mode);
+    blockEl.setAttribute('data-ink-auto-expand', autoOn ? '1' : '0');
     const sel = blockEl.querySelector('.so-ink-expand-select');
     if (sel && sel.value !== mode) sel.value = mode;
+
+    const autoBtn = blockEl.querySelector('.so-ink-auto-expand-btn');
+    if (autoBtn) {
+      const isLocked = mode === 'locked';
+      autoBtn.disabled = isLocked;
+      autoBtn.classList.toggle('active', !isLocked && autoOn);
+      autoBtn.textContent = isLocked ? '🔒 Oto: Kilitli' : (autoOn ? '⚡ Oto Uzama: Açık' : '✋ Oto Uzama: Kapalı');
+      autoBtn.title = isLocked
+        ? 'Genişleme yönü kilitli olduğu için otomatik ve manuel genişleme kapalı'
+        : (autoOn ? 'Kenara çizince otomatik uzar — kapatmak için dokunun (manuel + butonları açık kalır)' : 'Otomatik uzama kapalı — yalnız manuel + Aşağı / + Yana butonları büyütür');
+    }
+
     const foot = blockEl.querySelector('.so-ink-block-foot');
     if (!foot) return;
     const allowDown = mode === 'down' || mode === 'both';
     const allowRight = mode === 'right' || mode === 'both';
     const downBtn = foot.querySelector('.so-ink-extend-down-btn');
     const rightBtn = foot.querySelector('.so-ink-extend-right-btn');
+    const shrinkBtn = foot.querySelector('.so-ink-shrink-btn');
     const lockMsg = foot.querySelector('.so-ink-expand-locked-lbl');
     if (downBtn) downBtn.style.display = allowDown ? 'inline-flex' : 'none';
     if (rightBtn) rightBtn.style.display = allowRight ? 'inline-flex' : 'none';
+    if (shrinkBtn) shrinkBtn.style.display = 'inline-flex';
     if (lockMsg) lockMsg.style.display = (!allowDown && !allowRight) ? 'inline-flex' : 'none';
   }
 
@@ -1830,6 +2284,24 @@
     }
   }
 
+  function toggleBlockAutoExpand(blockEl) {
+    if (!blockEl || isOverlayEl(blockEl)) return;
+    const doc = getDocForElement(blockEl);
+    if (getBlockExpandMode(blockEl, doc) === 'locked') return;
+    const next = !getBlockAutoExpand(blockEl, doc);
+    doc.autoExpand = next;
+    prefs.autoExpand = next;
+    savePrefs();
+    updateBlockExpandUi(blockEl, doc);
+    schedulePersistBlock(blockEl);
+    if (typeof window.showStudioToast === 'function') {
+      window.showStudioToast(
+        next ? '⚡ Oto Uzama açıldı (kenara çizince tuval kendiliğinden büyür).' : '✋ Oto Uzama kapatıldı (yalnız manuel + Aşağı / + Yana butonları büyütür).',
+        null, null, 2200
+      );
+    }
+  }
+
   function renderSvgIntoBlock(blockEl, doc) {
     const stage = blockEl.querySelector('.so-ink-stage');
     if (!stage) return;
@@ -1842,6 +2314,7 @@
       blockEl.setAttribute('data-ink-h', String(doc.h));
       blockEl.setAttribute('data-ink-tpl', doc.tpl || 'grid');
       if (doc.expand) blockEl.setAttribute('data-ink-expand', doc.expand);
+      blockEl.setAttribute('data-ink-auto-expand', getBlockAutoExpand(blockEl, doc) ? '1' : '0');
     }
     const oldSvg = stage.querySelector('svg.so-ink-svg');
     const holder = document.createElement('div');
@@ -1904,6 +2377,7 @@
         <span class="so-ink-block-badge">${SVG_ICONS.scratchpad}<span>Taslak Tuval</span></span>
         <div class="so-ink-block-bar-acts">
           <select class="so-ink-mini-btn so-ink-expand-select" title="Genişleme Yönü Kilidi">${expandOptionsHtml}</select>
+          <button type="button" class="so-ink-mini-btn so-ink-auto-expand-btn" title="Otomatik genişlemeyi aç/kapat">⚡ Oto Uzama: Açık</button>
           <button type="button" class="so-ink-mini-btn so-ink-tpl-btn" title="Kağıt arka planını değiştir">${tplObj.label} ▾</button>
         </div>
       `;
@@ -1913,6 +2387,7 @@
         <span class="so-ink-block-badge">${SVG_ICONS.ballpoint}<span>Çizim Tuvali</span></span>
         <div class="so-ink-block-bar-acts">
           <select class="so-ink-mini-btn so-ink-expand-select" title="Genişleme Yönü Kilidi">${expandOptionsHtml}</select>
+          <button type="button" class="so-ink-mini-btn so-ink-auto-expand-btn" title="Otomatik genişlemeyi aç/kapat">⚡ Oto Uzama: Açık</button>
           <button type="button" class="so-ink-mini-btn so-ink-tpl-btn" title="Kağıt arka planını değiştir">${tplObj.label} ▾</button>
           <button type="button" class="so-ink-mini-btn so-ink-clear-btn" title="Bu tuvaldeki tüm çizimleri temizle">${SVG_ICONS.clear}<span>Temizle</span></button>
           <button type="button" class="so-ink-mini-btn so-ink-del-btn" title="Çizim tuvalini karttan sil">${SVG_ICONS.trash}<span>Sil</span></button>
@@ -1927,6 +2402,7 @@
       expSel.addEventListener('pointerdown', e => e.stopPropagation());
       expSel.addEventListener('change', (e) => setBlockExpandMode(blockEl, e.target.value));
     }
+    bindSafeTap(topBar.querySelector('.so-ink-auto-expand-btn'), () => toggleBlockAutoExpand(blockEl));
     blockEl.appendChild(topBar);
 
     const scrollWrap = document.createElement('div');
@@ -1936,9 +2412,9 @@
     const stage = document.createElement('div');
     stage.className = 'so-ink-stage';
     stage.setAttribute('contenteditable', 'false');
-    applyStageDimensions(blockEl, stage, doc);
     scrollWrap.appendChild(stage);
     blockEl.appendChild(scrollWrap);
+    applyStageDimensions(blockEl, stage, doc);
 
     const foot = document.createElement('div');
     foot.className = 'so-ink-block-foot';
@@ -1946,10 +2422,12 @@
     foot.innerHTML = `
       <button type="button" class="so-ink-extend-btn so-ink-extend-down-btn" title="Çizim tuvalini aşağı doğru 280px uzat">+ Aşağı (+280px)</button>
       <button type="button" class="so-ink-extend-btn so-ink-extend-right-btn" title="Çizim tuvalini sağa doğru 320px genişlet">+ Yana (+320px)</button>
+      <button type="button" class="so-ink-extend-btn so-ink-shrink-btn" title="Çizimleri kesmeden gereksiz sağ/alt boşluğu geri daralt (Geri Alınabilir)">↙️ Daralt</button>
       <span class="so-ink-expand-locked-lbl" style="display:none;">🔒 Genişleme kilitli</span>
     `;
     bindSafeTap(foot.querySelector('.so-ink-extend-down-btn'), () => extendCanvasHeight(blockEl, 280, false));
     bindSafeTap(foot.querySelector('.so-ink-extend-right-btn'), () => extendCanvasWidth(blockEl, 320, false));
+    bindSafeTap(foot.querySelector('.so-ink-shrink-btn'), () => shrinkCanvasToFit(blockEl));
     blockEl.appendChild(foot);
 
     bindStageEvents(blockEl, stage);
@@ -1959,7 +2437,17 @@
   function extendCanvasHeight(blockEl, deltaPx = 280, isAuto = false) {
     if (!blockEl || isOverlayEl(blockEl)) return;
     const doc = getDocForElement(blockEl);
-    doc.h = Math.min(12000, Math.round(doc.h + deltaPx));
+    if (getBlockExpandMode(blockEl, doc) === 'locked') return;
+    const inkId = blockEl.getAttribute('data-ink-id');
+    const prevW = Number(doc.width || doc.w || 680);
+    const prevH = Number(doc.height || doc.h || 400);
+    const nextH = Math.min(12000, Math.round(prevH + deltaPx));
+    if (nextH === prevH) return;
+    doc.h = nextH;
+    doc.height = nextH;
+    if (!isAuto && inkId) {
+      pushHistory(inkId, { type: 'resize', before: { w: prevW, h: prevH }, after: { w: prevW, h: nextH } });
+    }
     renderSvgIntoBlock(blockEl, doc);
     if (selectionState && selectionState.blockEl === blockEl) renderSelectionOverlay();
     schedulePersistBlock(blockEl);
@@ -1974,21 +2462,30 @@
   function extendCanvasWidth(blockEl, deltaPx = 320, isAuto = false) {
     if (!blockEl || isOverlayEl(blockEl)) return;
     const doc = getDocForElement(blockEl);
-    const nextW = Math.min(12000, Math.round(Number(doc.width || doc.w || 900) + deltaPx));
+    if (getBlockExpandMode(blockEl, doc) === 'locked') return;
+    const inkId = blockEl.getAttribute('data-ink-id');
+    const prevW = computeEffectiveStageWidth(blockEl, doc);
+    const prevH = Number(doc.height || doc.h || 400);
+    const nextW = Math.min(12000, Math.round(prevW + deltaPx));
+    if (nextW === prevW) return;
     doc.w = nextW;
     doc.width = nextW;
+    if (!isAuto && inkId) {
+      pushHistory(inkId, { type: 'resize', before: { w: prevW, h: prevH }, after: { w: nextW, h: prevH } });
+    }
     renderSvgIntoBlock(blockEl, doc);
     if (selectionState && selectionState.blockEl === blockEl) renderSelectionOverlay();
     schedulePersistBlock(blockEl);
     const wrap = blockEl.querySelector('.so-ink-scroll-wrap');
-    if (wrap && !isAuto) {
+    if (wrap) {
       requestAnimationFrame(() => {
-        wrap.scrollTo({ left: wrap.scrollWidth, behavior: 'smooth' });
+        const targetLeft = Math.max(0, wrap.scrollWidth - wrap.clientWidth);
+        wrap.scrollTo({ left: targetLeft, behavior: isAuto ? 'auto' : 'smooth' });
       });
     }
     if (typeof window.showStudioToast === 'function') {
       window.showStudioToast(
-        isAuto ? `↔️ Tuval sağ sınıra ulaşıldı — otomatik +${deltaPx}px genişletildi.` : `↔️ Çizim alanı yana +${deltaPx}px genişletildi.`,
+        isAuto ? `↔️ Tuval sağ sınıra ulaşıldı — otomatik +${deltaPx}px genişletildi.` : `↔️ Çizim alanı yana +${deltaPx}px genişletildi (${nextW}px).`,
         null, null, 2000
       );
     }
@@ -1997,18 +2494,84 @@
   function extendCanvasBoth(blockEl, deltaW = 320, deltaH = 240, isAuto = false) {
     if (!blockEl || isOverlayEl(blockEl)) return;
     const doc = getDocForElement(blockEl);
-    const nextW = Math.min(12000, Math.round(Number(doc.width || doc.w || 900) + deltaW));
+    if (getBlockExpandMode(blockEl, doc) === 'locked') return;
+    const inkId = blockEl.getAttribute('data-ink-id');
+    const prevW = computeEffectiveStageWidth(blockEl, doc);
+    const prevH = Number(doc.height || doc.h || 400);
+    const nextW = Math.min(12000, Math.round(prevW + deltaW));
+    const nextH = Math.min(12000, Math.round(prevH + deltaH));
     doc.w = nextW;
     doc.width = nextW;
-    doc.h = Math.min(12000, Math.round(doc.h + deltaH));
+    doc.h = nextH;
+    doc.height = nextH;
+    if (!isAuto && inkId) {
+      pushHistory(inkId, { type: 'resize', before: { w: prevW, h: prevH }, after: { w: nextW, h: nextH } });
+    }
     renderSvgIntoBlock(blockEl, doc);
     if (selectionState && selectionState.blockEl === blockEl) renderSelectionOverlay();
     schedulePersistBlock(blockEl);
+    const wrap = blockEl.querySelector('.so-ink-scroll-wrap');
+    if (wrap) {
+      requestAnimationFrame(() => {
+        const targetLeft = Math.max(0, wrap.scrollWidth - wrap.clientWidth);
+        wrap.scrollTo({ left: targetLeft, behavior: isAuto ? 'auto' : 'smooth' });
+      });
+    }
     if (typeof window.showStudioToast === 'function') {
       window.showStudioToast(
         isAuto ? `✥ Tuval hem aşağı (+${deltaH}px) hem yana (+${deltaW}px) otomatik genişletildi.` : `✥ Tuval iki yönde genişletildi.`,
         null, null, 2100
       );
+    }
+  }
+
+  function shrinkCanvasToFit(blockEl) {
+    if (!blockEl || isOverlayEl(blockEl)) return;
+    const doc = getDocForElement(blockEl);
+    const inkId = blockEl.getAttribute('data-ink-id');
+    const scrollWrap = blockEl.querySelector('.so-ink-scroll-wrap');
+    const curW = computeEffectiveStageWidth(blockEl, doc);
+    const curH = Number(doc.height || doc.h || 400);
+    const minW = Math.max((scrollWrap && scrollWrap.clientWidth > 60) ? Math.round(scrollWrap.clientWidth) : 680, 680);
+    const minH = blockEl.closest('.independent-premise-box') ? 300 : 360;
+
+    let maxX = 0;
+    let maxY = 0;
+    const items = Array.isArray(doc.items) ? doc.items : [];
+    for (let i = 0; i < items.length; i++) {
+      const b = getItemBounds(items[i]);
+      if (!b) continue;
+      if (b.maxX > maxX) maxX = b.maxX;
+      if (b.maxY > maxY) maxY = b.maxY;
+    }
+
+    const needW = Math.max(minW, Math.ceil(maxX + 60));
+    const needH = Math.max(minH, Math.ceil(maxY + 60));
+    const nextW = needW < curW ? needW : curW;
+    const nextH = needH < curH ? needH : curH;
+
+    if (nextW === curW && nextH === curH) {
+      if (typeof window.showStudioToast === 'function') {
+        window.showStudioToast('Tuval zaten çizimlere göre en sıkı boyutta.', null, null, 1800);
+      }
+      return;
+    }
+
+    doc.w = nextW;
+    doc.width = nextW;
+    doc.h = nextH;
+    doc.height = nextH;
+    if (inkId) {
+      pushHistory(inkId, { type: 'resize', before: { w: curW, h: curH }, after: { w: nextW, h: nextH } });
+    }
+    renderSvgIntoBlock(blockEl, doc);
+    if (selectionState && selectionState.blockEl === blockEl) renderSelectionOverlay();
+    schedulePersistBlock(blockEl);
+    if (scrollWrap && nextW <= minW) {
+      scrollWrap.scrollTo({ left: 0, behavior: 'smooth' });
+    }
+    if (typeof window.showStudioToast === 'function') {
+      window.showStudioToast(`↙️ Boşluk toplandı: ${nextW}×${nextH}px (Geri Al destekli).`, null, null, 2000);
     }
   }
 
@@ -2148,6 +2711,7 @@
     const inkId = blockEl.getAttribute('data-ink-id');
     const doc = getDocForElement(blockEl);
     doc.width = doc.w;
+    doc.height = doc.h;
 
     if (isScratchpadEl(blockEl)) {
       await saveScratchpadDraft(doc);
@@ -2264,16 +2828,36 @@
     ctx.restore();
   }
 
+  function drawTapePreviewOnCanvas(ctx, p0, p1, color, scaleX, scaleY) {
+    if (!ctx) return;
+    clearSingletonCanvas();
+    const x = Math.min(p0.x, p1.x);
+    const w = Math.max(24, Math.abs(p1.x - p0.x));
+    const dy = Math.abs(p1.y - p0.y);
+    const h = dy < 16 ? 34 : Math.max(22, dy);
+    const y = dy < 16 ? Math.max(2, (p0.y + p1.y) / 2 - h / 2) : Math.min(p0.y, p1.y);
+    ctx.save();
+    ctx.scale(scaleX, scaleY);
+    ctx.fillStyle = resolveDisplayColor(color || '#f59e0b');
+    ctx.globalAlpha = 0.78;
+    ctx.fillRect(x, y, w, h);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([5, 4]);
+    ctx.strokeRect(x, y, w, h);
+    ctx.restore();
+  }
+
   function drawMathPlacementPreview(ctx, stampSpec, p0, p1, color, sw, scaleX, scaleY) {
-    if (!ctx || !window.soShapeSnap || !stampSpec) return;
+    if (!ctx || !stampSpec) return;
     clearSingletonCanvas();
     const x = Math.min(p0.x, p1.x);
     const y = Math.min(p0.y, p1.y);
-    const w = Math.max(36, Math.abs(p1.x - p0.x));
-    const h = Math.max(stampSpec.kind === 'solid3d' ? 36 : 24, Math.abs(p1.y - p0.y));
-    const tempStamp = stampSpec.kind === 'solid3d'
-      ? window.soShapeSnap.createSolid3d(stampSpec.sym, x + w / 2, y + h / 2, color, sw, [x, y, w, h], stampSpec.style || prefs.solid3dStyle || 'dashed')
-      : window.soShapeSnap.createMathStamp(stampSpec.sym, x + w / 2, y + h / 2, color, sw, [x, y, w, h]);
+    const minW = stampSpec.kind === 'widget' ? 120 : 36;
+    const minH = stampSpec.kind === 'widget' ? 80 : (stampSpec.kind === 'solid3d' ? 36 : 24);
+    const w = Math.max(minW, Math.abs(p1.x - p0.x));
+    const h = Math.max(minH, Math.abs(p1.y - p0.y));
     // Kılavuz çerçevesi
     ctx.save();
     ctx.scale(scaleX, scaleY);
@@ -2284,6 +2868,15 @@
     ctx.fillRect(x, y, w, h);
     ctx.strokeRect(x, y, w, h);
     ctx.restore();
+    if (stampSpec.kind === 'widget' && window.soMathWidgets) {
+      const tempW = window.soMathWidgets.createWidget(stampSpec.sym, x + w / 2, y + h / 2, color, sw, [x, y, w, h], { rawMode: Boolean(stampSpec.rawMode) });
+      window.soMathWidgets.drawWidgetPreviewOnCanvas(ctx, tempW, scaleX, scaleY, resolveDisplayColor(color));
+      return;
+    }
+    if (!window.soShapeSnap) return;
+    const tempStamp = stampSpec.kind === 'solid3d'
+      ? window.soShapeSnap.createSolid3d(stampSpec.sym, x + w / 2, y + h / 2, color, sw, [x, y, w, h], stampSpec.style || prefs.solid3dStyle || 'dashed')
+      : window.soShapeSnap.createMathStamp(stampSpec.sym, x + w / 2, y + h / 2, color, sw, [x, y, w, h]);
     window.soShapeSnap.drawShapePreviewOnCanvas(ctx, tempStamp, scaleX, scaleY, resolveDisplayColor(color));
   }
 
@@ -2305,8 +2898,8 @@
       if (e.target.closest('.so-ink-sel-bar')) return;
       const touches = e.touches || [];
       const changed = e.changedTouches || [];
-      // "Sadece Kalem" açık olsa bile seçili öğe kutusu ve 8 tutamaç parmakla sürüklenebilsin
-      if (e.target.closest('.so-ink-sel-box, .so-sel-handle')) {
+      // "Sadece Kalem" açık olsa bile seçili öğe kutusu, 8 tutamaç ve döndürme kolu parmakla sürüklenebilsin
+      if (e.target.closest('.so-ink-sel-box, .so-sel-handle, .so-sel-rot-handle')) {
         if (touches.length === 1) e.preventDefault();
         return;
       }
@@ -2353,8 +2946,30 @@
       if (!canDrawOnStage(blockEl)) return;
       if (e.target.closest('.so-ink-sel-box')) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (e.pointerType === 'touch' && prefs.inputMode === 'pen-only' && !pendingMathStamp) return;
       if (e.isPrimary === false) return;
+
+      const inkIdPre = blockEl.getAttribute('data-ink-id');
+      const docPre = getDocForElement(blockEl);
+      const ptPre = getStageCoords(stageEl, docPre, e.clientX, e.clientY);
+
+      // 📖 Oku / ⌨️ Metin modunda Tekrar Bandına dokununca (parmak veya kalemle) anında aç/kapa (Kalem moduna geçmeden!)
+      if (!isScratchpadEl(blockEl) && !document.body.classList.contains('ink-mode')) {
+        const itemsPre = docPre.items || [];
+        for (let i = itemsPre.length - 1; i >= 0; i--) {
+          if (itemsPre[i].k === 'tape' && hitTestTape(itemsPre[i], ptPre.x, ptPre.y, 6)) {
+            e.preventDefault();
+            e.stopPropagation();
+            const before = cloneItems(docPre.items);
+            itemsPre[i].open = !itemsPre[i].open;
+            if (inkIdPre) pushHistory(inkIdPre, { type: 'snapshot', before, after: cloneItems(docPre.items) });
+            renderSvgIntoBlock(blockEl, docPre);
+            schedulePersistBlock(blockEl);
+            return;
+          }
+        }
+      }
+
+      if (e.pointerType === 'touch' && prefs.inputMode === 'pen-only' && !pendingMathStamp) return;
 
       if (!isScratchpadEl(blockEl) && !document.body.classList.contains('ink-mode')) {
         if (typeof window.setStudioMode === 'function') {
@@ -2378,14 +2993,34 @@
       const pt = getStageCoords(stageEl, doc, e.clientX, e.clientY);
       pt.t = e.timeStamp || performance.now();
 
-      // 1) ∑ Yapı / 🧊 3B Cisim Etkileşimli Yerleştirme Modu (Dokun veya Sürükle-Boyutlandır)
-      if (pendingMathStamp && window.soShapeSnap) {
+      // Çift dokunuşla Grafik / Tablo düzenleyiciyi doğrudan aç (Seçim modundayken veya widget üstünde)
+      const tapNow = Date.now();
+      const isDoubleTap = lastStageTapInfo.inkId === inkId &&
+        (tapNow - lastStageTapInfo.time) < 360 &&
+        Math.hypot(pt.x - lastStageTapInfo.x, pt.y - lastStageTapInfo.y) < 26;
+      lastStageTapInfo = { time: tapNow, x: pt.x, y: pt.y, inkId };
+      if (isDoubleTap && !pendingMathStamp && (prefs.tool === 'select' || prefs.tool === 'tape')) {
+        const items = doc.items || [];
+        for (let i = items.length - 1; i >= 0; i--) {
+          if (items[i].k === 'widget' && hitTestItem(items[i], pt.x, pt.y, 10)) {
+            lastStageTapInfo.time = 0;
+            openWidgetEditorForItem(blockEl, doc, items[i]);
+            return;
+          }
+        }
+      }
+
+      // 1) ∑ Yapı / 🧊 3B Cisim / 📊 Grafik & Tablo Etkileşimli Yerleştirme Modu
+      if (pendingMathStamp && (pendingMathStamp.kind === 'widget' ? window.soMathWidgets : window.soShapeSnap)) {
         try { stageEl.setPointerCapture(e.pointerId); } catch (_) {}
         setInkActivityFlag(true);
         const attached = attachSingletonCanvas(stageEl, doc);
         const spec = typeof pendingMathStamp === 'string'
           ? { kind: 'math', sym: pendingMathStamp }
           : { ...pendingMathStamp };
+        const placeColor = spec.kind === 'widget'
+          ? (themeDraft?.roles?.g?.color || '#0284c7')
+          : (prefs.color || '#1e293b');
         activeStroke = {
           mode: 'place-math',
           stampSpec: spec,
@@ -2395,8 +3030,32 @@
           stageEl,
           doc,
           inkId,
-          color: prefs.color || '#1e293b',
-          baseSw: Math.max(2.0, prefs.width || 2.6),
+          color: placeColor,
+          baseSw: Math.max(1.8, prefs.width || 2.4),
+          scaleX: attached.scaleX,
+          scaleY: attached.scaleY,
+          ctx: attached.ctx,
+          points: [pt],
+          pathLen: 0
+        };
+        return;
+      }
+
+      // 1.5) 🎞️ Tekrar Bandı (Tape) Aracı: sürükleyerek kapatma şeridi koy veya mevcut banda dokunup aç/kapa
+      if (prefs.tool === 'tape') {
+        try { stageEl.setPointerCapture(e.pointerId); } catch (_) {}
+        setInkActivityFlag(true);
+        const attached = attachSingletonCanvas(stageEl, doc);
+        const tapeColor = (prefs.color && prefs.color !== '#1e293b') ? prefs.color : '#f59e0b';
+        activeStroke = {
+          mode: 'place-tape',
+          pointerId: e.pointerId,
+          pointerType: e.pointerType,
+          blockEl,
+          stageEl,
+          doc,
+          inkId,
+          color: tapeColor,
           scaleX: attached.scaleX,
           scaleY: attached.scaleY,
           ctx: attached.ctx,
@@ -2518,6 +3177,18 @@
         if (activeStroke.maxX != null && pt.x > activeStroke.maxX) activeStroke.maxX = pt.x;
         if (activeStroke.maxY != null && pt.y > activeStroke.maxY) activeStroke.maxY = pt.y;
 
+        if (activeStroke.mode === 'place-tape') {
+          drawTapePreviewOnCanvas(
+            activeStroke.ctx,
+            activeStroke.points[0],
+            pt,
+            activeStroke.color,
+            activeStroke.scaleX,
+            activeStroke.scaleY
+          );
+          continue;
+        }
+
         if (activeStroke.mode === 'place-math') {
           drawMathPlacementPreview(
             activeStroke.ctx,
@@ -2634,6 +3305,63 @@
       scheduleCanvasSleep();
       setInkActivityFlag(false);
 
+      if (st.mode === 'place-tape') {
+        if (isCancel) return;
+        const p0 = st.points[0];
+        const pLast = st.points[st.points.length - 1];
+        const dragDist = Math.hypot(pLast.x - p0.x, pLast.y - p0.y);
+        if (dragDist < 10) {
+          // Kısa dokunuş: mevcut banda dokunulduysa aç/kapa
+          const items = st.doc.items || [];
+          for (let i = items.length - 1; i >= 0; i--) {
+            if (items[i].k === 'tape' && hitTestTape(items[i], p0.x, p0.y, 8)) {
+              const before = cloneItems(st.doc.items);
+              items[i].open = !items[i].open;
+              pushHistory(st.inkId, { type: 'snapshot', before, after: cloneItems(st.doc.items) });
+              renderSvgIntoBlock(st.blockEl, st.doc);
+              schedulePersistBlock(st.blockEl);
+              return;
+            }
+          }
+          // Boş alana dokunulduysa standart tek satırlık tekrar bandı yerleştir
+          const tw = 160, th = 34;
+          const tx = round1(Math.max(4, Math.min(st.doc.w - tw - 4, p0.x - tw / 2)));
+          const ty = round1(Math.max(4, Math.min(st.doc.h - th - 4, p0.y - th / 2)));
+          const tapeItem = {
+            id: 'tp_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+            k: 'tape',
+            c: st.color || '#f59e0b',
+            box: [tx, ty, tw, th],
+            open: false
+          };
+          st.doc.items.push(tapeItem);
+          pushHistory(st.inkId, { type: 'add', item: tapeItem });
+          renderSvgIntoBlock(st.blockEl, st.doc);
+          schedulePersistBlock(st.blockEl);
+          return;
+        }
+        const bx = round1(Math.min(p0.x, pLast.x));
+        const bw = round1(Math.max(28, Math.abs(pLast.x - p0.x)));
+        const dy = Math.abs(pLast.y - p0.y);
+        const bh = round1(dy < 16 ? 34 : Math.max(22, dy));
+        const by = round1(dy < 16 ? Math.max(2, (p0.y + pLast.y) / 2 - bh / 2) : Math.min(p0.y, pLast.y));
+        const tapeItem = {
+          id: 'tp_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+          k: 'tape',
+          c: st.color || '#f59e0b',
+          box: [bx, by, bw, bh],
+          open: false
+        };
+        st.doc.items.push(tapeItem);
+        pushHistory(st.inkId, { type: 'add', item: tapeItem });
+        renderSvgIntoBlock(st.blockEl, st.doc);
+        schedulePersistBlock(st.blockEl);
+        if (typeof window.showStudioToast === 'function') {
+          window.showStudioToast('🎞️ Tekrar bandı eklendi (📖 Oku modunda veya bant aracıyla dokunup aç/kapa).', null, null, 2200);
+        }
+        return;
+      }
+
       if (st.mode === 'place-math') {
         if (isCancel) return;
         const spec = st.stampSpec || { kind: 'math', sym: st.sym };
@@ -2641,6 +3369,32 @@
         const pLast = st.points[st.points.length - 1];
         const dragDist = Math.hypot(pLast.x - p0.x, pLast.y - p0.y);
         let stamp;
+        if (spec.kind === 'widget' && window.soMathWidgets) {
+          if (dragDist >= 18) {
+            const bx = Math.min(p0.x, pLast.x);
+            const by = Math.min(p0.y, pLast.y);
+            const bw = Math.max(140, Math.abs(pLast.x - p0.x));
+            const bh = Math.max(100, Math.abs(pLast.y - p0.y));
+            stamp = window.soMathWidgets.createWidget(spec.sym, bx + bw / 2, by + bh / 2, st.color, st.baseSw, [bx, by, bw, bh], { rawMode: Boolean(spec.rawMode) });
+          } else {
+            const list = window.soMathWidgets.WIDGET_LIST || [];
+            const def = list.find(w => w.widget === spec.sym && w.rawMode === Boolean(spec.rawMode)) || { w: 340, h: 240 };
+            const bx = Math.max(8, Math.min(Math.max(8, st.doc.w - def.w - 8), p0.x - def.w / 2));
+            const by = Math.max(8, Math.min(Math.max(8, st.doc.h - def.h - 8), p0.y - def.h / 2));
+            stamp = window.soMathWidgets.createWidget(spec.sym, p0.x, p0.y, st.color, st.baseSw, [bx, by, def.w, def.h], { rawMode: Boolean(spec.rawMode) });
+          }
+          st.doc.items.push(stamp);
+          pushHistory(st.inkId, { type: 'add', item: stamp });
+          cancelMathPlacement(true);
+          renderSvgIntoBlock(st.blockEl, st.doc);
+          selectionState = { inkId: st.inkId, blockEl: st.blockEl, itemIds: new Set([stamp.id]), colorMenuOpen: false };
+          renderSelectionOverlay();
+          schedulePersistBlock(st.blockEl);
+          if (typeof window.showStudioToast === 'function') {
+            window.showStudioToast(`📊 ${window.soMathWidgets.getWidgetLabel(stamp)} eklendi (çift dokun veya ⚙️ Düzenle ile özelleştirin).`, null, null, 2800);
+          }
+          return;
+        }
         if (dragDist >= 14) {
           const bx = Math.min(p0.x, pLast.x);
           const by = Math.min(p0.y, pLast.y);
@@ -2650,7 +3404,6 @@
             ? window.soShapeSnap.createSolid3d(spec.sym, bx + bw / 2, by + bh / 2, st.color, st.baseSw, [bx, by, bw, bh], spec.style || prefs.solid3dStyle || 'dashed')
             : window.soShapeSnap.createMathStamp(spec.sym, bx + bw / 2, by + bh / 2, st.color, st.baseSw, [bx, by, bw, bh]);
         } else {
-          // Tek dokunuş: tam dokunulan koordinata varsayılan boyutta yerleştir
           const list = spec.kind === 'solid3d'
             ? (window.soShapeSnap.SOLID3D_LIST || [])
             : (window.soShapeSnap.MATH_STAMP_LIST || []);
@@ -2741,8 +3494,9 @@
       }
 
       const expMode = getBlockExpandMode(st.blockEl, st.doc);
-      const canDown = !isOverlayEl(st.blockEl) && (expMode === 'down' || expMode === 'both');
-      const canRight = !isOverlayEl(st.blockEl) && (expMode === 'right' || expMode === 'both');
+      const autoOn = getBlockAutoExpand(st.blockEl, st.doc);
+      const canDown = !isOverlayEl(st.blockEl) && autoOn && (expMode === 'down' || expMode === 'both');
+      const canRight = !isOverlayEl(st.blockEl) && autoOn && (expMode === 'right' || expMode === 'both');
       const needDown = canDown && st.maxY >= st.doc.h * 0.85;
       const needRight = canRight && st.maxX >= st.doc.w * 0.85;
 
@@ -2822,6 +3576,9 @@
       if (idx >= 0) doc.items.splice(idx, 1);
     } else if (step.type === 'snapshot') {
       doc.items = cloneItems(step.before);
+    } else if (step.type === 'resize' && step.before) {
+      doc.w = doc.width = step.before.w;
+      doc.h = doc.height = step.before.h;
     }
     h.redo.push(step);
     renderSvgIntoBlock(blockEl, doc);
@@ -2849,6 +3606,9 @@
       doc.items.push(step.item);
     } else if (step.type === 'snapshot') {
       doc.items = cloneItems(step.after);
+    } else if (step.type === 'resize' && step.after) {
+      doc.w = doc.width = step.after.w;
+      doc.h = doc.height = step.after.h;
     }
     h.undo.push(step);
     renderSvgIntoBlock(blockEl, doc);
@@ -2860,8 +3620,8 @@
   /* ========================================================================
      7. ∑ YAPI & 🧊 3B CİSİM ETKİLEŞİMLİ YERLEŞTİRME MODU (DOKUN VEYA SÜRÜKLE)
      ======================================================================== */
-  function startStampPlacement(kind, sym, style = null) {
-    if (!window.soShapeSnap) return;
+  function startStampPlacement(kind, sym, style = null, opts = {}) {
+    if (kind === 'widget' ? !window.soMathWidgets : !window.soShapeSnap) return;
     closeInkPopovers();
     clearSelection();
 
@@ -2882,20 +3642,26 @@
       return;
     }
 
-    const cleanKind = kind === 'solid3d' ? 'solid3d' : 'math';
+    const cleanKind = kind === 'solid3d' ? 'solid3d' : (kind === 'widget' ? 'widget' : 'math');
     pendingMathStamp = {
       kind: cleanKind,
       sym,
-      style: cleanKind === 'solid3d' ? (style || prefs.solid3dStyle || 'dashed') : null
+      style: cleanKind === 'solid3d' ? (style || prefs.solid3dStyle || 'dashed') : null,
+      rawMode: Boolean(opts.rawMode)
     };
     document.body.classList.add('so-math-placing');
     refreshToolbarControls();
-    const def = cleanKind === 'solid3d'
-      ? (window.soShapeSnap.SOLID3D_LIST || []).find(s => s.sh === sym)
-      : (window.soShapeSnap.MATH_STAMP_LIST || []).find(m => m.sym === sym);
-    const prefix = cleanKind === 'solid3d' ? '🧊' : '∑';
+    let label = 'Yapı';
+    if (cleanKind === 'solid3d') {
+      label = (window.soShapeSnap.SOLID3D_LIST || []).find(s => s.sh === sym)?.label || '3B Cisim';
+    } else if (cleanKind === 'widget') {
+      label = (window.soMathWidgets.WIDGET_LIST || []).find(w => w.widget === sym && w.rawMode === Boolean(opts.rawMode))?.label || 'Grafik / Tablo';
+    } else {
+      label = (window.soShapeSnap.MATH_STAMP_LIST || []).find(m => m.sym === sym)?.label || 'Yapı';
+    }
+    const prefix = cleanKind === 'solid3d' ? '🧊' : (cleanKind === 'widget' ? '📊' : '∑');
     if (typeof window.showStudioToast === 'function') {
-      window.showStudioToast(`${prefix} ${def ? def.label : 'Yapı'} yerleştirme açık: Tuvalde istediğiniz yere dokunun veya sürükleyip boyut çizin.`, null, null, 3200);
+      window.showStudioToast(`${prefix} ${label} yerleştirme açık: Tuvalde istediğiniz yere dokunun veya sürükleyip boyut çizin.`, null, null, 3200);
     }
   }
 
@@ -2905,12 +3671,13 @@
 
   function cancelMathPlacement(silent = false) {
     if (!pendingMathStamp) return;
-    const was3d = pendingMathStamp.kind === 'solid3d';
+    const prevKind = pendingMathStamp.kind;
     pendingMathStamp = null;
     document.body.classList.remove('so-math-placing');
     refreshToolbarControls();
     if (!silent && typeof window.showStudioToast === 'function') {
-      window.showStudioToast(was3d ? '🧊 3B şekil yerleştirme iptal edildi.' : '∑ Yapı yerleştirme iptal edildi.', null, null, 1400);
+      const msg = prevKind === 'solid3d' ? '🧊 3B şekil yerleştirme iptal edildi.' : (prevKind === 'widget' ? '📊 Grafik / tablo yerleştirme iptal edildi.' : '∑ Yapı yerleştirme iptal edildi.');
+      window.showStudioToast(msg, null, null, 1400);
     }
   }
 
@@ -2935,13 +3702,15 @@
       doc = await window.soAssets.getJsonAsset(hash, { fetchCloud: true }).catch(() => null);
     }
     if (!doc || typeof doc !== 'object' || !Array.isArray(doc.items)) {
-      const w = Number(el.getAttribute('data-ink-w') || 900);
+      const w = Number(el.getAttribute('data-ink-w') || 680);
       const h = Number(el.getAttribute('data-ink-h') || (isOverlayEl(el) ? 600 : 400));
       const tpl = el.getAttribute('data-ink-tpl') || (isOverlayEl(el) ? 'plain' : prefs.defaultTpl);
       const exp = el.getAttribute('data-ink-expand') || null;
-      doc = makeNewDoc(w, h, tpl, exp);
+      const autoAttr = el.getAttribute('data-ink-auto-expand');
+      const autoExp = autoAttr === '0' ? false : (autoAttr === '1' ? true : null);
+      doc = makeNewDoc(w, h, tpl, exp, autoExp);
     } else {
-      normalizeInkDoc(doc, Number(el.getAttribute('data-ink-w') || 900), Number(el.getAttribute('data-ink-h') || 400), el.getAttribute('data-ink-tpl') || prefs.defaultTpl);
+      normalizeInkDoc(doc, Number(el.getAttribute('data-ink-w') || 680), Number(el.getAttribute('data-ink-h') || 400), el.getAttribute('data-ink-tpl') || prefs.defaultTpl);
     }
     docCache.set(inkId, doc);
     el.dataset.hydratedHash = hash;
@@ -2989,7 +3758,8 @@
             w: n.getAttribute('data-ink-w'),
             h: n.getAttribute('data-ink-h'),
             tpl: n.getAttribute('data-ink-tpl'),
-            expand: n.getAttribute('data-ink-expand')
+            expand: n.getAttribute('data-ink-expand'),
+            autoExpand: n.getAttribute('data-ink-auto-expand')
           });
         });
       }
@@ -3003,6 +3773,7 @@
         if (t.h) live.setAttribute('data-ink-h', t.h);
         if (t.tpl) live.setAttribute('data-ink-tpl', t.tpl);
         if (t.expand) live.setAttribute('data-ink-expand', t.expand);
+        if (t.autoExpand != null) live.setAttribute('data-ink-auto-expand', t.autoExpand);
         live.dataset.hydratedHash = '';
         await hydrateSingleInkNode(live);
       }
@@ -3039,7 +3810,7 @@
   /* ========================================================================
      9. KART, ÖNCÜL KARTI & GÖRSEL ÜZERİ ÇİZİM EKLEME KANCALARI
      ======================================================================== */
-  function createInkBlockElement({ w = 900, h = 400, tpl = prefs.defaultTpl || 'grid', hash = '', expand = null } = {}) {
+  function createInkBlockElement({ w = 680, h = 400, tpl = prefs.defaultTpl || 'grid', hash = '', expand = null, autoExpand = null } = {}) {
     const inkId = 'ink_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
     const div = document.createElement('div');
     div.className = 'so-ink-block';
@@ -3049,6 +3820,7 @@
     div.setAttribute('data-ink-h', String(h));
     div.setAttribute('data-ink-tpl', tpl);
     div.setAttribute('data-ink-expand', sanitizeExpandMode(expand || prefs.expandMode));
+    div.setAttribute('data-ink-auto-expand', (typeof autoExpand === 'boolean' ? autoExpand : (prefs.autoExpand !== false)) ? '1' : '0');
     div.setAttribute('contenteditable', 'false');
     return div;
   }
@@ -3059,14 +3831,16 @@
     if (!rowEl || !contentEl) return null;
     if (typeof window.pushUndo === 'function') window.pushUndo('active');
 
-    const w = Number(docOverride?.width || docOverride?.w || 900);
-    const h = Number(docOverride?.h || 400);
+    const fallbackW = Math.max(680, Math.round(contentEl.clientWidth) || 680);
+    const w = Number(docOverride?.width || docOverride?.w || fallbackW);
+    const h = Number(docOverride?.height || docOverride?.h || 400);
     const tpl = docOverride?.tpl || prefs.defaultTpl || 'grid';
     const expand = docOverride?.expand || prefs.expandMode || 'down';
-    const blockEl = createInkBlockElement({ w, h, tpl, hash, expand });
+    const autoExpand = typeof docOverride?.autoExpand === 'boolean' ? docOverride.autoExpand : (prefs.autoExpand !== false);
+    const blockEl = createInkBlockElement({ w, h, tpl, hash, expand, autoExpand });
     const inkId = blockEl.getAttribute('data-ink-id');
 
-    const doc = docOverride ? normalizeInkDoc(JSON.parse(JSON.stringify(docOverride)), w, h, tpl) : makeNewDoc(w, h, tpl, expand);
+    const doc = docOverride ? normalizeInkDoc(JSON.parse(JSON.stringify(docOverride)), w, h, tpl) : makeNewDoc(w, h, tpl, expand, autoExpand);
     docCache.set(inkId, doc);
     contentEl.appendChild(blockEl);
     buildBlockChrome(blockEl, doc);
@@ -3090,9 +3864,10 @@
     if (!premBox || !textArea) return null;
 
     if (typeof window.pushUndo === 'function') window.pushUndo('active');
-    const blockEl = createInkBlockElement({ w: 900, h: 320, tpl: prefs.defaultTpl || 'grid' });
+    const baseW = Math.max(680, Math.round(textArea.clientWidth) || 680);
+    const blockEl = createInkBlockElement({ w: baseW, h: 320, tpl: prefs.defaultTpl || 'grid' });
     const inkId = blockEl.getAttribute('data-ink-id');
-    const doc = makeNewDoc(900, 320, prefs.defaultTpl || 'grid');
+    const doc = makeNewDoc(baseW, 320, prefs.defaultTpl || 'grid');
     docCache.set(inkId, doc);
     textArea.appendChild(blockEl);
     buildBlockChrome(blockEl, doc);
@@ -3123,7 +3898,7 @@
       sideNotes: [],
       sideNotesHidden: false,
       pageBreak: false,
-      html: `<div class="so-ink-block" data-ink-id="${inkId}" data-ink-w="900" data-ink-h="460" data-ink-tpl="${tpl}" data-ink-expand="${exp}" contenteditable="false"></div>`
+      html: `<div class="so-ink-block" data-ink-id="${inkId}" data-ink-w="680" data-ink-h="460" data-ink-tpl="${tpl}" data-ink-expand="${exp}" data-ink-auto-expand="${prefs.autoExpand !== false ? '1' : '0'}" contenteditable="false"></div>`
     };
     const pos = Math.max(0, Math.min(note.blocks.length, Number(idx) + 1));
     note.blocks.splice(pos, 0, newBlk);
@@ -3481,7 +4256,7 @@
     if (!PEN_TOOLS.some(t => t.id === toolId)) return;
     if (pendingMathStamp) cancelMathPlacement(true);
     if (toolId !== 'select') clearSelection();
-    if (toolId !== 'eraser' && toolId !== 'select') prefs.lastPenTool = toolId;
+    if (toolId !== 'eraser' && toolId !== 'select' && toolId !== 'tape') prefs.lastPenTool = toolId;
     prefs.tool = toolId;
     savePrefs();
     refreshToolbarControls();
@@ -3719,7 +4494,7 @@
           <button type="button" class="so-ink-tb-btn so-ink-input-toggle" id="soInkInputModeBtn" title="Tek tıkla Sadece Kalem (Avuç İçi Reddi) / Parmakla da Çiz arasında geç">🖊️ Sadece Kalem</button>
 
           <div class="so-ink-pop-anchor">
-            <button type="button" class="so-ink-tb-btn" id="soInkMathBtn" title="Matematik yapıları &amp; 3B Geometrik Cisimler (dokun veya sürükle)">${SVG_ICONS.math}<span class="so-ink-tb-lbl">Yapı / 3B</span></button>
+            <button type="button" class="so-ink-tb-btn" id="soInkMathBtn" title="Matematik yapıları, 3B Cisimler &amp; Grafik / Tablo (dokun veya sürükle)">${SVG_ICONS.math}<span class="so-ink-tb-lbl">Yapı / Grafik</span></button>
           </div>
 
           <div class="so-ink-pop-anchor">
@@ -3729,6 +4504,7 @@
           <button type="button" class="so-ink-tb-btn" id="soInkUndoBtn" title="Geri Al (Şekil düzeltmede 2 kademeli)">${SVG_ICONS.undo}</button>
           <button type="button" class="so-ink-tb-btn" id="soInkRedoBtn" title="Yinele">${SVG_ICONS.redo}</button>
 
+          <button type="button" class="so-ink-tb-btn" id="soInkZoomBoxBtn" title="Zoom Box (iPadOS Scribble geniş yazma şeridi)">${SVG_ICONS.zoombox}<span class="so-ink-tb-lbl">Zoom Box</span></button>
           <button type="button" class="so-ink-tb-btn so-ink-sp-btn" id="soInkScratchpadBtn" title="Geçici Karalama Tahtasını Aç/Kapat">${SVG_ICONS.scratchpad}<span>Karalama</span></button>
 
           <div class="so-ink-pop-anchor">
@@ -3765,6 +4541,7 @@
       });
       bindSafeTap(bar.querySelector('#soInkUndoBtn'), () => undoInk());
       bindSafeTap(bar.querySelector('#soInkRedoBtn'), () => redoInk());
+      bindSafeTap(bar.querySelector('#soInkZoomBoxBtn'), (e) => window.soZoomBox?.toggle?.(e));
       bindSafeTap(bar.querySelector('#soInkScratchpadBtn'), (e) => toggleScratchpadDrawer(e));
       bindSafeTap(bar.querySelector('#soInkCancelPlaceBtn'), () => cancelMathPlacement(false));
 
@@ -3833,12 +4610,13 @@
   function renderMathPopover(menu) {
     const mathList = window.soShapeSnap?.MATH_STAMP_LIST || [];
     const solidList = window.soShapeSnap?.SOLID3D_LIST || [];
+    const widgetList = window.soMathWidgets?.WIDGET_LIST || [];
     const solidStyles = window.soShapeSnap?.SOLID3D_STYLES || [
       { id: 'dashed', label: 'Kesikli İskelet', short: 'Kesikli' },
       { id: 'wire', label: 'Tam İskelet', short: 'Tam' },
       { id: 'shaded', label: 'Taralı 3B', short: 'Taralı' }
     ];
-    const activeTab = prefs.stampTab === 'solid3d' ? 'solid3d' : 'math';
+    const activeTab = (prefs.stampTab === 'solid3d' || prefs.stampTab === 'widget') ? prefs.stampTab : 'math';
     const curStyle = prefs.solid3dStyle || 'dashed';
 
     let bodyHtml = '';
@@ -3852,6 +4630,16 @@
           ${solidList.map(s => {
             const isAct = pendingMathStamp && pendingMathStamp.kind === 'solid3d' && pendingMathStamp.sym === s.sh;
             return `<button type="button" class="so-math-stamp-btn so-solid3d-btn ${isAct ? 'active' : ''}" data-solid3d="${s.sh}">${buildSolid3dPreviewThumb(s.sh, curStyle)}<span>${s.label}</span></button>`;
+          }).join('')}
+        </div>
+      `;
+    } else if (activeTab === 'widget') {
+      bodyHtml = `
+        <div class="so-pop-hint" style="margin-bottom:8px;">Grafik veya tabloyu seçin, tuvalde dokunun veya sürükleyin. Yerleştirdikten sonra <strong>çift dokunarak</strong> ya da <strong>⚙️ Düzenle</strong> ile tüm parametreleri düzenleyebilirsiniz.</div>
+        <div class="so-widget-grid">
+          ${widgetList.map(w => {
+            const isAct = pendingMathStamp && pendingMathStamp.kind === 'widget' && pendingMathStamp.sym === w.widget && Boolean(pendingMathStamp.rawMode) === Boolean(w.rawMode);
+            return `<button type="button" class="so-math-stamp-btn so-widget-card-btn ${isAct ? 'active' : ''}" data-widget-type="${w.widget}" data-widget-raw="${w.rawMode ? '1' : '0'}"><strong>${w.icon} ${w.label}</strong><span>${w.desc}</span></button>`;
           }).join('')}
         </div>
       `;
@@ -3871,13 +4659,15 @@
       <div class="so-stamp-tabs">
         <button type="button" class="so-ink-mode-opt ${activeTab === 'math' ? 'active' : ''}" data-stamp-tab="math">∑ Matematik</button>
         <button type="button" class="so-ink-mode-opt ${activeTab === 'solid3d' ? 'active' : ''}" data-stamp-tab="solid3d">🧊 3B Şekiller</button>
+        <button type="button" class="so-ink-mode-opt ${activeTab === 'widget' ? 'active' : ''}" data-stamp-tab="widget">📊 Grafik &amp; Tablo</button>
       </div>
       ${bodyHtml}
     `;
 
     menu.querySelectorAll('[data-stamp-tab]').forEach(btn => {
       bindSafeTap(btn, () => {
-        prefs.stampTab = btn.dataset.stampTab === 'solid3d' ? 'solid3d' : 'math';
+        const nextTab = btn.dataset.stampTab;
+        prefs.stampTab = (nextTab === 'solid3d' || nextTab === 'widget') ? nextTab : 'math';
         savePrefs();
         renderMathPopover(menu);
         if (activePopoverState?.el === menu && activePopoverState.anchorEl) {
@@ -3901,11 +4691,16 @@
     menu.querySelectorAll('[data-solid3d]').forEach(btn => {
       bindSafeTap(btn, () => startStampPlacement('solid3d', btn.dataset.solid3d, prefs.solid3dStyle || 'dashed'));
     });
+
+    menu.querySelectorAll('[data-widget-type]').forEach(btn => {
+      bindSafeTap(btn, () => startStampPlacement('widget', btn.dataset.widgetType, null, { rawMode: btn.dataset.widgetRaw === '1' }));
+    });
   }
 
   function renderThemeRecolorPopover(menu) {
     // Aktif tuvaldeki rol sayımlarını hesapla
-    const counts = { h: 0, t: 0, m: 0, s: 0, a: 0 };
+    const counts = {};
+    SEMANTIC_ROLES.forEach(r => { counts[r.id] = 0; });
     const blocks = themeDraft.applyAllInNote && !scratchpadOpen
       ? [...document.querySelectorAll('#editorContainer .so-ink-block, #editorContainer .so-ink-overlay')]
       : [getActiveTargetBlockForTheme()].filter(Boolean);
@@ -4291,20 +5086,27 @@
       const placeBanner = document.getElementById('soInkPlacingBanner');
       if (placeBanner) {
         placeBanner.style.display = pendingMathStamp ? 'flex' : 'none';
-        if (pendingMathStamp && window.soShapeSnap) {
-          const is3d = pendingMathStamp.kind === 'solid3d';
-          const def = is3d
-            ? (window.soShapeSnap.SOLID3D_LIST || []).find(s => s.sh === pendingMathStamp.sym)
-            : (window.soShapeSnap.MATH_STAMP_LIST || []).find(m => m.sym === pendingMathStamp.sym);
+        if (pendingMathStamp) {
+          const k = pendingMathStamp.kind;
+          let label = 'Yapı';
+          if (k === 'solid3d' && window.soShapeSnap) {
+            label = (window.soShapeSnap.SOLID3D_LIST || []).find(s => s.sh === pendingMathStamp.sym)?.label || '3B Cisim';
+          } else if (k === 'widget' && window.soMathWidgets) {
+            label = (window.soMathWidgets.WIDGET_LIST || []).find(w => w.widget === pendingMathStamp.sym && Boolean(w.rawMode) === Boolean(pendingMathStamp.rawMode))?.label || 'Grafik / Tablo';
+          } else if (window.soShapeSnap) {
+            label = (window.soShapeSnap.MATH_STAMP_LIST || []).find(m => m.sym === pendingMathStamp.sym)?.label || 'Yapı';
+          }
+          const icon = k === 'solid3d' ? '🧊' : (k === 'widget' ? '📊' : '∑');
           const txt = document.getElementById('soInkPlacingText');
           if (txt) {
-            txt.textContent = `${is3d ? '🧊' : '∑'} ${def ? def.label : 'Yapı'} yerleştirme aktif — tuvalde istediğiniz noktaya dokunun veya sürükleyip boyut çizin`;
+            txt.textContent = `${icon} ${label} yerleştirme aktif — tuvalde istediğiniz noktaya dokunun veya sürükleyip boyut çizin`;
           }
         }
       }
 
       const spBtn = document.getElementById('soInkScratchpadBtn');
       if (spBtn) spBtn.classList.toggle('active', scratchpadOpen);
+      window.soZoomBox?.refreshButtons?.();
     }
 
     const targetId = scratchpadOpen ? 'so_scratchpad_main' : activeInkId;
@@ -4414,6 +5216,9 @@
     clearScratchpadDrawer,
     completeSelectionShapes,
     startStampPlacement,
+    shrinkCanvasToFit,
+    rotateSelectionBy,
+    flipSelectionAxis,
     undoInk,
     redoInk,
     onEnterInkMode,
