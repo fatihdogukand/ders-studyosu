@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143528" />
-  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.14.8</title>
+  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.15.0</title>
 
   <!-- 8 Eğitim & Okuma Yazı Tipi (Offline'da sistem fontlarına sorunsuz düşer) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -37,7 +37,7 @@
           </div>
           <div>
             <div class="brand-title">Sohbet Okulu</div>
-            <div class="brand-sub">Ders stüdyosu · v4.14.8</div>
+            <div class="brand-sub">Ders stüdyosu · v4.15.0</div>
           </div>
         </div>
         <button type="button" class="sidebar-collapse-icon" onclick="toggleSidebar(event)" title="Sol Paneli Daralt">◧</button>
@@ -78,6 +78,10 @@
       <div class="sb-section-label">
         <span>KLASÖRLER</span>
         <button class="folder-create-pill" onclick="createNewFolder(null)" title="Yeni Ana Klasör Oluştur">+ Yeni Klasör</button>
+      </div>
+      <div class="sidebar-pool-switch" id="sidebarPoolSwitch" role="tablist" aria-label="Not listeleme görünümü">
+        <button type="button" class="sb-pool-tab active" id="sbPoolBtnTree" onclick="setSidebarPoolMode('tree')" title="Klasör ağacı görünümü">📁 Ağaç</button>
+        <button type="button" class="sb-pool-tab" id="sbPoolBtnPool" onclick="setSidebarPoolMode('pool')" title="Tüm cihazların notlarını klasör rozetiyle tek düz listede göster">🌊 Ortak Havuz</button>
       </div>
       <div class="sidebar-tree" id="sidebarTree"
            ondragover="onSidebarRootDragOver(event)"
@@ -124,6 +128,7 @@
           <button class="tool-btn mobile-only-btn" id="btnMobileExportHtml" onclick="exportActiveNoteHtml()" title="Aktif notu HTML olarak indir veya paylaş">📤 <span class="tb-lbl-keep">HTML</span></button>
           <button type="button" class="tool-btn mobile-only-btn" id="btnMobileQuickDark" onclick="toggleQuickDarkMode(event)" title="Gece / Gündüz temasını değiştir">🌙</button>
           <span class="net-status-pill" id="netStatusPill" title="Çevrimiçi / Çevrimdışı çalışma durumu">🌐 Çevrimiçi</span>
+          <button type="button" class="power-sync-pill" id="powerSyncPill" style="display:none;" onclick="triggerManualCloudSync()" title="Güç tasarrufu / bekleyen bulut değişikliklerini eşitle">🔋 Eşitle</button>
 
           <div class="battery-pill" id="globalBatteryPill" onclick="triggerManualCloudSync()" title="Toplam depolama kapasitesi kullanımı">
             <span class="battery-shell"><span class="battery-fill" id="globalBatteryFill" style="width:2%"></span></span>
@@ -166,6 +171,15 @@
         <div style="display:flex;gap:6px;flex-shrink:0;">
           <button class="tool-btn" onclick="switchToOfflineAudioFromBanner()">⏺️ Tek Dosya Ses Kaydı (.m4a/.webm)</button>
           <button class="tool-btn active" onclick="stopAllRecording()">⏹ Durdur & Kaydet</button>
+        </div>
+      </div>
+
+      <!-- iPad İlk Açılış Tablet / Kalem Modu Öneri Şeridi -->
+      <div class="ipad-suggest-banner" id="ipadSuggestBanner" style="display:none;">
+        <span>✏️ <strong>iPad algılandı:</strong> Daha ferah dokunma hedefleri için <strong>Tablet / Kalem Modu</strong>nu açmak ister misiniz?</span>
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+          <button type="button" class="tool-btn active" style="height:30px;padding:0 10px;font-size:12px;" onclick="acceptIpadSuggestBanner()">✨ Aç</button>
+          <button type="button" class="tool-btn" style="height:30px;padding:0 10px;font-size:12px;" onclick="dismissIpadSuggestBanner()">✕ Kapat</button>
         </div>
       </div>
 
@@ -266,6 +280,37 @@
                 <button type="button" class="card-mini-btn" style="flex:1;justify-content:center;border:1px solid var(--border-soft);" onclick="openStudyTimerModal(event)">📊 Pomodoro &amp; Geçmiş</button>
               </div>
             </div>
+          </div>
+
+          <!-- 1.5. GÜÇ PROFİLİ, TABLET MODU & CİHAZ KLASÖRÜ (YALNIZCA BU CİHAZDA) -->
+          <div class="right-panel-section">
+            <div class="right-sec-title">
+              <span>⚡ Güç Profili &amp; Tablet Modu</span>
+            </div>
+
+            <div class="font-stepper-box read-width-grid power-profile-grid" id="powerProfileGroup" aria-label="Güç Profili">
+              <button type="button" class="stepper-btn read-width-btn" id="powerBtnSaver" onclick="setPowerProfile('saver')" title="Canlı bulut dinleyici, bulanıklık ve animasyonları kapatır (Maksimum pil)">🔋 Tasarruf</button>
+              <button type="button" class="stepper-btn read-width-btn active" id="powerBtnAuto" onclick="setPowerProfile('auto')" title="Arka planda ve hareketsizlikte bulut dinleyiciyi otomatik uyutur">⚡ Oto</button>
+              <button type="button" class="stepper-btn read-width-btn" id="powerBtnActive" onclick="setPowerProfile('active')" title="Tam zamanlı canlı bulut eşitlemesi (PC / prizde kullanım)">🚀 Aktif</button>
+            </div>
+
+            <div class="power-sync-row">
+              <span id="drawerPowerSyncStatus" class="power-sync-status">☁️ Canlı bulut bağlı</span>
+              <button type="button" class="card-mini-btn" id="drawerPowerSyncBtn" style="border:1px solid var(--border-soft);flex-shrink:0;" onclick="triggerManualCloudSync()">🔄 Şimdi Eşitle</button>
+            </div>
+            <div class="power-profile-hint" id="powerProfileHint">Akıllı denge: arka planda (45 sn) veya 10 dk hareketsizlikte bulut dinleyiciyi otomatik uyutur.</div>
+
+            <button type="button" class="reading-tool-row" id="btnTabletModeRow" onclick="toggleTabletPenMode(event)">
+              <span>✏️ Tablet / Kalem Modu</span>
+              <span id="tabletModeStateTag" style="font-size:11px;font-weight:700;">Kapalı</span>
+            </button>
+
+            <div class="right-sec-title" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border-soft);margin-bottom:5px;">
+              <span>📁 Bu Cihazın Varsayılan Klasörü</span>
+            </div>
+            <select id="deviceDefaultFolderSelect" class="right-select" style="margin-bottom:0;" onchange="setDeviceDefaultFolderId(this.value)" title="Bu cihazda '+ Yeni Not' dendiğinde notun otomatik açılacağı klasör">
+              <option value="">Otomatik (Aktif klasöre aç)</option>
+            </select>
           </div>
 
           <!-- 2. ALT BÖLÜM: GÖRÜNÜM, YAZI TİPİ VE TEMA AYARLARI -->
@@ -499,11 +544,11 @@
     </div>
   </div>
 
-  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.14.8) -->
+  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.15.0) -->
   <div class="modal-backdrop" id="backupModal">
     <div class="modal-box" style="max-width:680px;">
       <div class="modal-head">
-        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.14.8)</strong>
+        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.15.0)</strong>
         <button class="card-mini-btn" onclick="closeModal('backupModal')">✕ Kapat</button>
       </div>
 
@@ -558,7 +603,12 @@
         <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📜 Sürüm Notları (Son 3 Güncelleme)</div>
 
         <div class="changelog-item">
-          <span class="changelog-ver">v4.14.8 — Kutu Bazlı Etiketleme, İzole Kutu Filtresi &amp; Sağ Alt Buzlu Cam Gezinme Kapsülü (Güncel)</span>
+          <span class="changelog-ver">v4.15.0 — 3 Kademeli Güç Profili, Güvenli Bulut Durum Makinesi, Cihaz Klasörü, Ortak Havuz &amp; Tablet Kabuğu (Güncel)</span>
+          iPad ve taşınabilir cihazlar için cihaz-özel (<code>localStorage</code>) <strong>🔋 Tasarruf / ⚡ Oto / 🚀 Aktif</strong> güç profilleri ve 4 durumlu güvenli bulut durum makinesi (<code>applyRemoteCollectionSnapshot</code> + <code>syncOnceFromServer</code> ile <code>hasInitialServerSnapshot</code> kilidi korunarak tek-atış pull-merge-push, <code>Oto</code> modda arka plan/hareketsizlik uyutması ve <code>body.power-saver</code> görsel/animasyon/blur iptali) eklendi. Çoklu cihaz düzeni için <strong>📁 Bu Cihazın Varsayılan Klasörü</strong>, sol menü <code>📚 Tüm notlar</code> altında <strong>📁 Ağaç | 🌊 Ortak Havuz</strong> klasör rozetli düz liste geçişi ve ferah dokunma hedefli <strong>✏️ Tablet / Kalem Modu</strong> kabuğu devreye alındı.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.14.8 — Kutu Bazlı Etiketleme, İzole Kutu Filtresi &amp; Sağ Alt Buzlu Cam Gezinme Kapsülü</span>
           <code>📦 Kutuya Al</code> kutularına karttan bağımsız <code>🔴 Anlamadım / 🟡 Tekrar Bak / 🟣 Önemli</code> etiketleme (<code>data-box-pin</code> + <code>data-box-id</code>), seçim çubuğu kutu-içi yönlendirmesi ve pin filtresinde gerçek <code>block.html</code> verisini bozmadan yalnızca etiketli kutuları (KaTeX korunarak, <strong>📄 Tam Kartı Aç</strong> + <strong>✓ Etiketi Kaldır</strong> düğmeleriyle) gösteren izole odak görünümü eklendi. Hızlı gezinme kapsülü sağ alt köşeye buzlu cam + canlı 2px ilerleme çizgisi + filtre haplı atlama paneliyle taşındı; çekmece/modal/klavye/seçim çubuğu açıkken <code>body.any-drawer-open</code> ile kesin gizlenme ve sol çekmece <code>.sidebar-footer</code> görünürlüğü güvenceye alındı.
         </div>
 

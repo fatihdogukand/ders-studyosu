@@ -2882,3 +2882,208 @@
     .fb-report-msg { font-size: 12.8px; line-height: 1.5; color: var(--text-main); white-space: pre-wrap; word-break: break-word; margin-bottom: 6px; }
     .fb-report-meta { font-size: 11px; color: var(--text-muted); }
     .fb-act-delete.is-confirm { background: rgba(220, 38, 38, 0.16); color: #dc2626; border-color: rgba(220, 38, 38, 0.4); }
+
+    /* ==========================================================================
+       v4.15.0 — GÜÇ PROFİLLERİ, TABLET / KALEM KABUĞU & ORTAK HAVUZ STİLLERİ
+       ========================================================================== */
+    .sidebar-pool-switch {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
+      padding: 0 10px 7px;
+    }
+    .sb-pool-tab {
+      height: 29px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--sidebar-muted);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 0 6px;
+      touch-action: manipulation;
+    }
+    .sb-pool-tab:hover { background: rgba(255, 255, 255, 0.12); color: var(--sidebar-text); }
+    .sb-pool-tab.active {
+      background: rgba(217, 232, 156, 0.22);
+      border-color: rgba(217, 232, 156, 0.45);
+      color: #fff;
+      font-weight: 700;
+    }
+
+    .note-item-pool { align-items: center; }
+    .note-pool-main {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .note-folder-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      align-self: flex-start;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.11);
+      color: var(--sidebar-muted);
+    }
+    .note-item.active .note-folder-badge {
+      background: rgba(217, 232, 156, 0.22);
+      color: #eef6cc;
+    }
+
+    .power-sync-pill {
+      height: var(--btn-h);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0 9px;
+      border-radius: 10px;
+      border: 1px solid var(--border-soft);
+      background: var(--bg-paper);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      touch-action: manipulation;
+    }
+    .power-sync-pill.has-pending {
+      border-color: rgba(217, 119, 6, 0.45);
+      background: rgba(245, 158, 11, 0.13);
+      color: #b45309;
+    }
+    [data-theme="midnight"] .power-sync-pill.has-pending {
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.18);
+    }
+    .power-sync-pill.is-syncing { opacity: 0.75; cursor: wait; }
+
+    .power-profile-grid { margin-bottom: 7px; }
+    .power-profile-grid .stepper-btn { font-size: 11.5px; padding: 0 4px; }
+    .power-sync-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .power-sync-status {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-main);
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .power-profile-hint {
+      font-size: 11px;
+      line-height: 1.4;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .ipad-suggest-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 8px 14px;
+      background: var(--accent-soft);
+      border-bottom: 1px solid var(--border-soft);
+      color: var(--text-main);
+      font-size: 12.5px;
+    }
+
+    body.is-mobile-ui .power-sync-pill {
+      padding: 0 7px;
+      font-size: 11px;
+      max-width: 118px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* GÜÇ TASARRUFU MODU (body.power-saver): sıfır blur, sıfır gölge, sıfır animasyon */
+    body.power-saver #scrollTopFab,
+    body.power-saver #selectionPopover,
+    body.power-saver .modal-backdrop,
+    body.power-saver .drawer-backdrop,
+    body.power-saver .quick-panel {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+    body.power-saver #scrollTopFab {
+      background: var(--bg-paper) !important;
+      box-shadow: none !important;
+    }
+    body.power-saver .pulse-dot {
+      animation: none !important;
+    }
+    body.power-saver .lesson-card,
+    body.power-saver .lesson-card:hover,
+    body.power-saver .tool-btn,
+    body.power-saver .card-mini-btn,
+    body.power-saver .reading-tool-row,
+    body.power-saver .battery-pill,
+    body.power-saver .battery-fill,
+    body.power-saver .quick-panel,
+    body.power-saver .note-item,
+    body.power-saver .folder-header {
+      animation: none !important;
+      transition: none !important;
+      box-shadow: none !important;
+    }
+
+    /* TABLET / KALEM MODU KABUĞU (body.tablet-pen-mode): ferah dokunma ve Apple Pencil hedefleri */
+    body.tablet-pen-mode {
+      --btn-h: 40px;
+    }
+    body.tablet-pen-mode .tool-btn,
+    body.tablet-pen-mode .power-sync-pill,
+    body.tablet-pen-mode .net-status-pill,
+    body.tablet-pen-mode .battery-pill {
+      min-height: 40px;
+    }
+    body.tablet-pen-mode .card-mini-btn {
+      min-height: 36px;
+      min-width: 36px;
+      padding: 0 9px;
+      font-size: 13px;
+    }
+    body.tablet-pen-mode .card-actions {
+      gap: 6px;
+    }
+    body.tablet-pen-mode .sb-nav-item,
+    body.tablet-pen-mode .folder-header,
+    body.tablet-pen-mode .note-item,
+    body.tablet-pen-mode .reading-tool-row {
+      min-height: 40px;
+    }
+    body.tablet-pen-mode .sb-pool-tab {
+      height: 36px;
+      font-size: 12px;
+    }
+    body.tablet-pen-mode .stepper-btn {
+      min-height: 36px;
+    }
+    body.tablet-pen-mode .multi-chip {
+      min-height: 36px;
+      padding: 0 11px;
+    }

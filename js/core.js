@@ -1,5 +1,5 @@
     /* ==========================================================================
-       SOHBET OKULU v4.14.8 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
+       SOHBET OKULU v4.15.0 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
        ========================================================================== */
     const MOBILE_MAX_W = 720, TABLET_MAX_W = 1180;
     const DB_KEY = 'ders_studyosu_db_v1';
@@ -19,7 +19,7 @@
     const ROMANS = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.'];
 
     let db = {
-      version: '4.14.8',
+      version: '4.15.0',
       folders: [],
       deletedFolderIds: {},
       deletedNoteIds: {},
@@ -294,6 +294,7 @@
         if (pill) { pill.classList.add('offline'); pill.textContent = '📴 Çevrimdışı Hazır'; }
         if (drawerNet) drawerNet.textContent = '📴 Çevrimdışı (Yerel Kayıt)';
       }
+      if (typeof updatePowerSyncBadgeUI === 'function') updatePowerSyncBadgeUI();
     }
     window.addEventListener('online', updateNetworkBadge);
     window.addEventListener('offline', updateNetworkBadge);
@@ -773,6 +774,7 @@
         btn.textContent = 'Google Giriş';
       }
       updateGlobalBatteryGauge();
+      if (typeof updatePowerSyncBadgeUI === 'function') updatePowerSyncBadgeUI();
       if (document.getElementById('backupModal')?.classList.contains('open')) {
         refreshCloudSnapshotsUI();
         refreshOwnerCloudTrashUI();
@@ -986,7 +988,7 @@
 
       if (parsed) {
         db = {
-          version: '4.14.8',
+          version: '4.15.0',
           folders: Array.isArray(parsed.folders) ? parsed.folders : [],
           deletedFolderIds: (parsed.deletedFolderIds && typeof parsed.deletedFolderIds === 'object') ? parsed.deletedFolderIds : {},
           deletedNoteIds: (parsed.deletedNoteIds && typeof parsed.deletedNoteIds === 'object') ? parsed.deletedNoteIds : {},
@@ -1181,14 +1183,26 @@
       if (studioToastTimer) { clearTimeout(studioToastTimer); studioToastTimer = null; }
     }
 
-    function triggerManualCloudSync() {
+    async function triggerManualCloudSync() {
       flushLocalPersistNow();
       window.ensureFolderTrailsSynced?.();
-      if (typeof window.syncToCloud === 'function') {
-        window.syncToCloud(db, { immediate: true });
+      const cloudState = window.getCloudPowerState?.();
+      const needsOneShot = typeof window.syncOnceFromServer === 'function'
+        && (getPowerProfile() === 'saver' || !cloudState?.hasInitialServerSnapshot || cloudState?.state === 'PAUSED_IDLE');
+      if (needsOneShot) {
+        const res = await window.syncOnceFromServer();
+        if (res?.ok) {
+          const msg = getPowerProfile() === 'saver'
+            ? '✅ Bulut eşitleme tamamlandı (Güç Tasarrufu korundu).'
+            : '✅ Bulut eşitleme tamamlandı.';
+          showStudioToast(msg, null, null, 3000);
+        }
+      } else if (typeof window.syncToCloud === 'function') {
+        await window.syncToCloud(db, { immediate: true });
         showStudioToast('Bulut eşitleme tamamlandı.', null, null, 2800);
       }
       updateGlobalBatteryGauge();
+      updatePowerSyncBadgeUI();
       if (document.getElementById('backupModal')?.classList.contains('open')) {
         refreshCloudSnapshotsUI();
         refreshOwnerCloudTrashUI();
@@ -1558,8 +1572,283 @@
     window.setDeviceLabel = setDeviceLabel;
     window.decorateConflictBadgesInSidebar = decorateConflictBadgesInSidebar;
 
+    /* ==========================================================================
+       CİHAZ-ÖZEL GÜÇ PROFİLİ, TABLET / KALEM MODU, VARSAYILAN KLASÖR & ORTAK HAVUZ
+       (Firestore db.settings içine ASLA yazılmaz; yalnızca bu cihazda localStorage)
+       ========================================================================== */
+    const POWER_PROFILE_KEY = 'sohbet_okulu_power_profile';
+    const TABLET_MODE_KEY = 'sohbet_okulu_tablet_mode';
+    const TABLET_BANNER_DISMISSED_KEY = 'sohbet_okulu_tablet_banner_dismissed';
+    const DEVICE_FOLDER_KEY = 'sohbet_okulu_device_folder_id';
+    const SIDEBAR_POOL_MODE_KEY = 'sohbet_okulu_sidebar_pool_mode';
+
+    function isIpadDevice() {
+      const ua = navigator.userAgent || '';
+      const maxTouch = Number(navigator.maxTouchPoints || 0);
+      return /iPad/i.test(ua) || (/Macintosh/i.test(ua) && maxTouch > 1);
+    }
+
+    function getPowerProfile() {
+      try {
+        const val = String(localStorage.getItem(POWER_PROFILE_KEY) || 'auto').trim();
+        return (val === 'saver' || val === 'auto' || val === 'active') ? val : 'auto';
+      } catch (_) {
+        return 'auto';
+      }
+    }
+
+    function applyPowerProfileToDom() {
+      const profile = getPowerProfile();
+      document.body.classList.toggle('power-saver', profile === 'saver');
+      document.body.dataset.powerProfile = profile;
+      document.getElementById('powerBtnSaver')?.classList.toggle('active', profile === 'saver');
+      document.getElementById('powerBtnAuto')?.classList.toggle('active', profile === 'auto');
+      document.getElementById('powerBtnActive')?.classList.toggle('active', profile === 'active');
+
+      const hintEl = document.getElementById('powerProfileHint');
+      if (hintEl) {
+        if (profile === 'saver') {
+          hintEl.textContent = 'Canlı bulut dinleyici, bulanıklık ve animasyonlar kapalı. Değişiklikler yerelde birikir, "Şimdi Eşitle" ile gider.';
+        } else if (profile === 'active') {
+          hintEl.textContent = 'Canlı bulut eşitlemesi ve görsel efektler kesintisiz açık (PC / prizde çalışma için).';
+        } else {
+          hintEl.textContent = 'Akıllı denge: arka planda (45 sn) veya 10 dk hareketsizlikte bulut dinleyiciyi otomatik uyutur.';
+        }
+      }
+      setupDynamicThemeTimer();
+      updatePowerSyncBadgeUI();
+    }
+
+    function setPowerProfile(profile) {
+      const next = (profile === 'saver' || profile === 'auto' || profile === 'active') ? profile : 'auto';
+      try { localStorage.setItem(POWER_PROFILE_KEY, next); } catch (_) {}
+      applyPowerProfileToDom();
+      window.setCloudPowerProfile?.(next);
+      const msgs = {
+        saver: '🔋 Güç Tasarrufu açıldı — canlı bulut akışı ve ağır efektler kapatıldı.',
+        auto: '⚡ Oto Güç Modu aktif — arka planda pil tasarrufu yapar.',
+        active: '🚀 Aktif Mod açıldı — tam zamanlı canlı bulut eşitlemesi aktif.'
+      };
+      showStudioToast(msgs[next], null, null, 3000);
+    }
+
+    function getTabletPenMode() {
+      try { return localStorage.getItem(TABLET_MODE_KEY) === '1'; } catch (_) { return false; }
+    }
+
+    function applyTabletPenModeToDom() {
+      const on = getTabletPenMode();
+      document.body.classList.toggle('tablet-pen-mode', on);
+      const row = document.getElementById('btnTabletModeRow');
+      const tag = document.getElementById('tabletModeStateTag');
+      if (row) row.classList.toggle('active-tool', on);
+      if (tag) tag.textContent = on ? 'Açık ✓' : 'Kapalı';
+      if (on) {
+        const banner = document.getElementById('ipadSuggestBanner');
+        if (banner) banner.style.display = 'none';
+      }
+    }
+
+    function setTabletPenMode(enabled, { silent = false } = {}) {
+      const on = Boolean(enabled);
+      try {
+        localStorage.setItem(TABLET_MODE_KEY, on ? '1' : '0');
+        if (on) localStorage.setItem(TABLET_BANNER_DISMISSED_KEY, '1');
+      } catch (_) {}
+      applyTabletPenModeToDom();
+      if (!silent) {
+        showStudioToast(
+          on ? '✏️ Tablet / Kalem Modu açıldı — ferah dokunma hedefleri aktif.' : 'Tablet / Kalem Modu kapatıldı.',
+          null, null, 2800
+        );
+      }
+    }
+
+    function toggleTabletPenMode(event) {
+      if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+      setTabletPenMode(!getTabletPenMode());
+    }
+
+    function maybeShowIpadSuggestBanner() {
+      const banner = document.getElementById('ipadSuggestBanner');
+      if (!banner) return;
+      let dismissed = false;
+      try { dismissed = localStorage.getItem(TABLET_BANNER_DISMISSED_KEY) === '1'; } catch (_) {}
+      const shouldShow = isIpadDevice() && !getTabletPenMode() && !dismissed;
+      banner.style.display = shouldShow ? 'flex' : 'none';
+    }
+
+    function dismissIpadSuggestBanner() {
+      try { localStorage.setItem(TABLET_BANNER_DISMISSED_KEY, '1'); } catch (_) {}
+      const banner = document.getElementById('ipadSuggestBanner');
+      if (banner) banner.style.display = 'none';
+    }
+
+    function acceptIpadSuggestBanner() {
+      setTabletPenMode(true);
+      dismissIpadSuggestBanner();
+    }
+
+    function getDeviceDefaultFolderId() {
+      let stored = '';
+      try { stored = String(localStorage.getItem(DEVICE_FOLDER_KEY) || '').trim(); } catch (_) { stored = ''; }
+      if (!stored) return '';
+      if (db && Array.isArray(db.folders) && db.folders.length > 0) {
+        const exists = db.folders.some(f => f && f.id === stored);
+        if (!exists) {
+          try { localStorage.removeItem(DEVICE_FOLDER_KEY); } catch (_) {}
+          return '';
+        }
+      }
+      return stored;
+    }
+
+    function setDeviceDefaultFolderId(folderId) {
+      const clean = String(folderId || '').trim();
+      try {
+        if (clean) localStorage.setItem(DEVICE_FOLDER_KEY, clean);
+        else localStorage.removeItem(DEVICE_FOLDER_KEY);
+      } catch (_) {}
+      syncDeviceDefaultFolderSelect();
+      if (clean) {
+        const folder = (db?.folders || []).find(f => f.id === clean);
+        showStudioToast(`📁 Bu cihazın yeni not klasörü: ${folder?.name || 'Seçili klasör'}`, null, null, 2800);
+      } else {
+        showStudioToast('📁 Varsayılan cihaz klasörü kaldırıldı (aktif klasör kullanılır).', null, null, 2600);
+      }
+    }
+
+    function buildFlatFolderOptionsList(parentId = null, depth = 0, out = [], visited = new Set()) {
+      const children = (db?.folders || [])
+        .filter(f => f && (f.parentId || null) === (parentId || null) && !visited.has(f.id))
+        .sort((a, b) => {
+          if (Boolean(b.pinned) !== Boolean(a.pinned)) return b.pinned ? 1 : -1;
+          return Number(a.order || 0) - Number(b.order || 0);
+        });
+      for (const f of children) {
+        visited.add(f.id);
+        out.push({ id: f.id, name: f.name || 'Adsız Klasör', depth });
+        buildFlatFolderOptionsList(f.id, depth + 1, out, visited);
+      }
+      return out;
+    }
+
+    function syncDeviceDefaultFolderSelect() {
+      const sel = document.getElementById('deviceDefaultFolderSelect');
+      if (!sel || !db) return;
+      const currentVal = getDeviceDefaultFolderId();
+      const flat = buildFlatFolderOptionsList(null, 0, [], new Set());
+      const optionsHtml = ['<option value="">Otomatik (Aktif klasöre aç)</option>'];
+      flat.forEach(item => {
+        const prefix = item.depth > 0 ? '↳ '.padStart(item.depth * 2 + 2, '\u00A0') : '';
+        optionsHtml.push(`<option value="${escapeAttr(item.id)}">${escapeHtml(prefix + item.name)}</option>`);
+      });
+      sel.innerHTML = optionsHtml.join('');
+      sel.value = currentVal;
+    }
+
+    function getSidebarPoolMode() {
+      try {
+        return localStorage.getItem(SIDEBAR_POOL_MODE_KEY) === 'pool' ? 'pool' : 'tree';
+      } catch (_) {
+        return 'tree';
+      }
+    }
+
+    function setSidebarPoolMode(mode) {
+      const next = mode === 'pool' ? 'pool' : 'tree';
+      try { localStorage.setItem(SIDEBAR_POOL_MODE_KEY, next); } catch (_) {}
+      if (typeof renderSidebar === 'function') renderSidebar();
+    }
+
+    function updatePowerSyncBadgeUI(cloudState = null) {
+      const st = cloudState || window.getCloudPowerState?.() || {
+        profile: getPowerProfile(),
+        state: 'DETACHED',
+        pendingCount: typeof window.getPendingSyncCount === 'function' ? window.getPendingSyncCount() : 0,
+        isSignedIn: Boolean(currentUserState?.isLoggedIn),
+        isOnline: navigator.onLine
+      };
+      const profile = st.profile || getPowerProfile();
+      const pending = Math.max(0, Number(st.pendingCount || 0));
+      const isSyncing = st.state === 'ONE_SHOT_SYNCING';
+      const isSaver = profile === 'saver';
+
+      const pill = document.getElementById('powerSyncPill');
+      if (pill) {
+        const showPill = isSyncing || isSaver || (pending > 0 && st.isSignedIn && (!st.isOnline || st.state === 'PAUSED_IDLE'));
+        pill.style.display = showPill ? 'inline-flex' : 'none';
+        pill.disabled = isSyncing;
+        pill.classList.toggle('is-syncing', isSyncing);
+        pill.classList.toggle('has-pending', pending > 0);
+        if (isSyncing) {
+          pill.textContent = '⏳ Eşitleniyor...';
+          pill.title = 'Sunucudan çekilip yerel değişiklikler gönderiliyor...';
+        } else if (!st.isOnline && pending > 0) {
+          pill.textContent = `📴 ${pending} bekliyor`;
+          pill.title = 'Çevrimdışısınız — bağlantı gelince eşitlenebilir';
+        } else if (isSaver) {
+          if (!st.isSignedIn) {
+            pill.textContent = '🔋 Tasarruf';
+            pill.title = 'Güç Tasarrufu açık (yerel mod).';
+          } else {
+            pill.textContent = pending > 0 ? `🔋 ${pending} bekliyor · Eşitle` : '🔋 Tasarruf · Eşitle';
+            pill.title = pending > 0
+              ? `Güç Tasarrufu: ${pending} değişiklik yerel kuyrukta. Bulutla eşitlemek için dokunun.`
+              : 'Güç Tasarrufu açık. Sunucuyla manuel eşitlemek için dokunun.';
+          }
+        } else if (pending > 0) {
+          pill.textContent = `☁️ ${pending} bekliyor · Eşitle`;
+          pill.title = `${pending} değişiklik eşitlenmeyi bekliyor.`;
+        }
+      }
+
+      const drawerStatus = document.getElementById('drawerPowerSyncStatus');
+      const drawerBtn = document.getElementById('drawerPowerSyncBtn');
+      if (drawerStatus) {
+        if (!st.isSignedIn) {
+          drawerStatus.textContent = '💾 Misafir mod (yalnız yerel kayıt)';
+        } else if (isSyncing) {
+          drawerStatus.textContent = '⏳ Sunucuyla eşitleniyor...';
+        } else if (!st.isOnline) {
+          drawerStatus.textContent = pending > 0
+            ? `📴 Çevrimdışı · ${pending} değişiklik kuyrukta`
+            : '📴 Çevrimdışı · Yerel kayıt aktif';
+        } else if (isSaver) {
+          drawerStatus.textContent = pending > 0
+            ? `🔋 ${pending} değişiklik bekliyor`
+            : '🔋 Güç Tasarrufu · Bulut beklemede';
+        } else if (st.state === 'PAUSED_IDLE') {
+          drawerStatus.textContent = pending > 0
+            ? `💤 Uyku · ${pending} değişiklik bekliyor`
+            : '💤 Oto Mod (uykuda · dokununca uyanır)';
+        } else {
+          drawerStatus.textContent = pending > 0
+            ? `☁️ ${pending} değişiklik gönderiliyor...`
+            : '☁️ Canlı bulut bağlı';
+        }
+      }
+      if (drawerBtn) {
+        drawerBtn.disabled = isSyncing;
+        drawerBtn.textContent = isSyncing ? '⏳ Eşitleniyor...' : '🔄 Şimdi Eşitle';
+      }
+    }
+
+    window.getPowerProfile = getPowerProfile;
+    window.setPowerProfile = setPowerProfile;
+    window.getTabletPenMode = getTabletPenMode;
+    window.setTabletPenMode = setTabletPenMode;
+    window.toggleTabletPenMode = toggleTabletPenMode;
+    window.dismissIpadSuggestBanner = dismissIpadSuggestBanner;
+    window.acceptIpadSuggestBanner = acceptIpadSuggestBanner;
+    window.getDeviceDefaultFolderId = getDeviceDefaultFolderId;
+    window.setDeviceDefaultFolderId = setDeviceDefaultFolderId;
+    window.getSidebarPoolMode = getSidebarPoolMode;
+    window.setSidebarPoolMode = setSidebarPoolMode;
+    window.onCloudPowerStateChange = (st) => updatePowerSyncBadgeUI(st);
+
     function saveDatabase(triggerCloud = true, immediatePersist = false) {
-      db.version = '4.14.8';
+      db.version = '4.15.0';
       if (triggerCloud) {
         db.updatedAt = Date.now();
         const activeNote = getActiveNote();
@@ -1698,7 +1987,10 @@
       document.getElementById('dynamicThemeSelect').value = String(db.settings.dynamicMinutes || 0);
       const sortSel = document.getElementById('sortSelect');
       if (sortSel && db.settings.sortMode) sortSel.value = db.settings.sortMode;
-      setupDynamicThemeTimer();
+      applyPowerProfileToDom();
+      applyTabletPenModeToDom();
+      syncDeviceDefaultFolderSelect();
+      maybeShowIpadSuggestBanner();
       applyKeyboardLockToDom();
       syncTimerConfigFromDb();
       renderStudyTimerUI();
@@ -1993,6 +2285,11 @@
 
     let lastDynamicTimerMins = -1;
     function setupDynamicThemeTimer() {
+      if (getPowerProfile() === 'saver') {
+        if (dynamicTimer) { clearInterval(dynamicTimer); dynamicTimer = null; }
+        lastDynamicTimerMins = -1;
+        return;
+      }
       const mins = Number(db.settings.dynamicMinutes || 0);
       if (mins === lastDynamicTimerMins && (mins === 0 || dynamicTimer)) return;
       lastDynamicTimerMins = mins;
@@ -2783,6 +3080,8 @@
         document.getElementById('appShell')?.classList.add('sidebar-collapsed');
       }
       if (willOpen) {
+        syncDeviceDefaultFolderSelect();
+        updatePowerSyncBadgeUI();
         closeScrollNavJumpMenu();
         if (typeof hideSelectionPopover === 'function') hideSelectionPopover(false);
         else {
@@ -3076,5 +3375,5 @@
     window.closeScrollNavJumpMenu = closeScrollNavJumpMenu;
     window.syncOverlayUiFlags = syncOverlayUiFlags;
 
-    function renderAll() { renderSidebar(); decorateConflictBadgesInSidebar(); renderEditor(); }
+    function renderAll() { renderSidebar(); decorateConflictBadgesInSidebar(); syncDeviceDefaultFolderSelect(); renderEditor(); }
 

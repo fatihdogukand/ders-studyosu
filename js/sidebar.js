@@ -256,6 +256,15 @@
       if (fArrow) fArrow.textContent = footerSectionCollapsed ? '▸' : '▾';
       if (fStatus) fStatus.textContent = currentUserState.isLoggedIn ? '☁️ Bağlı' : '💾 Yerel';
 
+      const poolSwitch = document.getElementById('sidebarPoolSwitch');
+      if (typeof syncDeviceDefaultFolderSelect === 'function') syncDeviceDefaultFolderSelect();
+      const poolMode = typeof getSidebarPoolMode === 'function' ? getSidebarPoolMode() : 'tree';
+      if (poolSwitch) {
+        poolSwitch.style.display = libraryView === 'all' ? 'grid' : 'none';
+        document.getElementById('sbPoolBtnTree')?.classList.toggle('active', poolMode === 'tree');
+        document.getElementById('sbPoolBtnPool')?.classList.toggle('active', poolMode === 'pool');
+      }
+
       if (libraryView === 'pinned') {
         tree.innerHTML = sortItems(pinnedNotes).map(n => `
           <div class="note-item ${n.id === db.activeNoteId ? 'active' : ''}" data-inline-note="${n.id}"
@@ -265,6 +274,7 @@
             <button class="mini-icon-btn" onclick="event.stopPropagation();toggleNotePin('${n.id}')" title="Sabitlemeyi Kaldır">✕</button>
           </div>
         `).join('') || `<div style="padding:10px;font-size:12px;color:var(--sidebar-muted);">Henüz sabitlenmiş not yok.</div>`;
+        if (typeof decorateConflictBadgesInSidebar === 'function') decorateConflictBadgesInSidebar();
         return;
       }
 
@@ -308,11 +318,55 @@
           `;
         });
         tree.innerHTML = html;
+        if (typeof decorateConflictBadgesInSidebar === 'function') decorateConflictBadgesInSidebar();
         return;
       }
 
       ensureNotesHaveValidFolders();
+      if (poolMode === 'pool') {
+        const folderNameById = new Map((db.folders || []).map(f => [f.id, f.name || 'Genel']));
+        const flatNotes = sortItems(allPermanent);
+        tree.innerHTML = flatNotes.map(n => {
+          const folderName = folderNameById.get(n.folderId) || 'Genel';
+          return `
+            <div class="note-item note-item-pool ${n.id === db.activeNoteId ? 'active' : ''}"
+                 data-inline-note="${n.id}"
+                 ondblclick="event.stopPropagation();startInlineRename('note', '${n.id}')"
+                 onclick="selectNote('${n.id}')">
+              <div class="note-pool-main">
+                <span class="note-item-title sb-rename-label" title="Çift tıkla: doğrudan adlandır">${n.pinned ? '☆ ' : '📄 '}${escapeHtml(n.title || 'Adsız Not')}</span>
+                <span class="note-folder-badge" title="Klasör: ${escapeAttr(folderName)}">📁 ${escapeHtml(folderName)}</span>
+              </div>
+              <div class="sb-item-menu-wrap" onclick="event.stopPropagation()">
+                <button class="mini-icon-btn" onclick="toggleSidebarItemMenu(event, 'p_${n.id}')" title="Not İşlemleri">•••</button>
+                <div class="sb-dropdown-menu" id="sbMenu_p_${n.id}">
+                  <button class="dropdown-menu-item" onclick="closeAllSidebarMenus();startInlineRename('note', '${n.id}')">
+                    <span>✎</span><span>Yeniden Adlandır</span>
+                  </button>
+                  <button class="dropdown-menu-item" onclick="closeAllSidebarMenus();toggleNotePin('${n.id}')">
+                    <span>☆</span><span>${n.pinned ? 'Sabitlemeyi Kaldır' : 'Notu Sabitle'}</span>
+                  </button>
+                  <button class="dropdown-menu-item" onclick="closeAllSidebarMenus();touchMoveNote('${n.id}')">
+                    <span>⇄</span><span>Klasöre Taşı</span>
+                  </button>
+                  <button class="dropdown-menu-item" onclick="closeAllSidebarMenus();exportSpecificNoteHtml('${n.id}')">
+                    <span>📄</span><span>HTML İndir / Paylaş</span>
+                  </button>
+                  <div class="dropdown-sep"></div>
+                  <button class="dropdown-menu-item danger" onclick="closeAllSidebarMenus();deleteNote('${n.id}')">
+                    <span>🗑</span><span>Notu Sil</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('') || `<div style="padding:10px;font-size:12px;color:var(--sidebar-muted);">Ortak havuzda henüz not yok.</div>`;
+        if (typeof decorateConflictBadgesInSidebar === 'function') decorateConflictBadgesInSidebar();
+        return;
+      }
+
       tree.innerHTML = renderFolderBranch(null);
+      if (typeof decorateConflictBadgesInSidebar === 'function') decorateConflictBadgesInSidebar();
     }
 
     let dragPayload = null;
@@ -784,6 +838,7 @@
           foldersDirty = true;
           saveDatabase(true);
           renderSidebar();
+          if (typeof syncDeviceDefaultFolderSelect === 'function') syncDeviceDefaultFolderSelect();
           refreshActiveCrumb();
           showLocalNotice(`"${target.name}" klasörü silindi.`);
         }
@@ -803,14 +858,18 @@
       if (curNote && curNote.isQuickPool && libraryView === 'quick') {
         return createNewNote(true);
       }
-      const targetFolder = activeFolderId || curNote?.folderId || db.folders[0]?.id || 'folder_general';
+      const deviceFolderId = typeof getDeviceDefaultFolderId === 'function' ? getDeviceDefaultFolderId() : '';
+      const targetFolder = deviceFolderId || activeFolderId || curNote?.folderId || db.folders[0]?.id || 'folder_general';
       return createNewNoteInFolder(targetFolder);
     }
 
     function createNewNote(isQuick = false, customTitle = '', customBlocks = null, explicitFolderId = null, opts = {}) {
       if (!opts?.skipUndo) pushUndo('all');
       const id = 'note_' + Date.now() + '_' + Math.floor(Math.random() * 100);
-      const targetFolderId = explicitFolderId || activeFolderId || getActiveNote()?.folderId || db.folders[0]?.id || 'folder_general';
+      const deviceFolderId = (!isQuick && !explicitFolderId && typeof getDeviceDefaultFolderId === 'function')
+        ? getDeviceDefaultFolderId()
+        : '';
+      const targetFolderId = explicitFolderId || deviceFolderId || activeFolderId || getActiveNote()?.folderId || db.folders[0]?.id || 'folder_general';
       const autoTitle = customTitle || (isQuick
         ? 'Hızlı Not · ' + new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
         : getNextAutoNoteTitle());

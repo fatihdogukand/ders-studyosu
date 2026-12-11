@@ -43,6 +43,27 @@ let syncDebounceTimer = null;
 let isMigratingLegacy = false;
 let hasInitialServerSnapshot = false;
 
+const POWER_PROFILE_STORAGE_KEY = 'sohbet_okulu_power_profile';
+const VALID_POWER_PROFILES = new Set(['saver', 'auto', 'active']);
+const AUTO_BG_PAUSE_MS = 45000;
+const AUTO_IDLE_PAUSE_MS = 10 * 60 * 1000;
+
+function readStoredPowerProfile() {
+  try {
+    const v = String(localStorage.getItem(POWER_PROFILE_STORAGE_KEY) || 'auto').trim();
+    return VALID_POWER_PROFILES.has(v) ? v : 'auto';
+  } catch (_) {
+    return 'auto';
+  }
+}
+
+let cloudPowerProfile = readStoredPowerProfile();
+let cloudPowerState = 'DETACHED'; // DETACHED | LIVE_SUBSCRIBED | PAUSED_POWER_SAVER | PAUSED_IDLE | ONE_SHOT_SYNCING
+let autoBgPauseTimer = null;
+let autoIdlePauseTimer = null;
+let isOneShotSyncing = false;
+let lastUserActivityTouch = 0;
+
 function isOwnerAccount() {
   return Boolean(currentUser && currentUser.uid === OWNER_ADMIN_UID);
 }
@@ -369,6 +390,7 @@ function recordLocalChangesToPendingQueue(localDb) {
   pendingSyncQueue.metaDirty = true;
   pendingSyncQueue.updatedAt = now;
   schedulePersistPendingSyncQueue();
+  notifyCloudPowerState();
 }
 
 function snapshotObservedStamps(localDb) {
@@ -380,11 +402,29 @@ function snapshotObservedStamps(localDb) {
   observedStampsInitialized = true;
 }
 
-window.getPendingSyncCount = () => (
-  (pendingSyncQueue.noteIds?.length || 0) +
-  (pendingSyncQueue.deletedNoteIds?.length || 0) +
-  (pendingSyncQueue.metaDirty ? 1 : 0)
-);
+window.getPendingSyncCount = () => {
+  const noteOps = (pendingSyncQueue.noteIds?.length || 0) + (pendingSyncQueue.deletedNoteIds?.length || 0);
+  if (noteOps > 0) return noteOps;
+  return pendingSyncQueue.metaDirty ? 1 : 0;
+};
+
+function getCloudPowerStateSnapshot() {
+  return {
+    profile: cloudPowerProfile,
+    state: cloudPowerState,
+    pendingCount: window.getPendingSyncCount(),
+    isSignedIn: Boolean(currentUser),
+    isOnline: navigator.onLine,
+    hasInitialServerSnapshot: Boolean(hasInitialServerSnapshot)
+  };
+}
+window.getCloudPowerState = getCloudPowerStateSnapshot;
+
+function notifyCloudPowerState() {
+  try {
+    window.onCloudPowerStateChange?.(getCloudPowerStateSnapshot());
+  } catch (_) {}
+}
 
 function initPendingSyncOnReady() {
   const start = async () => {
@@ -393,6 +433,7 @@ function initPendingSyncOnReady() {
       : window.getAppDb?.();
     await loadPendingSyncQueue();
     if (!observedStampsInitialized) snapshotObservedStamps(initialDb);
+    notifyCloudPowerState();
   };
   if (document.readyState === 'loading') {
     window.addEventListener('DOMContentLoaded', () => { start().catch(() => {}); }, { once: true });
@@ -658,7 +699,7 @@ window.signOutGoogle = logoutGoogle;
 
 function buildMetaPayload(localDb) {
   return {
-    version: localDb.version || '4.14.8',
+    version: localDb.version || '4.15.0',
     folders: Array.isArray(localDb.folders) ? localDb.folders : [],
     foldersUpdatedAt: Number(localDb.foldersUpdatedAt || localDb.updatedAt || 0),
     deletedFolderIds: (localDb.deletedFolderIds && typeof localDb.deletedFolderIds === 'object') ? localDb.deletedFolderIds : {},
@@ -695,102 +736,6 @@ async function migrateLegacyMainToPerNote(uid, legacyData) {
   }
 }
 
-onAuthStateChanged(auth, (user) => {
-  currentUser = user;
-  if (unsubDataCol) { unsubDataCol(); unsubDataCol = null; }
-  lastSyncedNoteHashes.clear();
-  lastCheckedNoteStamps.clear();
-  lastSyncedMetaHash = '';
-  hasInitialServerSnapshot = false;
-
-  window.setAuthUserUI?.(user);
-
-  if (!user) return;
-
-  const dataCol = collection(dbCloud, 'users', user.uid, 'data');
-
-  unsubDataCol = onSnapshot(dataCol, { includeMetadataChanges: true }, async (querySnap) => {
-    // Yerel IndexedDB yüklemesi bitmeden bulut birleştirmesi yapma (yarış durumu önlemi)
-    if (typeof window.waitForAppDbReady === 'function') {
-      await window.waitForAppDbReady();
-    }
-
-    const fromCache = Boolean(querySnap.metadata?.fromCache);
-    if (querySnap.metadata?.hasPendingWrites && hasInitialServerSnapshot) return;
-
-    if (querySnap.empty) {
-      // Önbellekten boş gelmişse sunucu cevabını bekle; yeni cihazın boş karşılama notunu asla buluta yazma!
-      if (fromCache) return;
-      hasInitialServerSnapshot = true;
-      const local = window.getAppDb?.();
-      if (local && !isSeedOnlyDb(local)) {
-        await window.syncToCloud?.(local, { immediate: true });
-      } else {
-        window.onCloudSyncStatus?.({
-          type: 'info',
-          message: 'Bu Google hesabında henüz bulut notu yok. PC veya diğer cihazınızdan Google ile giriş yapıp eşitleyin.'
-        });
-      }
-      return;
-    }
-
-    let metaDoc = null;
-    let legacyMainDoc = null;
-    const remoteNotesMap = new Map();
-
-    querySnap.forEach((docSnap) => {
-      const id = docSnap.id;
-      const data = docSnap.data();
-      if (id === 'meta') {
-        metaDoc = data;
-      } else if (id === 'main') {
-        legacyMainDoc = data;
-      } else if (id.startsWith('note_') && data && data.id) {
-        remoteNotesMap.set(data.id, data);
-        lastSyncedNoteHashes.set(data.id, fastHash(JSON.stringify(data)));
-      }
-    });
-
-    if (!fromCache) {
-      hasInitialServerSnapshot = true;
-    }
-
-    // İlk kez v4.5.0+ yapısına geçiliyorsa eski tek parça 'main' belgesini otomatik olarak not bazlı belgelere böl
-    if (!metaDoc && legacyMainDoc && Array.isArray(legacyMainDoc.notes)) {
-      const local = window.getAppDb?.() || {};
-      const preferRemote = isSeedOnlyDb(local) || (legacyMainDoc.updatedAt || 0) >= (local.updatedAt || 0);
-      const sourceDb = preferRemote ? legacyMainDoc : local;
-      isApplyingRemote = true;
-      window.setAppDb?.(sourceDb);
-      isApplyingRemote = false;
-      if (!fromCache) {
-        await migrateLegacyMainToPerNote(user.uid, sourceDb);
-      }
-      checkDailyDriveBackup(sourceDb);
-      return;
-    }
-
-    if (metaDoc) {
-      lastSyncedMetaHash = fastHash(JSON.stringify(metaDoc));
-    }
-
-    const local = window.getAppDb?.() || { folders: [], notes: [], settings: {} };
-    const localWasSeedOnly = isSeedOnlyDb(local);
-    const localNotesMap = new Map((local.notes || []).map(n => [n.id, n]));
-    const mergedDeletedNoteMap = mergeDeletedFoldersMap(local.deletedNoteIds, metaDoc?.deletedNoteIds);
-    let changed = false;
-
-    // Bulutta gerçek notlar varsa yeni cihazda oluşan geçici karşılama notunu temizle
-    const remoteHasRealNotes = [...remoteNotesMap.values()].some(n => !isSeedWelcomeNote(n) && !(mergedDeletedNoteMap[n.id] >= (n.updatedAt || 0)));
-    if (remoteHasRealNotes) {
-      for (const [lid, ln] of [...localNotesMap.entries()]) {
-        if (isSeedWelcomeNote(ln) && !remoteNotesMap.has(lid)) {
-          localNotesMap.delete(lid);
-          changed = true;
-        }
-      }
-    }
-
 function computeNoteContentSigCloud(note) {
   if (!note) return '';
   const blocks = Array.isArray(note.blocks) ? note.blocks : [];
@@ -802,159 +747,448 @@ function computeNoteContentSigCloud(note) {
   return fastHash(`${note.title || ''}|${note.progressBlockId || ''}|${blkSig}`);
 }
 
-    // 1. Uzaktan gelen yeni veya güncellenmiş notları birleştir (silinmiş notları ASLA diriltme!)
-    for (const [noteId, rNote] of remoteNotesMap.entries()) {
-      const delTs = Number(mergedDeletedNoteMap[noteId] || 0);
-      if (delTs && delTs >= Number(rNote.updatedAt || 0)) {
-        continue;
-      }
-      const lNote = localNotesMap.get(noteId);
-      const remoteUpdated = Number(rNote.updatedAt || 0);
-      if (!lNote) {
-        rNote.baseSyncedAt = remoteUpdated || Date.now();
-        localNotesMap.set(noteId, rNote);
-        changed = true;
-        continue;
-      }
-      const localSig = computeNoteContentSigCloud(lNote);
-      const remoteSig = computeNoteContentSigCloud(rNote);
-      const localUpdated = Number(lNote.updatedAt || 0);
-      const baseSynced = Number(lNote.baseSyncedAt || 0);
+async function applyRemoteCollectionSnapshot(user, querySnap, { fromCache = false, autoDrain = true } = {}) {
+  // Yerel IndexedDB yüklemesi bitmeden bulut birleştirmesi yapma (yarış durumu önlemi)
+  if (typeof window.waitForAppDbReady === 'function') {
+    await window.waitForAppDbReady();
+  }
 
-      if (localSig === remoteSig) {
-        const nextBase = Math.max(baseSynced, remoteUpdated);
-        if (lNote.conflictRemote || Number(lNote.baseSyncedAt || 0) !== nextBase || remoteUpdated > localUpdated) {
-          const mergedClean = remoteUpdated > localUpdated ? { ...rNote } : { ...lNote };
-          delete mergedClean.conflictRemote;
-          mergedClean.baseSyncedAt = nextBase || Date.now();
-          localNotesMap.set(noteId, mergedClean);
-          changed = true;
-        }
-        continue;
+  if (querySnap.empty) {
+    // Önbellekten boş gelmişse sunucu cevabını bekle; yeni cihazın boş karşılama notunu asla buluta yazma!
+    if (fromCache) return { empty: true, skippedCache: true };
+    hasInitialServerSnapshot = true;
+    const local = window.getAppDb?.();
+    if (autoDrain) {
+      if (local && !isSeedOnlyDb(local)) {
+        await window.syncToCloud?.(local, { immediate: true });
+      } else {
+        window.onCloudSyncStatus?.({
+          type: 'info',
+          message: 'Bu Google hesabında henüz bulut notu yok. PC veya diğer cihazınızdan Google ile giriş yapıp eşitleyin.'
+        });
       }
+    }
+    return { empty: true, serverConfirmed: true };
+  }
 
-      const inPending = pendingSyncQueue.noteIds.includes(noteId);
-      const hasUnsyncedLocal = inPending || (baseSynced > 0 && localUpdated > baseSynced);
-      const remoteChangedSinceBase = baseSynced > 0
-        ? (remoteUpdated > baseSynced)
-        : (remoteUpdated > 0 && localUpdated > 0 && inPending && Math.abs(remoteUpdated - localUpdated) > 1000);
+  let metaDoc = null;
+  let legacyMainDoc = null;
+  const remoteNotesMap = new Map();
 
-      if (hasUnsyncedLocal && remoteChangedSinceBase) {
-        const remoteSnap = {
-          title: rNote.title || 'Adsız Not',
-          blocks: Array.isArray(rNote.blocks) ? rNote.blocks : [],
-          updatedAt: remoteUpdated || Date.now(),
-          lastDevice: rNote.lastDevice || 'Diğer Cihaz',
-          progressBlockId: rNote.progressBlockId || '',
-          progressRatio: Number(rNote.progressRatio || 0),
-          folderId: rNote.folderId || lNote.folderId || ''
-        };
-        const prevConflictTs = Number(lNote.conflictRemote?.updatedAt || 0);
-        if (!lNote.conflictRemote || prevConflictTs !== remoteSnap.updatedAt) {
-          lNote.conflictRemote = remoteSnap;
-          localNotesMap.set(noteId, lNote);
-          changed = true;
-        }
-      } else if (remoteUpdated > localUpdated && !lNote.conflictRemote) {
-        rNote.baseSyncedAt = remoteUpdated || Date.now();
-        localNotesMap.set(noteId, rNote);
+  querySnap.forEach((docSnap) => {
+    const id = docSnap.id;
+    const data = docSnap.data();
+    if (id === 'meta') {
+      metaDoc = data;
+    } else if (id === 'main') {
+      legacyMainDoc = data;
+    } else if (id.startsWith('note_') && data && data.id) {
+      remoteNotesMap.set(data.id, data);
+      lastSyncedNoteHashes.set(data.id, fastHash(JSON.stringify(data)));
+    }
+  });
+
+  if (!fromCache) {
+    hasInitialServerSnapshot = true;
+  }
+
+  // İlk kez v4.5.0+ yapısına geçiliyorsa eski tek parça 'main' belgesini otomatik olarak not bazlı belgelere böl
+  if (!metaDoc && legacyMainDoc && Array.isArray(legacyMainDoc.notes)) {
+    const local = window.getAppDb?.() || {};
+    const preferRemote = isSeedOnlyDb(local) || (legacyMainDoc.updatedAt || 0) >= (local.updatedAt || 0);
+    const sourceDb = preferRemote ? legacyMainDoc : local;
+    isApplyingRemote = true;
+    window.setAppDb?.(sourceDb);
+    isApplyingRemote = false;
+    if (!fromCache) {
+      await migrateLegacyMainToPerNote(user.uid, sourceDb);
+    }
+    checkDailyDriveBackup(sourceDb);
+    return { changed: true, legacyMigrated: true, serverConfirmed: !fromCache };
+  }
+
+  if (metaDoc) {
+    lastSyncedMetaHash = fastHash(JSON.stringify(metaDoc));
+  }
+
+  const local = window.getAppDb?.() || { folders: [], notes: [], settings: {} };
+  const localWasSeedOnly = isSeedOnlyDb(local);
+  const localNotesMap = new Map((local.notes || []).map(n => [n.id, n]));
+  const mergedDeletedNoteMap = mergeDeletedFoldersMap(local.deletedNoteIds, metaDoc?.deletedNoteIds);
+  let changed = false;
+
+  // Bulutta gerçek notlar varsa yeni cihazda oluşan geçici karşılama notunu temizle
+  const remoteHasRealNotes = [...remoteNotesMap.values()].some(n => !isSeedWelcomeNote(n) && !(mergedDeletedNoteMap[n.id] >= (n.updatedAt || 0)));
+  if (remoteHasRealNotes) {
+    for (const [lid, ln] of [...localNotesMap.entries()]) {
+      if (isSeedWelcomeNote(ln) && !remoteNotesMap.has(lid)) {
+        localNotesMap.delete(lid);
         changed = true;
       }
     }
+  }
 
-    // 2. Silinmiş notları yerelden de temizle
-    for (const [delId, delTs] of Object.entries(mergedDeletedNoteMap)) {
-      const lNote = localNotesMap.get(delId);
-      if (lNote && Number(delTs) >= Number(lNote.updatedAt || lNote.createdAt || 0)) {
-        localNotesMap.delete(delId);
+  // 1. Uzaktan gelen yeni veya güncellenmiş notları birleştir (silinmiş notları ASLA diriltme!)
+  for (const [noteId, rNote] of remoteNotesMap.entries()) {
+    const delTs = Number(mergedDeletedNoteMap[noteId] || 0);
+    if (delTs && delTs >= Number(rNote.updatedAt || 0)) {
+      continue;
+    }
+    const lNote = localNotesMap.get(noteId);
+    const remoteUpdated = Number(rNote.updatedAt || 0);
+    if (!lNote) {
+      rNote.baseSyncedAt = remoteUpdated || Date.now();
+      localNotesMap.set(noteId, rNote);
+      changed = true;
+      continue;
+    }
+    const localSig = computeNoteContentSigCloud(lNote);
+    const remoteSig = computeNoteContentSigCloud(rNote);
+    const localUpdated = Number(lNote.updatedAt || 0);
+    const baseSynced = Number(lNote.baseSyncedAt || 0);
+
+    if (localSig === remoteSig) {
+      const nextBase = Math.max(baseSynced, remoteUpdated);
+      if (lNote.conflictRemote || Number(lNote.baseSyncedAt || 0) !== nextBase || remoteUpdated > localUpdated) {
+        const mergedClean = remoteUpdated > localUpdated ? { ...rNote } : { ...lNote };
+        delete mergedClean.conflictRemote;
+        mergedClean.baseSyncedAt = nextBase || Date.now();
+        localNotesMap.set(noteId, mergedClean);
         changed = true;
       }
-    }
-    if (metaDoc && Array.isArray(metaDoc.noteIds) && remoteHasRealNotes && (metaDoc.updatedAt || 0) > (local.updatedAt || 0)) {
-      const validIds = new Set(metaDoc.noteIds);
-      for (const localId of [...localNotesMap.keys()]) {
-        const lNote = localNotesMap.get(localId);
-        const lTime = lNote?.updatedAt || lNote?.createdAt || 0;
-        if (!remoteNotesMap.has(localId) && !validIds.has(localId) && lTime <= (metaDoc.updatedAt || 0)) {
-          localNotesMap.delete(localId);
-          changed = true;
-        }
-      }
+      continue;
     }
 
-    // 3. Klasör ağacı, sıra, silme ve ayar güncellemelerini zaman damgasına göre birleştir
-    const mergedDb = { ...local, deletedNoteIds: mergedDeletedNoteMap };
-    const remoteMetaTs = Number(metaDoc?.updatedAt || 0);
-    const localTs = Number(local?.updatedAt || 0);
-    const remoteFoldersTs = Number(metaDoc?.foldersUpdatedAt || metaDoc?.updatedAt || 0);
-    const localFoldersTs = Number(local?.foldersUpdatedAt || local?.updatedAt || 0);
-    const shouldApplyMeta = Boolean(metaDoc && (localWasSeedOnly || remoteMetaTs > localTs));
-    const shouldApplyFolders = Boolean(metaDoc && (localWasSeedOnly || remoteFoldersTs > localFoldersTs));
-    const hasPlaceholderLocally = (local.folders || []).some(f => isPlaceholderFolderName(f?.name));
-    const allCurrentNotes = [...localNotesMap.values()];
-    const mergedDeletedMap = mergeDeletedFoldersMap(local.deletedFolderIds, metaDoc?.deletedFolderIds);
+    const inPending = pendingSyncQueue.noteIds.includes(noteId);
+    const hasUnsyncedLocal = inPending || (baseSynced > 0 && localUpdated > baseSynced);
+    const remoteChangedSinceBase = baseSynced > 0
+      ? (remoteUpdated > baseSynced)
+      : (remoteUpdated > 0 && localUpdated > 0 && inPending && Math.abs(remoteUpdated - localUpdated) > 1000);
 
-    const reconciled = reconcileFolders({
-      localFolders: local.folders,
-      remoteFolders: Array.isArray(metaDoc?.folders) ? metaDoc.folders : [],
-      legacyFolders: legacyMainDoc?.folders,
-      notes: allCurrentNotes,
-      localFoldersTs,
-      remoteFoldersTs,
-      deletedFolderIds: mergedDeletedMap,
-      localWasSeedOnly
-    });
-
-    if (shouldApplyMeta || shouldApplyFolders || (hasPlaceholderLocally && reconciled.folders.length > 0)) {
-      if (reconciled.folders.length > 0) mergedDb.folders = reconciled.folders;
-      mergedDb.deletedFolderIds = reconciled.deletedFolderIds;
-      if (shouldApplyFolders) {
-        mergedDb.foldersUpdatedAt = Math.max(remoteFoldersTs, localFoldersTs);
+    if (hasUnsyncedLocal && remoteChangedSinceBase) {
+      const remoteSnap = {
+        title: rNote.title || 'Adsız Not',
+        blocks: Array.isArray(rNote.blocks) ? rNote.blocks : [],
+        updatedAt: remoteUpdated || Date.now(),
+        lastDevice: rNote.lastDevice || 'Diğer Cihaz',
+        progressBlockId: rNote.progressBlockId || '',
+        progressRatio: Number(rNote.progressRatio || 0),
+        folderId: rNote.folderId || lNote.folderId || ''
+      };
+      const prevConflictTs = Number(lNote.conflictRemote?.updatedAt || 0);
+      if (!lNote.conflictRemote || prevConflictTs !== remoteSnap.updatedAt) {
+        lNote.conflictRemote = remoteSnap;
+        localNotesMap.set(noteId, lNote);
+        changed = true;
       }
-      if (shouldApplyMeta) {
-        if (metaDoc.settings) mergedDb.settings = { ...local.settings, ...metaDoc.settings };
-        // Başka cihazda farklı not açıldı diye yerel cihazdaki açık notu zorla değiştirme (yalnızca geçersiz veya başlangıç notuysa geç)
-        if (metaDoc.activeNoteId && localNotesMap.has(metaDoc.activeNoteId) && (localWasSeedOnly || !local.activeNoteId || !localNotesMap.has(local.activeNoteId))) {
-          mergedDb.activeNoteId = metaDoc.activeNoteId;
-        }
-        mergedDb.updatedAt = Math.max(remoteMetaTs, localTs, Date.now());
-      }
+    } else if (remoteUpdated > localUpdated && !lNote.conflictRemote) {
+      rNote.baseSyncedAt = remoteUpdated || Date.now();
+      localNotesMap.set(noteId, rNote);
       changed = true;
     }
+  }
 
-    if (changed) {
-      const orderedNotes = [];
-      const seen = new Set();
-      if (metaDoc && Array.isArray(metaDoc.noteIds)) {
-        for (const id of metaDoc.noteIds) {
-          if (localNotesMap.has(id)) {
-            orderedNotes.push(localNotesMap.get(id));
-            seen.add(id);
-          }
+  // 2. Silinmiş notları yerelden de temizle
+  for (const [delId, delTs] of Object.entries(mergedDeletedNoteMap)) {
+    const lNote = localNotesMap.get(delId);
+    if (lNote && Number(delTs) >= Number(lNote.updatedAt || lNote.createdAt || 0)) {
+      localNotesMap.delete(delId);
+      changed = true;
+    }
+  }
+  if (metaDoc && Array.isArray(metaDoc.noteIds) && remoteHasRealNotes && (metaDoc.updatedAt || 0) > (local.updatedAt || 0)) {
+    const validIds = new Set(metaDoc.noteIds);
+    for (const localId of [...localNotesMap.keys()]) {
+      const lNote = localNotesMap.get(localId);
+      const lTime = lNote?.updatedAt || lNote?.createdAt || 0;
+      if (!remoteNotesMap.has(localId) && !validIds.has(localId) && lTime <= (metaDoc.updatedAt || 0)) {
+        localNotesMap.delete(localId);
+        changed = true;
+      }
+    }
+  }
+
+  // 3. Klasör ağacı, sıra, silme ve ayar güncellemelerini zaman damgasına göre birleştir
+  const mergedDb = { ...local, deletedNoteIds: mergedDeletedNoteMap };
+  const remoteMetaTs = Number(metaDoc?.updatedAt || 0);
+  const localTs = Number(local?.updatedAt || 0);
+  const remoteFoldersTs = Number(metaDoc?.foldersUpdatedAt || metaDoc?.updatedAt || 0);
+  const localFoldersTs = Number(local?.foldersUpdatedAt || local?.updatedAt || 0);
+  const shouldApplyMeta = Boolean(metaDoc && (localWasSeedOnly || remoteMetaTs > localTs));
+  const shouldApplyFolders = Boolean(metaDoc && (localWasSeedOnly || remoteFoldersTs > localFoldersTs));
+  const hasPlaceholderLocally = (local.folders || []).some(f => isPlaceholderFolderName(f?.name));
+  const allCurrentNotes = [...localNotesMap.values()];
+  const mergedDeletedMap = mergeDeletedFoldersMap(local.deletedFolderIds, metaDoc?.deletedFolderIds);
+
+  const reconciled = reconcileFolders({
+    localFolders: local.folders,
+    remoteFolders: Array.isArray(metaDoc?.folders) ? metaDoc.folders : [],
+    legacyFolders: legacyMainDoc?.folders,
+    notes: allCurrentNotes,
+    localFoldersTs,
+    remoteFoldersTs,
+    deletedFolderIds: mergedDeletedMap,
+    localWasSeedOnly
+  });
+
+  if (shouldApplyMeta || shouldApplyFolders || (hasPlaceholderLocally && reconciled.folders.length > 0)) {
+    if (reconciled.folders.length > 0) mergedDb.folders = reconciled.folders;
+    mergedDb.deletedFolderIds = reconciled.deletedFolderIds;
+    if (shouldApplyFolders) {
+      mergedDb.foldersUpdatedAt = Math.max(remoteFoldersTs, localFoldersTs);
+    }
+    if (shouldApplyMeta) {
+      if (metaDoc.settings) mergedDb.settings = { ...local.settings, ...metaDoc.settings };
+      // Başka cihazda farklı not açıldı diye yerel cihazdaki açık notu zorla değiştirme (yalnızca geçersiz veya başlangıç notuysa geç)
+      if (metaDoc.activeNoteId && localNotesMap.has(metaDoc.activeNoteId) && (localWasSeedOnly || !local.activeNoteId || !localNotesMap.has(local.activeNoteId))) {
+        mergedDb.activeNoteId = metaDoc.activeNoteId;
+      }
+      mergedDb.updatedAt = Math.max(remoteMetaTs, localTs, Date.now());
+    }
+    changed = true;
+  }
+
+  if (changed) {
+    const orderedNotes = [];
+    const seen = new Set();
+    if (metaDoc && Array.isArray(metaDoc.noteIds)) {
+      for (const id of metaDoc.noteIds) {
+        if (localNotesMap.has(id)) {
+          orderedNotes.push(localNotesMap.get(id));
+          seen.add(id);
         }
       }
-      for (const [id, n] of localNotesMap.entries()) {
-        if (!seen.has(id)) orderedNotes.push(n);
-      }
-      mergedDb.notes = orderedNotes;
-
-      isApplyingRemote = true;
-      window.setAppDb?.(mergedDb);
-      isApplyingRemote = false;
-      snapshotObservedStamps(window.getAppDb?.() || mergedDb);
     }
-
-    // Uzaktan gelen notlardaki içerik-adresli görselleri arka planda indirip hydrate et
-    const currentDbAfterMerge = window.getAppDb?.() || mergedDb;
-    ensureLocalAssetsForNotes(user.uid, currentDbAfterMerge.notes || [], currentDbAfterMerge.activeNoteId).catch(() => {});
-
-    // Çevrimdışıyken biriken (tarayıcı kapanıp açılsa bile IDB'de saklanan) değişiklikleri sırayla gönder
-    if (!fromCache && navigator.onLine) {
-      drainPendingSyncQueue().catch(() => {});
+    for (const [id, n] of localNotesMap.entries()) {
+      if (!seen.has(id)) orderedNotes.push(n);
     }
+    mergedDb.notes = orderedNotes;
 
-    checkDailyDriveBackup(currentDbAfterMerge);
+    isApplyingRemote = true;
+    window.setAppDb?.(mergedDb);
+    isApplyingRemote = false;
+    snapshotObservedStamps(window.getAppDb?.() || mergedDb);
+  }
+
+  // Uzaktan gelen notlardaki içerik-adresli görselleri arka planda indirip hydrate et
+  const currentDbAfterMerge = window.getAppDb?.() || mergedDb;
+  ensureLocalAssetsForNotes(user.uid, currentDbAfterMerge.notes || [], currentDbAfterMerge.activeNoteId).catch(() => {});
+
+  // Çevrimdışıyken biriken (tarayıcı kapanıp açılsa bile IDB'de saklanan) değişiklikleri sırayla gönder
+  if (autoDrain && !fromCache && navigator.onLine) {
+    drainPendingSyncQueue().catch(() => {});
+  }
+
+  checkDailyDriveBackup(currentDbAfterMerge);
+  return { changed, remoteCount: remoteNotesMap.size, serverConfirmed: !fromCache };
+}
+
+function clearAutoPowerTimers() {
+  if (autoBgPauseTimer) { clearTimeout(autoBgPauseTimer); autoBgPauseTimer = null; }
+  if (autoIdlePauseTimer) { clearTimeout(autoIdlePauseTimer); autoIdlePauseTimer = null; }
+}
+
+function scheduleAutoIdleTimer() {
+  if (autoIdlePauseTimer) { clearTimeout(autoIdlePauseTimer); autoIdlePauseTimer = null; }
+  if (cloudPowerProfile !== 'auto' || !unsubDataCol || !navigator.onLine) return;
+  autoIdlePauseTimer = setTimeout(() => {
+    autoIdlePauseTimer = null;
+    if (cloudPowerProfile === 'auto' && unsubDataCol && !isOneShotSyncing) {
+      detachLiveListener('PAUSED_IDLE');
+    }
+  }, AUTO_IDLE_PAUSE_MS);
+}
+
+function detachLiveListener(nextState = 'DETACHED') {
+  clearAutoPowerTimers();
+  if (syncDebounceTimer) { clearTimeout(syncDebounceTimer); syncDebounceTimer = null; }
+  if (unsubDataCol) {
+    try { unsubDataCol(); } catch (_) {}
+    unsubDataCol = null;
+  }
+  hasInitialServerSnapshot = false;
+  cloudPowerState = nextState;
+  notifyCloudPowerState();
+}
+
+function attachLiveListener() {
+  if (!currentUser) {
+    detachLiveListener('DETACHED');
+    return;
+  }
+  if (cloudPowerProfile === 'saver') {
+    detachLiveListener('PAUSED_POWER_SAVER');
+    return;
+  }
+  if (!navigator.onLine) {
+    if (!unsubDataCol) {
+      hasInitialServerSnapshot = false;
+      cloudPowerState = 'PAUSED_IDLE';
+      clearAutoPowerTimers();
+      notifyCloudPowerState();
+    }
+    return;
+  }
+  if (unsubDataCol) {
+    cloudPowerState = 'LIVE_SUBSCRIBED';
+    scheduleAutoIdleTimer();
+    notifyCloudPowerState();
+    return;
+  }
+
+  const user = currentUser;
+  const dataCol = collection(dbCloud, 'users', user.uid, 'data');
+  hasInitialServerSnapshot = false;
+  cloudPowerState = 'LIVE_SUBSCRIBED';
+
+  unsubDataCol = onSnapshot(dataCol, { includeMetadataChanges: true }, async (querySnap) => {
+    const fromCache = Boolean(querySnap.metadata?.fromCache);
+    if (querySnap.metadata?.hasPendingWrites && hasInitialServerSnapshot) return;
+    await applyRemoteCollectionSnapshot(user, querySnap, { fromCache, autoDrain: true });
+    notifyCloudPowerState();
   });
+
+  scheduleAutoIdleTimer();
+  notifyCloudPowerState();
+}
+
+function setCloudPowerProfile(profile) {
+  const next = VALID_POWER_PROFILES.has(String(profile || '').trim())
+    ? String(profile).trim()
+    : 'auto';
+  cloudPowerProfile = next;
+  try { localStorage.setItem(POWER_PROFILE_STORAGE_KEY, next); } catch (_) {}
+
+  if (!currentUser) {
+    detachLiveListener('DETACHED');
+    return getCloudPowerStateSnapshot();
+  }
+  if (next === 'saver') {
+    detachLiveListener('PAUSED_POWER_SAVER');
+  } else {
+    clearAutoPowerTimers();
+    if (navigator.onLine) {
+      attachLiveListener();
+    } else {
+      cloudPowerState = 'PAUSED_IDLE';
+      notifyCloudPowerState();
+    }
+  }
+  return getCloudPowerStateSnapshot();
+}
+window.setCloudPowerProfile = setCloudPowerProfile;
+
+async function syncOnceFromServer() {
+  if (!currentUser) {
+    notifyCloudUI('Önce Google hesabınızla giriş yapın.');
+    return { ok: false, reason: 'no_user' };
+  }
+  if (!navigator.onLine) {
+    notifyCloudUI('Çevrimdışısınız; değişiklikler yerel kuyrukta güvenle saklanıyor.');
+    notifyCloudPowerState();
+    return { ok: false, reason: 'offline' };
+  }
+  if (isOneShotSyncing) {
+    return { ok: false, reason: 'busy' };
+  }
+
+  isOneShotSyncing = true;
+  clearAutoPowerTimers();
+  if (syncDebounceTimer) { clearTimeout(syncDebounceTimer); syncDebounceTimer = null; }
+  cloudPowerState = 'ONE_SHOT_SYNCING';
+  notifyCloudPowerState();
+
+  try {
+    const dataCol = collection(dbCloud, 'users', currentUser.uid, 'data');
+    const snap = await getDocsFromServer(dataCol);
+    await applyRemoteCollectionSnapshot(currentUser, snap, { fromCache: false, autoDrain: false });
+
+    // Sunucu doğrulaması tamamlandı -> geçici yazma kilidini aç, kuyruğu ve yerel değişiklikleri gönder
+    hasInitialServerSnapshot = true;
+    await drainPendingSyncQueue();
+    const latestLocal = window.getAppDb?.();
+    if (latestLocal) {
+      await flushCloudSync(latestLocal);
+    }
+    return { ok: true, pendingCount: window.getPendingSyncCount() };
+  } catch (err) {
+    console.warn('Tek seferlik bulut eşitleme hatası:', err);
+    notifyCloudUI('Bulut eşitleme tamamlanamadı: ' + (err?.message || err));
+    return { ok: false, error: err?.message || String(err) };
+  } finally {
+    isOneShotSyncing = false;
+    if (!currentUser) {
+      detachLiveListener('DETACHED');
+    } else if (cloudPowerProfile === 'saver') {
+      // Güç Tasarrufu kilit garantisi: push biter bitmez kilidi derhal geri kapat
+      hasInitialServerSnapshot = false;
+      cloudPowerState = 'PAUSED_POWER_SAVER';
+      notifyCloudPowerState();
+    } else if (!unsubDataCol && navigator.onLine) {
+      attachLiveListener();
+    } else {
+      cloudPowerState = unsubDataCol ? 'LIVE_SUBSCRIBED' : 'PAUSED_IDLE';
+      scheduleAutoIdleTimer();
+      notifyCloudPowerState();
+    }
+  }
+}
+window.syncOnceFromServer = syncOnceFromServer;
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    if (cloudPowerProfile === 'auto' && unsubDataCol && !isOneShotSyncing) {
+      if (autoBgPauseTimer) clearTimeout(autoBgPauseTimer);
+      autoBgPauseTimer = setTimeout(() => {
+        autoBgPauseTimer = null;
+        if (document.visibilityState === 'hidden' && cloudPowerProfile === 'auto' && !isOneShotSyncing) {
+          detachLiveListener('PAUSED_IDLE');
+        }
+      }, AUTO_BG_PAUSE_MS);
+    }
+  } else {
+    if (autoBgPauseTimer) { clearTimeout(autoBgPauseTimer); autoBgPauseTimer = null; }
+    if (cloudPowerProfile === 'auto' && currentUser && navigator.onLine && !unsubDataCol && !isOneShotSyncing) {
+      attachLiveListener();
+    } else if (cloudPowerProfile === 'auto' && unsubDataCol) {
+      scheduleAutoIdleTimer();
+    }
+  }
+});
+
+function handleAutoModeUserActivity() {
+  const now = Date.now();
+  if (now - lastUserActivityTouch < 15000) return;
+  lastUserActivityTouch = now;
+  if (cloudPowerProfile !== 'auto' || !currentUser || !navigator.onLine || isOneShotSyncing) return;
+  if (cloudPowerState === 'PAUSED_IDLE' && !unsubDataCol && document.visibilityState === 'visible') {
+    attachLiveListener();
+  } else if (unsubDataCol) {
+    scheduleAutoIdleTimer();
+  }
+}
+window.addEventListener('pointerdown', handleAutoModeUserActivity, { passive: true });
+window.addEventListener('keydown', handleAutoModeUserActivity, { passive: true });
+
+onAuthStateChanged(auth, (user) => {
+  currentUser = user;
+  detachLiveListener('DETACHED');
+  lastSyncedNoteHashes.clear();
+  lastCheckedNoteStamps.clear();
+  lastSyncedMetaHash = '';
+  hasInitialServerSnapshot = false;
+
+  window.setAuthUserUI?.(user);
+
+  if (!user) return;
+
+  cloudPowerProfile = readStoredPowerProfile();
+  if (cloudPowerProfile === 'saver') {
+    cloudPowerState = 'PAUSED_POWER_SAVER';
+    notifyCloudPowerState();
+    return;
+  }
+  attachLiveListener();
 });
 
 async function syncSingleNoteToCloud(dataCol, uid, note, localDb) {
@@ -1062,14 +1296,29 @@ async function drainPendingSyncQueue() {
     await persistPendingSyncQueueNow();
   } finally {
     isDrainingPendingQueue = false;
+    notifyCloudPowerState();
   }
 }
 window.flushPendingSyncQueue = drainPendingSyncQueue;
 
 window.addEventListener('online', () => {
+  notifyCloudPowerState();
+  if (!currentUser) return;
+  if (cloudPowerProfile === 'saver') return;
   setTimeout(() => {
-    drainPendingSyncQueue().catch(() => {});
+    if (!navigator.onLine || !currentUser || cloudPowerProfile === 'saver') return;
+    if (!unsubDataCol) {
+      attachLiveListener();
+    } else {
+      drainPendingSyncQueue().catch(() => {});
+    }
   }, 800);
+});
+
+window.addEventListener('offline', () => {
+  clearAutoPowerTimers();
+  if (syncDebounceTimer) { clearTimeout(syncDebounceTimer); syncDebounceTimer = null; }
+  notifyCloudPowerState();
 });
 
 async function flushCloudSync(localDb) {
@@ -1126,15 +1375,26 @@ async function flushCloudSync(localDb) {
     }
     pendingSyncQueue.metaDirty = false;
     await persistPendingSyncQueueNow();
+    notifyCloudPowerState();
   } catch (e) {
     console.warn('Offline kuyruğunda bekliyor:', e);
     await persistPendingSyncQueueNow();
+    notifyCloudPowerState();
   }
 }
 
 window.syncToCloud = (localDb, opts = {}) => {
   if (isApplyingRemote || !localDb) return;
   recordLocalChangesToPendingQueue(localDb);
+  if (cloudPowerProfile === 'saver') {
+    if (opts && opts.immediate) persistPendingSyncQueueNow();
+    notifyCloudPowerState();
+    return;
+  }
+  if (cloudPowerProfile === 'auto' && cloudPowerState === 'PAUSED_IDLE' && currentUser && navigator.onLine && !unsubDataCol && !isOneShotSyncing) {
+    attachLiveListener();
+    return;
+  }
   if (!navigator.onLine || !currentUser || !hasInitialServerSnapshot) {
     if (opts && opts.immediate) persistPendingSyncQueueNow();
     return;
@@ -1144,7 +1404,8 @@ window.syncToCloud = (localDb, opts = {}) => {
     return flushCloudSync(localDb);
   }
   if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
-  syncDebounceTimer = setTimeout(() => flushCloudSync(localDb), 1000);
+  const delayMs = (cloudPowerProfile === 'auto' && window.__soInkActive === true) ? 5000 : 1000;
+  syncDebounceTimer = setTimeout(() => flushCloudSync(localDb), delayMs);
 };
 
 window.recoverCloudNotes = async () => {
@@ -1370,9 +1631,10 @@ window.deleteCloudSnapshot = async (snapId) => {
 
 window.deleteCloudNoteImmediately = async (note) => {
   if (!note || !note.id) return false;
-  if (!currentUser || !navigator.onLine) {
+  if (!currentUser || !navigator.onLine || cloudPowerProfile === 'saver' || !hasInitialServerSnapshot) {
     enqueuePendingDeletedNoteId(note.id);
     await persistPendingSyncQueueNow();
+    notifyCloudPowerState();
     return false;
   }
   try {
@@ -1568,7 +1830,7 @@ window.submitFeedbackReport = async ({ category = 'bug', title = '', message = '
     message: cleanMessage,
     status: 'open',
     createdAt: Date.now(),
-    appVersion: window.getAppDb?.()?.version || '4.14.8',
+    appVersion: window.getAppDb?.()?.version || '4.15.0',
     viewport: `${window.innerWidth || 0}x${window.innerHeight || 0}`,
     userAgentShort: getShortUserAgent(),
     senderEmail: currentUser?.email || 'anonim'
