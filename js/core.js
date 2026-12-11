@@ -1,5 +1,5 @@
     /* ==========================================================================
-       SOHBET OKULU v4.15.0 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
+       SOHBET OKULU v4.15.1 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
        ========================================================================== */
     const MOBILE_MAX_W = 720, TABLET_MAX_W = 1180;
     const DB_KEY = 'ders_studyosu_db_v1';
@@ -19,7 +19,7 @@
     const ROMANS = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.'];
 
     let db = {
-      version: '4.15.0',
+      version: '4.15.1',
       folders: [],
       deletedFolderIds: {},
       deletedNoteIds: {},
@@ -206,8 +206,16 @@
       return isMobileUI() || (db.settings?.viewportMode !== 'desktop' && (window.innerWidth <= TABLET_MAX_W || window.matchMedia('(pointer: coarse)').matches));
     }
 
+    let studioInkMode = false;
+
     function isReadMode() {
+      if (studioInkMode) return true;
       return isTouchDeviceClass() ? db.settings?.readModeTouch !== false : db.settings?.readModeDesktop === true;
+    }
+
+    function getStudioMode() {
+      if (studioInkMode) return 'ink';
+      return isReadMode() ? 'read' : 'text';
     }
 
     function isCardEditable(blockId) {
@@ -525,6 +533,30 @@
       return blobToDataUrl(row.blob);
     }
 
+    const INK_ASSET_MIME = 'application/vnd.sohbetokulu.ink+json';
+
+    async function storeJsonAsset(jsonOrObj) {
+      const str = typeof jsonOrObj === 'string' ? jsonOrObj : JSON.stringify(jsonOrObj || {});
+      const blob = new Blob([str], { type: INK_ASSET_MIME });
+      return storeAssetBlob(blob);
+    }
+
+    async function getJsonAsset(hash, { fetchCloud = true } = {}) {
+      if (!hash) return null;
+      let row = await getAssetRecord(hash);
+      if ((!row || !row.blob) && fetchCloud && typeof window.downloadCloudAssetIfMissing === 'function') {
+        await window.downloadCloudAssetIfMissing(hash).catch(() => false);
+        row = await getAssetRecord(hash);
+      }
+      if (!row || !row.blob) return null;
+      try {
+        const text = await row.blob.text();
+        return JSON.parse(text);
+      } catch (_) {
+        return null;
+      }
+    }
+
     function extractAssetHashesFromHtml(html) {
       const out = new Set();
       if (!html || typeof html !== 'string' || html.indexOf('data-asset') === -1) return out;
@@ -560,7 +592,8 @@
     }
 
     function dehydrateAssetsInHtml(html) {
-      if (!html || typeof html !== 'string' || html.indexOf('data-asset') === -1) return html || '';
+      if (!html || typeof html !== 'string') return html || '';
+      if (html.indexOf('data-asset') === -1 && html.indexOf('so-ink-') === -1) return html;
       const doc = new DOMParser().parseFromString(html, 'text/html');
       doc.querySelectorAll('img[data-asset]').forEach((img) => {
         const hash = img.getAttribute('data-asset');
@@ -569,23 +602,33 @@
           img.removeAttribute('src');
         }
       });
+      doc.querySelectorAll('.so-ink-block, .so-ink-overlay').forEach((ink) => {
+        ink.innerHTML = '';
+        ink.removeAttribute('data-hydrated-hash');
+        ink.classList.remove('ink-focused');
+        ink.setAttribute('contenteditable', 'false');
+      });
       return doc.body.innerHTML;
     }
 
     async function hydrateAssetsInElement(rootEl) {
       if (!rootEl) return;
       const imgs = rootEl.querySelectorAll('img[data-asset]');
-      if (!imgs.length) return;
-      await Promise.all([...imgs].map(async (img) => {
-        const hash = img.getAttribute('data-asset');
-        if (!hash) return;
-        const curSrc = img.getAttribute('src') || '';
-        if (curSrc && (curSrc.startsWith('blob:') || curSrc.startsWith('data:image/'))) return;
-        const url = await getAssetObjectUrl(hash, { fetchCloud: true });
-        if (url && img.getAttribute('src') !== url) {
-          img.setAttribute('src', url);
-        }
-      }));
+      if (imgs.length) {
+        await Promise.all([...imgs].map(async (img) => {
+          const hash = img.getAttribute('data-asset');
+          if (!hash) return;
+          const curSrc = img.getAttribute('src') || '';
+          if (curSrc && (curSrc.startsWith('blob:') || curSrc.startsWith('data:image/'))) return;
+          const url = await getAssetObjectUrl(hash, { fetchCloud: true });
+          if (url && img.getAttribute('src') !== url) {
+            img.setAttribute('src', url);
+          }
+        }));
+      }
+      if (rootEl.querySelector('.so-ink-block, .so-ink-overlay')) {
+        await window.soInk?.hydrateElement?.(rootEl);
+      }
     }
 
     async function hydrateAssetHashInDom(hash) {
@@ -593,53 +636,112 @@
       const safeHash = String(hash).replace(/[^a-zA-Z0-9_-]/g, '');
       if (!safeHash) return;
       const imgs = document.querySelectorAll(`img[data-asset="${safeHash}"]`);
-      if (!imgs.length) return;
-      const url = await getAssetObjectUrl(safeHash, { fetchCloud: false });
-      if (!url) return;
-      imgs.forEach((img) => {
-        if (img.getAttribute('src') !== url) img.setAttribute('src', url);
-      });
+      if (imgs.length) {
+        const url = await getAssetObjectUrl(safeHash, { fetchCloud: false });
+        if (url) {
+          imgs.forEach((img) => {
+            if (img.getAttribute('src') !== url) img.setAttribute('src', url);
+          });
+        }
+      }
+      if (document.querySelector(`.so-ink-block[data-asset="${safeHash}"], .so-ink-overlay[data-asset="${safeHash}"]`)) {
+        await window.soInk?.hydrateHash?.(safeHash);
+      }
     }
 
-    async function inlineAssetsInHtml(html) {
+    async function inlineAssetsInHtml(html, opts = {}) {
       if (!html || typeof html !== 'string' || html.indexOf('data-asset') === -1) return html || '';
       const doc = new DOMParser().parseFromString(html, 'text/html');
       const imgs = [...doc.querySelectorAll('img[data-asset]')];
-      if (!imgs.length) return html;
-      await Promise.all(imgs.map(async (img) => {
-        const hash = img.getAttribute('data-asset');
-        if (!hash) return;
-        const curSrc = img.getAttribute('src') || '';
-        if (curSrc.startsWith('data:image/')) return;
-        const dataUrl = await getAssetDataUrl(hash, { fetchCloud: true });
-        if (dataUrl) {
-          img.setAttribute('src', dataUrl);
-        }
-      }));
+      const inks = [...doc.querySelectorAll('.so-ink-block[data-asset], .so-ink-overlay[data-asset]')];
+      if (!imgs.length && !inks.length) return html;
+      await Promise.all([
+        ...imgs.map(async (img) => {
+          const hash = img.getAttribute('data-asset');
+          if (!hash) return;
+          const curSrc = img.getAttribute('src') || '';
+          if (curSrc.startsWith('data:image/')) return;
+          const dataUrl = await getAssetDataUrl(hash, { fetchCloud: true });
+          if (dataUrl) {
+            img.setAttribute('src', dataUrl);
+          }
+        }),
+        ...inks.map(async (ink) => {
+          const hash = ink.getAttribute('data-asset');
+          if (!hash) return;
+          if (opts.renderInkSvg && typeof window.soInk?.renderDocToSvgString === 'function') {
+            const inkDoc = await getJsonAsset(hash, { fetchCloud: true });
+            if (inkDoc && Array.isArray(inkDoc.items)) {
+              const isOv = ink.classList.contains('so-ink-overlay');
+              const inkId = ink.getAttribute('data-ink-id') || 'svg';
+              ink.innerHTML = `<div class="so-ink-stage${isOv ? ' so-ink-overlay-stage' : ''}" style="${isOv ? '' : `aspect-ratio:${inkDoc.w} / ${inkDoc.h};`}">${window.soInk.renderDocToSvgString(inkDoc, { inkId, isOverlay: isOv })}</div>`;
+            }
+          } else {
+            const dataUrl = await getAssetDataUrl(hash, { fetchCloud: true });
+            if (dataUrl) {
+              ink.setAttribute('data-ink-inline', dataUrl);
+            }
+          }
+        })
+      ]);
       return doc.body.innerHTML;
     }
 
-    async function inlineAssetsInNote(note) {
+    async function inlineAssetsInNote(note, opts = {}) {
       if (!note) return note;
       const copy = cloneNoteFast(note);
       for (const blk of (copy.blocks || [])) {
         if (!blk) continue;
-        if (blk.html && blk.html.includes('data-asset')) blk.html = await inlineAssetsInHtml(blk.html);
+        if (blk.html && blk.html.includes('data-asset')) blk.html = await inlineAssetsInHtml(blk.html, opts);
         if (Array.isArray(blk.premises)) {
           for (const pr of blk.premises) {
             if (!pr) continue;
-            if (pr.html && pr.html.includes('data-asset')) pr.html = await inlineAssetsInHtml(pr.html);
-            if (pr.mediaHtml && pr.mediaHtml.includes('data-asset')) pr.mediaHtml = await inlineAssetsInHtml(pr.mediaHtml);
+            if (pr.html && pr.html.includes('data-asset')) pr.html = await inlineAssetsInHtml(pr.html, opts);
+            if (pr.mediaHtml && pr.mediaHtml.includes('data-asset')) pr.mediaHtml = await inlineAssetsInHtml(pr.mediaHtml, opts);
           }
         }
         if (Array.isArray(blk.sideNotes)) {
           for (const sn of blk.sideNotes) {
             if (!sn) continue;
-            if (sn.html && sn.html.includes('data-asset')) sn.html = await inlineAssetsInHtml(sn.html);
+            if (sn.html && sn.html.includes('data-asset')) sn.html = await inlineAssetsInHtml(sn.html, opts);
           }
         }
       }
       return copy;
+    }
+
+    async function restoreInlinedInkAssetsInHtml(html) {
+      if (!html || typeof html !== 'string' || html.indexOf('data-ink-inline') === -1) return html || '';
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const nodes = [...doc.querySelectorAll('[data-ink-inline]')];
+      if (!nodes.length) return html;
+      for (const node of nodes) {
+        const dataUrl = node.getAttribute('data-ink-inline') || '';
+        if (dataUrl.startsWith('data:')) {
+          const hash = await storeAssetDataUrl(dataUrl).catch(() => '');
+          if (hash) node.setAttribute('data-asset', hash);
+        }
+        node.removeAttribute('data-ink-inline');
+        node.innerHTML = '';
+      }
+      return doc.body.innerHTML;
+    }
+
+    async function restoreInlinedInkAssetsInDb(database) {
+      if (!database || !Array.isArray(database.notes)) return;
+      for (const note of database.notes) {
+        for (const blk of (note?.blocks || [])) {
+          if (!blk) continue;
+          if (blk.html && blk.html.includes('data-ink-inline')) blk.html = await restoreInlinedInkAssetsInHtml(blk.html);
+          for (const pr of (blk.premises || [])) {
+            if (pr?.html && pr.html.includes('data-ink-inline')) pr.html = await restoreInlinedInkAssetsInHtml(pr.html);
+            if (pr?.mediaHtml && pr.mediaHtml.includes('data-ink-inline')) pr.mediaHtml = await restoreInlinedInkAssetsInHtml(pr.mediaHtml);
+          }
+          for (const sn of (blk.sideNotes || [])) {
+            if (sn?.html && sn.html.includes('data-ink-inline')) sn.html = await restoreInlinedInkAssetsInHtml(sn.html);
+          }
+        }
+      }
     }
 
     async function inlineAssetsInDb(database) {
@@ -733,6 +835,9 @@
       getAssetRecord,
       getAssetObjectUrl,
       getAssetDataUrl,
+      storeJsonAsset,
+      getJsonAsset,
+      restoreInlinedInkAssetsInDb,
       extractAssetHashesFromHtml,
       extractAssetHashesFromNote,
       dehydrateAssetsInHtml,
@@ -988,7 +1093,7 @@
 
       if (parsed) {
         db = {
-          version: '4.15.0',
+          version: '4.15.1',
           folders: Array.isArray(parsed.folders) ? parsed.folders : [],
           deletedFolderIds: (parsed.deletedFolderIds && typeof parsed.deletedFolderIds === 'object') ? parsed.deletedFolderIds : {},
           deletedNoteIds: (parsed.deletedNoteIds && typeof parsed.deletedNoteIds === 'object') ? parsed.deletedNoteIds : {},
@@ -1091,11 +1196,39 @@
         return (h >>> 0).toString(36) + '_' + blocks.length;
       }
 
+      function _maskInkAssetAttrs(str) {
+        if (!str || str.indexOf('so-ink-') === -1) return str || '';
+        return str.replace(/(<div\b[^>]*class="[^"]*so-ink-(?:block|overlay)[^"]*"[^>]*?)\sdata-asset="[^"]*"/gi, '$1')
+                  .replace(/(<div\b[^>]*class="[^"]*so-ink-(?:block|overlay)[^"]*"[^>]*?)\sdata-ink-[wh]="[^"]*"/gi, '$1');
+      }
+
+      function computeNoteNonInkSignature(note) {
+        if (!note) return '';
+        let h = 2166136261;
+        h = _hashSigStep(h, note.id || '');
+        h = _hashSigStep(h, note.title || '');
+        h = _hashSigStep(h, note.progressBlockId || '');
+        const blocks = Array.isArray(note.blocks) ? note.blocks : [];
+        h = _hashSigStep(h, blocks.length);
+        for (let i = 0; i < blocks.length; i++) {
+          const b = blocks[i] || {};
+          h = _hashSigStep(h, b.id || '');
+          h = _hashSigStep(h, _maskInkAssetAttrs(b.html || ''));
+          h = _hashSigStep(h, b.pin ? (typeof b.pin === 'string' ? b.pin : '1') : '');
+          h = _hashSigStep(h, b.passed ? '1' : '');
+          h = _hashSigStep(h, b.pageBreak ? '1' : '');
+          h = _hashSigStep(h, Array.isArray(b.premises) && b.premises.length ? _maskInkAssetAttrs(JSON.stringify(b.premises)) : '');
+          h = _hashSigStep(h, Array.isArray(b.sideNotes) && b.sideNotes.length ? _maskInkAssetAttrs(JSON.stringify(b.sideNotes)) : '');
+        }
+        return (h >>> 0).toString(36) + '_' + blocks.length;
+      }
+
       window.getAppDb = () => db;
       window.setAppDb = (remoteDb) => {
         if (remoteDb && Array.isArray(remoteDb.notes)) {
           const prevActiveNote = getActiveNote();
           const prevActiveSig = prevActiveNote ? computeNoteContentSignature(prevActiveNote) : '';
+          const prevNonInkSig = prevActiveNote ? computeNoteNonInkSignature(prevActiveNote) : '';
           const mergedSettings = { ...db.settings, ...(remoteDb.settings || {}) };
           const validFolders = Array.isArray(remoteDb.folders) && remoteDb.folders.length ? remoteDb.folders : db.folders;
           db = {
@@ -1115,6 +1248,7 @@
           saveDatabase(false);
           const nextActiveNote = getActiveNote();
           const nextActiveSig = nextActiveNote ? computeNoteContentSignature(nextActiveNote) : '';
+          const nextNonInkSig = nextActiveNote ? computeNoteNonInkSignature(nextActiveNote) : '';
           const editorEl = document.getElementById('editorContainer');
           const activeNoteUnchanged = Boolean(
             prevActiveNote && nextActiveNote &&
@@ -1122,6 +1256,15 @@
             prevActiveSig === nextActiveSig &&
             Boolean(prevActiveNote.conflictRemote) === Boolean(nextActiveNote.conflictRemote) &&
             editorEl && editorEl.children.length > 0
+          );
+          const onlyInkHashesChanged = Boolean(
+            !activeNoteUnchanged &&
+            prevActiveNote && nextActiveNote &&
+            prevActiveNote.id === nextActiveNote.id &&
+            prevNonInkSig === nextNonInkSig &&
+            Boolean(prevActiveNote.conflictRemote) === Boolean(nextActiveNote.conflictRemote) &&
+            editorEl && editorEl.children.length > 0 &&
+            typeof window.soInk?.patchInkHashesInDom === 'function'
           );
 
           if (activeInlineRename && document.querySelector('.sb-inline-rename-input')) {
@@ -1134,6 +1277,10 @@
           if (activeNoteUnchanged) {
             applySettingsToDOM();
             refreshActiveCrumb();
+          } else if (onlyInkHashesChanged) {
+            applySettingsToDOM();
+            refreshActiveCrumb();
+            window.soInk.patchInkHashesInDom(nextActiveNote);
           } else {
             renderEditor();
           }
@@ -1848,7 +1995,7 @@
     window.onCloudPowerStateChange = (st) => updatePowerSyncBadgeUI(st);
 
     function saveDatabase(triggerCloud = true, immediatePersist = false) {
-      db.version = '4.15.0';
+      db.version = '4.15.1';
       if (triggerCloud) {
         db.updatedAt = Date.now();
         const activeNote = getActiveNote();
@@ -1964,12 +2111,15 @@
       if (a4Row) a4Row.classList.toggle('active-tool', a4On);
 
       const readOn = isReadMode();
+      const curMode = getStudioMode();
       document.body.classList.toggle('read-mode', readOn);
-      const lockBtn = document.getElementById('btnMobileReadLock');
-      if (lockBtn) {
-        lockBtn.classList.toggle('active', !readOn);
-        lockBtn.textContent = readOn ? '📖 Oku' : '✏️ Düzenle';
-      }
+      document.body.classList.toggle('ink-mode', studioInkMode);
+      const btnRead = document.getElementById('modeBtnRead');
+      const btnText = document.getElementById('modeBtnText');
+      const btnInk = document.getElementById('modeBtnInk');
+      if (btnRead) { btnRead.classList.toggle('active', curMode === 'read'); btnRead.setAttribute('aria-pressed', curMode === 'read' ? 'true' : 'false'); }
+      if (btnText) { btnText.classList.toggle('active', curMode === 'text'); btnText.setAttribute('aria-pressed', curMode === 'text' ? 'true' : 'false'); }
+      if (btnInk) { btnInk.classList.toggle('active', curMode === 'ink'); btnInk.setAttribute('aria-pressed', curMode === 'ink' ? 'true' : 'false'); }
 
       const rw = ['narrow', 'normal', 'full'].includes(db.settings.readingWidth) ? db.settings.readingWidth : 'normal';
       document.body.dataset.readWidth = rw;
@@ -2182,21 +2332,47 @@
     window.applyKeyboardLockToDom = applyKeyboardLockToDom;
     window.toggleMobileKeyboardLock = toggleMobileKeyboardLock;
 
-    function toggleReadMode() {
+    function setStudioMode(mode, { silent = false } = {}) {
+      if (!['read', 'text', 'ink'].includes(mode)) return;
       if (document.activeElement && typeof document.activeElement.blur === 'function') {
         document.activeElement.blur();
       }
       editingBlockId = null;
-      if (isTouchDeviceClass()) {
-        db.settings.readModeTouch = !(db.settings.readModeTouch !== false);
-      } else {
-        db.settings.readModeDesktop = !(db.settings.readModeDesktop === true);
-      }
-      saveDatabase();
-      applySettingsToDOM();
-      applyReadModeToDom();
       const pop = document.getElementById('selectionPopover');
       if (pop) pop.style.display = 'none';
+      const trig = document.getElementById('selToolsTrigger');
+      if (trig) trig.classList.remove('open');
+
+      const wasInk = studioInkMode;
+      if (mode === 'ink') {
+        studioInkMode = true;
+        if (typeof selectedBlockIds !== 'undefined' && selectedBlockIds.size > 0 && typeof clearBlockSelection === 'function') {
+          clearBlockSelection();
+        }
+        applySettingsToDOM();
+        applyReadModeToDom();
+        window.soInk?.onEnterInkMode?.();
+        if (!silent && !wasInk) {
+          showStudioToast('🖊️ Kalem modu açık — tuvalde Scribble kapalı, parmaklar sayfayı kaydırır.', null, null, 2400);
+        }
+      } else {
+        studioInkMode = false;
+        if (wasInk) window.soInk?.onLeaveInkMode?.();
+        if (isTouchDeviceClass()) {
+          db.settings.readModeTouch = (mode === 'read');
+        } else {
+          db.settings.readModeDesktop = (mode === 'read');
+        }
+        saveDatabase();
+        applySettingsToDOM();
+        applyReadModeToDom();
+      }
+    }
+    window.setStudioMode = setStudioMode;
+    window.getStudioMode = getStudioMode;
+
+    function toggleReadMode() {
+      setStudioMode(getStudioMode() === 'text' ? 'read' : 'text');
     }
     const toggleMobileReadLock = toggleReadMode;
 

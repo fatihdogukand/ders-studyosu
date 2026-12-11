@@ -192,6 +192,7 @@
     function setFocusTarget(type, blockId, sideNoteId = null, premiseBoxId = null) {
       activeFocusTarget = { type, blockId, sideNoteId, premiseBoxId };
     }
+    window.getActiveFocusBlockId = () => activeFocusTarget?.blockId || null;
 
     function toggleCardDropdown(e, blockId) {
       e.stopPropagation();
@@ -369,7 +370,14 @@
 
     function extractCleanEditorHtml(el) {
       const clone = el.cloneNode(true);
-      clone.querySelectorAll('.fit-zoom-btn, .auto-page-break-badge, .a4-page-guide, .inline-box-bar[data-ui-ephemeral="1"]').forEach(b => b.remove());
+      clone.querySelectorAll('.fit-zoom-btn, .auto-page-break-badge, .a4-page-guide, .inline-box-bar[data-ui-ephemeral="1"], .so-ink-active-canvas, .so-ink-block-bar, .so-ink-block-foot').forEach(b => b.remove());
+      clone.querySelectorAll('.so-ink-block, .so-ink-overlay').forEach(ink => {
+        ink.innerHTML = '';
+        ink.removeAttribute('data-hydrated-hash');
+        ink.classList.remove('ink-focused');
+        ink.setAttribute('contenteditable', 'false');
+      });
+      clone.querySelectorAll('.inline-photo-card.ink-annotating').forEach(c => c.classList.remove('ink-annotating'));
       clone.querySelectorAll('mark.search-hit').forEach(m => {
         const parent = m.parentNode;
         if (parent) {
@@ -1034,6 +1042,9 @@
                       <span>📷</span><span>Fotoğraf / Görsel Ekle</span>
                       <input type="file" accept="image/*" hidden onchange="closeAllCardDropdowns(); attachImageToTarget(event, 'card', '${blk.id}')" />
                     </label>
+                    <button class="dropdown-menu-item" onclick="closeAllCardDropdowns(); insertInkBlockInCard('${blk.id}')">
+                      <span>🖊️</span><span>Çizim Tuvali Ekle</span>
+                    </button>
                     ${idx > 0 ? `
                     <button class="dropdown-menu-item" onclick="closeAllCardDropdowns(); mergeBlockWithPrevious('${blk.id}')">
                       <span>⬆️</span><span>Üstteki Kartla Birleştir</span>
@@ -1083,7 +1094,7 @@
                   ${premises.map((pr, pIdx) => {
                     const customStyle = `${pr.customW ? `width:${pr.customW};` : ''}${pr.customH ? `height:${pr.customH};` : ''}`;
                     return `
-                      <div class="independent-premise-box align-${pr.align || 'full'}" style="${customStyle}">
+                      <div class="independent-premise-box align-${pr.align || 'full'}" data-premise-id="${pr.id}" style="${customStyle}">
                         <div class="premise-box-head">
                           <span>📌 Öncül ${ROMANS[pIdx] || (pIdx + 1) + '.'}</span>
                           <div style="display:flex;align-items:center;gap:2px;flex-wrap:wrap;">
@@ -1091,6 +1102,7 @@
                             <button class="card-mini-btn" onclick="setIndependentPremiseAlign('${blk.id}', '${pr.id}', 'full')">↔ Tam</button>
                             <button class="card-mini-btn" onclick="setIndependentPremiseAlign('${blk.id}', '${pr.id}', 'right')">◨ Sağ</button>
                             <button class="card-mini-btn" onclick="resetBoxAutoSize('premise', '${blk.id}', '${pr.id}')" title="Otomatik Boyut">↺ Oto</button>
+                            <button class="card-mini-btn premise-ink-btn" onclick="insertInkBlockInPremise('${blk.id}', '${pr.id}')" title="Öncül kutusuna çizim tuvali ekle">🖊️</button>
                             <button class="card-mini-btn" onclick="startDictationForTarget('premise', '${blk.id}', null, '${pr.id}')" title="Öncüle Dikte Et">🎙️</button>
                             <label class="card-mini-btn" style="cursor:pointer;" title="Öncüle Fotoğraf Ekle">📷<input type="file" accept="image/*" hidden onchange="attachImageToTarget(event, 'premise', '${blk.id}', null, '${pr.id}')" /></label>
                             <button class="card-mini-btn" onclick="deleteIndependentPremise('${blk.id}', '${pr.id}')" title="Öncülü Sil">✕</button>
@@ -1112,6 +1124,7 @@
               <!-- SADE KART ALT ÇUBUĞU -->
               <div class="card-bottom-bar">
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <button class="card-mini-btn card-add-ink-btn" style="border:1px solid var(--border-soft);" onclick="insertInkBlockInCard('${blk.id}')" title="Bu karta sınırsız uzayan çizim tuvali ekle">🖊️ Çizim Ekle</button>
                   <button class="card-mini-btn" style="border:1px solid var(--border-soft);" onclick="addIndependentPremise('${blk.id}')">➕ Öncül Ekle (${ROMANS[premises.length] || 'Yeni'})</button>
                   ${premises.length > 0 ? `
                     <button class="card-mini-btn" onclick="togglePremisesVisibility('${blk.id}')">
@@ -1151,6 +1164,7 @@
           ${isVisible ? `
             <div class="insert-strip" style="gap:8px;">
               <button class="insert-pill" onclick="insertCardAfter(${idx})">+ Araya ekle</button>
+              <button class="insert-pill" onclick="insertInkCardAfter(${idx})" title="Araya yeni çizim kartı ekle">+ 🖊️ Çizim Kartı</button>
               ${copiedCardsCount > 0 ? `<button class="insert-pill" style="border-color:var(--accent);color:var(--accent);" onclick="pasteCopiedStudioCardsAt(${idx})">📥 Kopyalanan Kartı Buraya Yapıştır (${copiedCardsCount})</button>` : ''}
             </div>
           ` : ''}
@@ -1180,9 +1194,22 @@
       } finally {
         suppressBlurSaveDepth--;
       }
+      container.querySelectorAll('.inline-photo-card').forEach(card => {
+        const bar = card.querySelector('.inline-photo-bar');
+        if (bar && !bar.querySelector('.photo-ink-btn') && card.id) {
+          const btn = document.createElement('button');
+          btn.className = 'card-mini-btn photo-ink-btn';
+          btn.title = 'Görsel üzerine kalemle çiz / işaretle';
+          btn.textContent = '🖊️ Üzerine Çiz';
+          btn.setAttribute('onclick', `openInkOnPhoto('${card.id}')`);
+          bar.insertBefore(btn, bar.firstChild);
+        }
+      });
       container.querySelectorAll('.inline-photo-card img').forEach(im => {
         im.style.cursor = 'zoom-in';
         im.onclick = async () => {
+          const pCard = im.closest('.inline-photo-card');
+          if (pCard && pCard.classList.contains('ink-annotating')) return;
           const h = im.getAttribute('data-asset');
           if (h && !im.getAttribute('src')) {
             const url = await window.soAssets?.getAssetObjectUrl?.(h, { fetchCloud: true });
@@ -1459,6 +1486,7 @@
 
     window.addEventListener('beforeprint', () => {
       renderAllMathNow();
+      window.soInk?.hydrateAllInEditor?.();
     });
 
     function renderMathInContainer(el, opts = {}) {

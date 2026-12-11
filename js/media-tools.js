@@ -63,11 +63,14 @@
       const srcAttr = src ? ` src="${src}"` : '';
       wrap.innerHTML = `
         <div class="inline-photo-bar">
+          <button class="card-mini-btn photo-ink-btn" onclick="openInkOnPhoto('${photoId}')" title="Görsel üzerine kalemle çiz / işaretle">🖊️ Üzerine Çiz</button>
           <button class="card-mini-btn" onclick="rotateInlineImage('${photoId}')">↻</button>
           <button class="card-mini-btn" onclick="openCropModalForInline('${photoId}')">✂️</button>
           <button class="card-mini-btn" onclick="removeInlineImage('${photoId}')">✕</button>
         </div>
-        <img${assetAttr}${srcAttr} data-rot="0" alt="Ders görseli" style="cursor:zoom-in;" onclick="openPhotoLightbox(this.src)" title="Tam ekran büyütmek için dokun" />
+        <div class="inline-photo-stage">
+          <img${assetAttr}${srcAttr} data-rot="0" alt="Ders görseli" style="cursor:zoom-in;" onclick="openPhotoLightbox(this.src)" title="Tam ekran büyütmek için dokun" />
+        </div>
       `;
       return wrap;
     }
@@ -399,10 +402,13 @@
       saveDatabase();
     }
 
-    function rotateInlineImage(photoId) {
+    function _runRotateInlineImage(photoId) {
       const box = document.getElementById(photoId);
       const img = box?.querySelector('img');
       if (!img) return;
+      const ov = box.querySelector('.so-ink-overlay');
+      if (ov) ov.remove();
+      box.classList.remove('ink-annotating');
       const temp = new Image();
       temp.onload = async () => {
         const canvas = document.createElement('canvas');
@@ -421,6 +427,24 @@
         syncCardDomAfterImageEdit(box);
       };
       temp.src = img.src;
+    }
+
+    function rotateInlineImage(photoId) {
+      const box = document.getElementById(photoId);
+      if (!box) return;
+      const ov = box.querySelector('.so-ink-overlay[data-asset]');
+      if (ov && typeof openContextualConfirm === 'function') {
+        openContextualConfirm({
+          title: 'Görsel Döndürülsün mü?',
+          message: 'Bu görselde kalem işaretlemeleri var; döndürme işlemi işaretlemeleri temizleyecek. Devam edilsin mi?',
+          confirmLabel: '↻ Döndür',
+          danger: true,
+          anchorEl: box.querySelector('.inline-photo-bar') || box,
+          onConfirm: () => _runRotateInlineImage(photoId)
+        });
+        return;
+      }
+      _runRotateInlineImage(photoId);
     }
 
     function removeInlineImage(photoId) {
@@ -447,8 +471,9 @@
     }
 
     let cropPhotoId = null, cropRect = null, cropImgObj = null, isDraggingCrop = false;
-    function openCropModalForInline(photoId) {
-      const img = document.getElementById(photoId)?.querySelector('img');
+    function _launchCropModalForInline(photoId) {
+      const box = document.getElementById(photoId);
+      const img = box?.querySelector('img');
       if (!img) return;
       cropPhotoId = photoId;
       const canvas = document.getElementById('cropCanvas');
@@ -484,6 +509,24 @@
       canvas.onpointerup = () => { isDraggingCrop = false; };
     }
 
+    function openCropModalForInline(photoId) {
+      const box = document.getElementById(photoId);
+      if (!box) return;
+      const ov = box.querySelector('.so-ink-overlay[data-asset]');
+      if (ov && typeof openContextualConfirm === 'function') {
+        openContextualConfirm({
+          title: 'Görsel Kırpılsın mı?',
+          message: 'Bu görselde kalem işaretlemeleri var; kırpma işlemi işaretlemeleri temizleyecek. Devam edilsin mi?',
+          confirmLabel: '✂️ Kırp',
+          danger: true,
+          anchorEl: box.querySelector('.inline-photo-bar') || box,
+          onConfirm: () => _launchCropModalForInline(photoId)
+        });
+        return;
+      }
+      _launchCropModalForInline(photoId);
+    }
+
     async function applyCanvasCrop() {
       if (!cropPhotoId || !cropImgObj || !cropRect) return;
       const sx = Math.min(cropRect.x, cropRect.x + cropRect.w), sy = Math.min(cropRect.y, cropRect.y + cropRect.h);
@@ -495,6 +538,9 @@
       const box = document.getElementById(cropPhotoId);
       const img = box?.querySelector('img');
       if (img) {
+        const ov = box.querySelector('.so-ink-overlay');
+        if (ov) ov.remove();
+        box.classList.remove('ink-annotating');
         const croppedDataUrl = compressImageToTarget(out, 50);
         const stored = await storeCompressedImageAsAsset(croppedDataUrl);
         if (stored.hash) img.setAttribute('data-asset', stored.hash);

@@ -1704,7 +1704,7 @@
       const note = getActiveNote();
       if (!note) return showLocalNotice('Dışa aktarılacak aktif not bulunamadı.');
       window.renderAllMathNow?.();
-      const exportNote = typeof window.inlineAssetsInNote === 'function' ? await window.inlineAssetsInNote(note) : note;
+      const exportNote = typeof window.inlineAssetsInNote === 'function' ? await window.inlineAssetsInNote(note, { renderInkSvg: true }) : note;
       const dateStr = new Date().toISOString().slice(0, 10);
       const safeFile = (exportNote.title || 'Ders_Notu').replace(/[^\w\s-ğüşıöçĞÜŞİÖÇ]/g, '').trim().replace(/\s+/g, '_') || 'Ders_Notu';
       const htmlContent = buildStandaloneNoteHtml(exportNote);
@@ -1730,13 +1730,16 @@
       downloadBlob(new Blob([JSON.stringify(exportDb, null, 2)], { type: 'application/json' }), `SohbetOkulu_Yedek_${dateStr}.json`);
     }
 
-    function applyValidatedBackup(parsed) {
+    async function applyValidatedBackup(parsed) {
       if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.notes)) {
         showLocalNotice('Geçersiz veya bozuk yedek dosyası.');
         return;
       }
       if (!Array.isArray(parsed.folders) || !parsed.folders.length) {
         parsed.folders = [{ id: 'folder_general', parentId: null, name: 'Genel Dersler', pinned: false, collapsed: false, order: 0 }];
+      }
+      if (typeof window.soAssets?.restoreInlinedInkAssetsInDb === 'function') {
+        await window.soAssets.restoreInlinedInkAssetsInDb(parsed).catch(() => {});
       }
       parsed.settings = { ...db.settings, ...(parsed.settings || {}) };
       db = parsed;

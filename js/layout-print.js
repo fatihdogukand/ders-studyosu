@@ -437,6 +437,10 @@
           if (simS && simS.offsetHeight > ATOMIC_MAX_H) longBoxes.push(liveS);
           advanceFlow((simS?.offsetHeight || 60) + 8);
         });
+        liveRow.querySelectorAll('.so-ink-block').forEach((liveI, ii) => {
+          const simI = simRow.querySelectorAll('.so-ink-block')[ii];
+          if (simI && simI.offsetHeight > ATOMIC_MAX_H) longBoxes.push(liveI);
+        });
       }
 
       sim.remove();
@@ -476,6 +480,7 @@
     function openPrintOptimizerModal() {
       const note = getActiveNote();
       if (!note) return showLocalNotice('Yazdırılacak aktif not bulunamadı.');
+      window.soInk?.hydrateAllInEditor?.();
       document.getElementById('printOptimizerModal').classList.add('open');
       refreshPrintOptimizerSummary();
     }

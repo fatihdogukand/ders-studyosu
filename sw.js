@@ -1,4 +1,4 @@
-const CACHE = 'sohbet-okulu-v4.15.0';
+const CACHE = 'sohbet-okulu-v4.15.1';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -14,6 +14,8 @@ const CORE_ASSETS = [
   './js/standalone-export.js',
   './js/import-export.js',
   './js/feedback.js',
+  './js/shape-snap.js',
+  './js/ink-layer.js',
   './word-export/config.js',
   './word-export/sanitizer.js',
   './word-export/math-classifier.js',
