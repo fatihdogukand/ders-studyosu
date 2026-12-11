@@ -370,7 +370,7 @@
 
     function extractCleanEditorHtml(el) {
       const clone = el.cloneNode(true);
-      clone.querySelectorAll('.fit-zoom-btn, .auto-page-break-badge, .a4-page-guide, .inline-box-bar[data-ui-ephemeral="1"], .so-ink-active-canvas, .so-ink-block-bar, .so-ink-block-foot').forEach(b => b.remove());
+      clone.querySelectorAll('.fit-zoom-btn, .auto-page-break-badge, .a4-page-guide, .inline-box-bar[data-ui-ephemeral="1"], .so-ink-active-canvas, .so-ink-block-bar, .so-ink-block-foot, .so-ink-sel-overlay, .so-eraser-ring').forEach(b => b.remove());
       clone.querySelectorAll('.so-ink-block, .so-ink-overlay').forEach(ink => {
         ink.innerHTML = '';
         ink.removeAttribute('data-hydrated-hash');

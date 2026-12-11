@@ -1,5 +1,5 @@
     /* ==========================================================================
-       SOHBET OKULU v4.15.1 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
+       SOHBET OKULU v4.15.2 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
        ========================================================================== */
     const MOBILE_MAX_W = 720, TABLET_MAX_W = 1180;
     const DB_KEY = 'ders_studyosu_db_v1';
@@ -19,7 +19,7 @@
     const ROMANS = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.'];
 
     let db = {
-      version: '4.15.1',
+      version: '4.15.2',
       folders: [],
       deletedFolderIds: {},
       deletedNoteIds: {},
@@ -137,15 +137,23 @@
     }
 
     function openContextualConfirm(msg, { confirmText = 'Evet, Onayla', danger = true, anchorEl = null, onConfirm = null } = {}) {
+      if (msg && typeof msg === 'object') {
+        const opts = msg;
+        msg = opts.message || opts.title || 'İşlemi onaylıyor musunuz?';
+        confirmText = opts.confirmText || opts.confirmLabel || confirmText;
+        if (typeof opts.danger === 'boolean') danger = opts.danger;
+        if (opts.anchorEl) anchorEl = opts.anchorEl;
+        if (typeof opts.onConfirm === 'function') onConfirm = opts.onConfirm;
+      }
       const pop = document.getElementById('contextualPopover');
       if (!pop) return;
       if (ctxPopoverTimer) { clearTimeout(ctxPopoverTimer); ctxPopoverTimer = null; }
       pop.className = 'contextual-popover';
       pop.innerHTML = `
-        <div style="font-weight:600;">${escapeHtml(msg)}</div>
+        <div style="font-weight:600;">${escapeHtml(String(msg ?? ''))}</div>
         <div class="ctx-pop-actions">
           <button type="button" class="card-mini-btn" style="border:1px solid var(--border-soft);padding:5px 10px;" id="ctxCancelBtn">Vazgeç</button>
-          <button type="button" class="card-mini-btn" style="padding:5px 11px;font-weight:700;background:${danger ? '#dc2626' : 'var(--accent)'};color:#fff;" id="ctxConfirmBtn">${escapeHtml(confirmText)}</button>
+          <button type="button" class="card-mini-btn" style="padding:5px 11px;font-weight:700;background:${danger ? '#dc2626' : 'var(--accent)'};color:#fff;" id="ctxConfirmBtn">${escapeHtml(String(confirmText || 'Evet, Onayla'))}</button>
         </div>
       `;
       positionContextualPopover(pop, anchorEl);
@@ -1093,7 +1101,7 @@
 
       if (parsed) {
         db = {
-          version: '4.15.1',
+          version: '4.15.2',
           folders: Array.isArray(parsed.folders) ? parsed.folders : [],
           deletedFolderIds: (parsed.deletedFolderIds && typeof parsed.deletedFolderIds === 'object') ? parsed.deletedFolderIds : {},
           deletedNoteIds: (parsed.deletedNoteIds && typeof parsed.deletedNoteIds === 'object') ? parsed.deletedNoteIds : {},
@@ -1995,7 +2003,7 @@
     window.onCloudPowerStateChange = (st) => updatePowerSyncBadgeUI(st);
 
     function saveDatabase(triggerCloud = true, immediatePersist = false) {
-      db.version = '4.15.1';
+      db.version = '4.15.2';
       if (triggerCloud) {
         db.updatedAt = Date.now();
         const activeNote = getActiveNote();

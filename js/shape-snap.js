@@ -398,18 +398,30 @@
     return null;
   }
 
-  function createMathStamp(sym, cx, cy, color = '#1e293b', sw = 2.4) {
+  function createMathStamp(sym, cx, cy, color = '#1e293b', sw = 2.4, customBox = null) {
     const def = MATH_STAMP_LIST.find(m => m.sym === sym) || MATH_STAMP_LIST[0];
-    const x = round1(Math.max(16, cx - def.w / 2));
-    const y = round1(Math.max(16, cy - def.h / 2));
+    let box;
+    if (Array.isArray(customBox) && customBox.length >= 4) {
+      box = [
+        round1(Math.max(4, customBox[0])),
+        round1(Math.max(4, customBox[1])),
+        round1(Math.max(32, customBox[2])),
+        round1(Math.max(20, customBox[3]))
+      ];
+    } else {
+      const x = round1(Math.max(16, cx - def.w / 2));
+      const y = round1(Math.max(16, cy - def.h / 2));
+      box = [x, y, def.w, def.h];
+    }
     return {
       id: 'm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
       k: 'math',
       sym: def.sym,
+      r: 's',
       c: color,
       sw: round1(Math.max(1.8, sw)),
       op: 1,
-      box: [x, y, def.w, def.h]
+      box
     };
   }
 
@@ -479,12 +491,20 @@
     return String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   }
 
-  function renderShapeSvg(item) {
-    const c = escAttr(item.c || '#1e293b');
+  function getDashAttr(item, sw) {
+    if (!item || !item.dash) return '';
+    const d1 = round1(Math.max(5.5, sw * 2.5));
+    const d2 = round1(Math.max(4.5, sw * 1.9));
+    return ` stroke-dasharray="${d1} ${d2}"`;
+  }
+
+  function renderShapeSvg(item, colorOverride = null) {
+    const c = escAttr(colorOverride || item.c || '#1e293b');
     const sw = Number(item.sw || 2.4);
     const op = item.op != null ? Number(item.op) : 1;
     const idAttr = item.id ? ` data-item-id="${escAttr(item.id)}"` : '';
-    const common = `fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"`;
+    const dashAttr = getDashAttr(item, sw);
+    const common = `fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"${dashAttr}`;
     const p = item.pts || [];
 
     if (item.sh === 'line' && p.length >= 4) {
@@ -513,25 +533,30 @@
     return '';
   }
 
-  function renderMathStampSvg(item) {
-    const c = escAttr(item.c || '#1e293b');
+  function renderMathStampSvg(item, colorOverride = null) {
+    const c = escAttr(colorOverride || item.c || '#1e293b');
     const sw = Number(item.sw || 2.4);
     const op = item.op != null ? Number(item.op) : 1;
     const idAttr = item.id ? ` data-item-id="${escAttr(item.id)}"` : '';
+    const dashAttr = getDashAttr(item, sw);
     const paths = buildMathStampPaths(item);
     if (!paths.length) return '';
-    return `<path${idAttr} d="${paths.join(' ')}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"/>`;
+    return `<path${idAttr} d="${paths.join(' ')}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"${dashAttr}/>`;
   }
 
-  function drawShapePreviewOnCanvas(ctx, item, scaleX, scaleY) {
+  function drawShapePreviewOnCanvas(ctx, item, scaleX, scaleY, colorOverride = null) {
     if (!ctx || !item) return;
     ctx.save();
     ctx.scale(scaleX, scaleY);
-    ctx.strokeStyle = item.c || '#1e293b';
-    ctx.lineWidth = Number(item.sw || 2.4);
+    ctx.strokeStyle = colorOverride || item.c || '#1e293b';
+    const sw = Number(item.sw || 2.4);
+    ctx.lineWidth = sw;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.globalAlpha = item.op != null ? Number(item.op) : 1;
+    if (item.dash && typeof ctx.setLineDash === 'function') {
+      ctx.setLineDash([Math.max(5.5, sw * 2.5), Math.max(4.5, sw * 1.9)]);
+    }
 
     const p = item.pts || [];
     ctx.beginPath();
@@ -634,6 +659,348 @@
     return map[item.sh] || 'Şekil';
   }
 
+  function sampleCubic(p0, p1, p2, p3, steps = 10) {
+    const out = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const mt = 1 - t;
+      const x = mt * mt * mt * p0.x + 3 * mt * mt * t * p1.x + 3 * mt * t * t * p2.x + t * t * t * p3.x;
+      const y = mt * mt * mt * p0.y + 3 * mt * mt * t * p1.y + 3 * mt * t * t * p2.y + t * t * t * p3.y;
+      out.push({ x: round1(x), y: round1(y) });
+    }
+    return out;
+  }
+
+  function sampleQuad(p0, p1, p2, steps = 14) {
+    const out = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const mt = 1 - t;
+      out.push({
+        x: round1(mt * mt * p0.x + 2 * mt * t * p1.x + t * t * p2.x),
+        y: round1(mt * mt * p0.y + 2 * mt * t * p1.y + t * t * p2.y)
+      });
+    }
+    return out;
+  }
+
+  function arrowHeadSegments(x1, y1, x2, y2, headLen) {
+    const angle = Math.atan2(y2 - y1, x2 - x1);
+    const a1 = angle - Math.PI / 6.5;
+    const a2 = angle + Math.PI / 6.5;
+    return [
+      { x: round1(x2 - headLen * Math.cos(a1)), y: round1(y2 - headLen * Math.sin(a1)) },
+      { x: round1(x2), y: round1(y2) },
+      { x: round1(x2 - headLen * Math.cos(a2)), y: round1(y2 - headLen * Math.sin(a2)) }
+    ];
+  }
+
+  function shapeOrStampToPolylines(item) {
+    if (!item) return [];
+    const sw = Number(item.sw || 2.4);
+    if (item.k === 'shape') {
+      const p = item.pts || [];
+      if (item.sh === 'line' && p.length >= 4) {
+        return [[{ x: p[0], y: p[1] }, { x: p[2], y: p[3] }]];
+      }
+      if (item.sh === 'arrow' && p.length >= 4) {
+        const hl = Math.min(20, Math.max(10, sw * 4.2));
+        return [
+          [{ x: p[0], y: p[1] }, { x: p[2], y: p[3] }],
+          arrowHeadSegments(p[0], p[1], p[2], p[3], hl)
+        ];
+      }
+      if (item.sh === 'rect' && p.length >= 4) {
+        const [rx, ry, rw, rh] = p;
+        return [[
+          { x: rx, y: ry },
+          { x: rx + rw, y: ry },
+          { x: rx + rw, y: ry + rh },
+          { x: rx, y: ry + rh },
+          { x: rx, y: ry }
+        ]];
+      }
+      if (item.sh === 'triangle' && p.length >= 6) {
+        return [[
+          { x: p[0], y: p[1] },
+          { x: p[2], y: p[3] },
+          { x: p[4], y: p[5] },
+          { x: p[0], y: p[1] }
+        ]];
+      }
+      if (item.sh === 'ellipse' && p.length >= 4) {
+        const [cx, cy, rx, ry] = p;
+        const n = 48;
+        const pts = [];
+        for (let i = 0; i <= n; i++) {
+          const ang = (i / n) * Math.PI * 2;
+          pts.push({ x: round1(cx + rx * Math.cos(ang)), y: round1(cy + ry * Math.sin(ang)) });
+        }
+        return [pts];
+      }
+      if (item.sh === 'axes' && p.length >= 6) {
+        const [vx, vy, ox, oy, hx, hy] = p;
+        const hl = Math.min(18, Math.max(9, sw * 3.8));
+        return [
+          [{ x: vx, y: vy }, { x: ox, y: oy }, { x: hx, y: hy }],
+          arrowHeadSegments(ox, oy, vx, vy, hl),
+          arrowHeadSegments(ox, oy, hx, hy, hl)
+        ];
+      }
+    } else if (item.k === 'math' && Array.isArray(item.box)) {
+      const [x, y, w, h] = item.box;
+      const r = x + w, b = y + h, cy = y + h / 2;
+      if (item.sym === 'matrix_bracket') {
+        const arm = Math.min(20, Math.max(10, w * 0.11));
+        return [
+          [{ x: round1(x + arm), y }, { x, y }, { x, y: b }, { x: round1(x + arm), y: b }],
+          [{ x: round1(r - arm), y }, { x: r, y }, { x: r, y: b }, { x: round1(r - arm), y: b }]
+        ];
+      }
+      if (item.sym === 'curly_brace') {
+        const arm = Math.min(20, Math.max(12, w * 0.11));
+        const lx = x + arm, rx = r - arm, q = h * 0.18;
+        const leftPts = [
+          ...sampleCubic({ x: lx, y }, { x: x + arm * 0.25, y }, { x: x + arm * 0.35, y: y + q }, { x: x + arm * 0.35, y: cy - q * 0.8 }, 8),
+          ...sampleCubic({ x: x + arm * 0.35, y: cy - q * 0.8 }, { x: x + arm * 0.35, y: cy - 4 }, { x, y: cy }, { x, y: cy }, 6).slice(1),
+          ...sampleCubic({ x, y: cy }, { x, y: cy }, { x: x + arm * 0.35, y: cy + 4 }, { x: x + arm * 0.35, y: cy + q * 0.8 }, 6).slice(1),
+          ...sampleCubic({ x: x + arm * 0.35, y: cy + q * 0.8 }, { x: x + arm * 0.35, y: b - q }, { x: x + arm * 0.25, y: b }, { x: lx, y: b }, 8).slice(1)
+        ];
+        const rightPts = [
+          ...sampleCubic({ x: rx, y }, { x: r - arm * 0.25, y }, { x: r - arm * 0.35, y: y + q }, { x: r - arm * 0.35, y: cy - q * 0.8 }, 8),
+          ...sampleCubic({ x: r - arm * 0.35, y: cy - q * 0.8 }, { x: r - arm * 0.35, y: cy - 4 }, { x: r, y: cy }, { x: r, y: cy }, 6).slice(1),
+          ...sampleCubic({ x: r, y: cy }, { x: r, y: cy }, { x: r - arm * 0.35, y: cy + 4 }, { x: r - arm * 0.35, y: cy + q * 0.8 }, 6).slice(1),
+          ...sampleCubic({ x: r - arm * 0.35, y: cy + q * 0.8 }, { x: r - arm * 0.35, y: b - q }, { x: r - arm * 0.25, y: b }, { x: rx, y: b }, 8).slice(1)
+        ];
+        return [leftPts, rightPts];
+      }
+      if (item.sym === 'paren_pair') {
+        const arm = Math.min(22, Math.max(12, w * 0.12));
+        return [
+          sampleQuad({ x: x + arm, y }, { x: x - arm * 0.35, y: cy }, { x: x + arm, y: b }, 16),
+          sampleQuad({ x: r - arm, y }, { x: r + arm * 0.35, y: cy }, { x: r - arm, y: b }, 16)
+        ];
+      }
+      if (item.sym === 'sqrt') {
+        const hookX = x + Math.min(24, w * 0.14);
+        const dipX = x + Math.min(44, w * 0.24);
+        const riseX = x + Math.min(62, w * 0.33);
+        return [[
+          { x, y: round1(y + h * 0.56) },
+          { x: round1(hookX), y: round1(y + h * 0.46) },
+          { x: round1(dipX), y: b },
+          { x: round1(riseX), y },
+          { x: r, y }
+        ]];
+      }
+      if (item.sym === 'fraction') {
+        return [[{ x, y: round1(cy) }, { x: r, y: round1(cy) }]];
+      }
+      if (item.sym === 'coord_axes') {
+        const ox = round1(x + w * 0.5), oy = round1(y + h * 0.5);
+        return [
+          [{ x, y: oy }, { x: r, y: oy }],
+          [{ x: ox, y: b }, { x: ox, y }],
+          arrowHeadSegments(x, oy, r, oy, 10),
+          arrowHeadSegments(ox, b, ox, y, 10)
+        ];
+      }
+    }
+    return [];
+  }
+
+  function splitPolylineByCircle(pts, cx, cy, r) {
+    if (!Array.isArray(pts) || pts.length < 2) return [];
+    const rSq = r * r;
+    const isClosed = pts.length >= 4 && dist(pts[0], pts[pts.length - 1]) < 0.8;
+    const pieces = [];
+    let current = [];
+
+    const pushCurrent = () => {
+      if (current.length >= 2 && pathLength(current) >= 1.5) {
+        pieces.push(current);
+      }
+      current = [];
+    };
+
+    const appendPt = (pt) => {
+      if (!current.length) {
+        current.push({ x: round1(pt.x), y: round1(pt.y) });
+      } else {
+        const last = current[current.length - 1];
+        if (Math.hypot(pt.x - last.x, pt.y - last.y) > 0.25) {
+          current.push({ x: round1(pt.x), y: round1(pt.y) });
+        }
+      }
+    };
+
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const fx = a.x - cx;
+      const fy = a.y - cy;
+      const aIn = (fx * fx + fy * fy) <= rSq;
+      const bx = b.x - cx;
+      const by = b.y - cy;
+      const bIn = (bx * bx + by * by) <= rSq;
+      const segLenSq = dx * dx + dy * dy;
+
+      if (aIn && bIn) {
+        pushCurrent();
+        continue;
+      }
+      if (segLenSq < 1e-6) {
+        if (!aIn) appendPt(a);
+        continue;
+      }
+
+      const qa = segLenSq;
+      const qb = 2 * (fx * dx + fy * dy);
+      const qc = fx * fx + fy * fy - rSq;
+      const disc = qb * qb - 4 * qa * qc;
+
+      if (disc <= 0) {
+        appendPt(a);
+        appendPt(b);
+        continue;
+      }
+
+      const sqrtD = Math.sqrt(disc);
+      const t1 = (-qb - sqrtD) / (2 * qa);
+      const t2 = (-qb + sqrtD) / (2 * qa);
+
+      if (t2 <= 0 || t1 >= 1) {
+        appendPt(a);
+        appendPt(b);
+      } else if (t1 <= 0 && t2 >= 1) {
+        pushCurrent();
+      } else if (t1 > 0 && t1 < 1 && t2 >= 1) {
+        // A outside, B inside
+        appendPt(a);
+        appendPt({ x: a.x + t1 * dx, y: a.y + t1 * dy });
+        pushCurrent();
+      } else if (t1 <= 0 && t2 > 0 && t2 < 1) {
+        // A inside, B outside
+        pushCurrent();
+        appendPt({ x: a.x + t2 * dx, y: a.y + t2 * dy });
+        appendPt(b);
+      } else if (t1 > 0 && t2 < 1) {
+        // Both outside, circle cuts through middle
+        appendPt(a);
+        appendPt({ x: a.x + t1 * dx, y: a.y + t1 * dy });
+        pushCurrent();
+        appendPt({ x: a.x + t2 * dx, y: a.y + t2 * dy });
+        appendPt(b);
+      }
+    }
+    pushCurrent();
+
+    // Kapalı şekil başlangıç noktasından kesilmediyse son ve ilk parçayı tek akıcı zincirde birleştir
+    if (isClosed && pieces.length >= 2) {
+      const first = pieces[0];
+      const last = pieces[pieces.length - 1];
+      if (dist(last[last.length - 1], first[0]) < 1.2) {
+        pieces[0] = last.concat(first.slice(1));
+        pieces.pop();
+      }
+    }
+    return pieces;
+  }
+
+  function getShapeOrStampBounds(item) {
+    if (!item) return null;
+    if (item.k === 'math' && Array.isArray(item.box) && item.box.length >= 4) {
+      const [x, y, w, h] = item.box;
+      return { minX: x, minY: y, maxX: x + w, maxY: y + h, w, h };
+    }
+    if (item.k === 'shape') {
+      const p = item.pts || [];
+      if ((item.sh === 'line' || item.sh === 'arrow') && p.length >= 4) {
+        const minX = Math.min(p[0], p[2]), maxX = Math.max(p[0], p[2]);
+        const minY = Math.min(p[1], p[3]), maxY = Math.max(p[1], p[3]);
+        return { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY };
+      }
+      if (item.sh === 'rect' && p.length >= 4) {
+        return { minX: p[0], minY: p[1], maxX: p[0] + p[2], maxY: p[1] + p[3], w: p[2], h: p[3] };
+      }
+      if ((item.sh === 'triangle' || item.sh === 'axes') && p.length >= 6) {
+        const xs = [p[0], p[2], p[4]], ys = [p[1], p[3], p[5]];
+        const minX = Math.min(...xs), maxX = Math.max(...xs);
+        const minY = Math.min(...ys), maxY = Math.max(...ys);
+        return { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY };
+      }
+      if (item.sh === 'ellipse' && p.length >= 4) {
+        const [cx, cy, rx, ry] = p;
+        return { minX: cx - rx, minY: cy - ry, maxX: cx + rx, maxY: cy + ry, w: rx * 2, h: ry * 2 };
+      }
+    }
+    return null;
+  }
+
+  function translateShapeOrStamp(item, dx, dy) {
+    if (!item) return;
+    if (item.k === 'math' && Array.isArray(item.box)) {
+      item.box[0] = round1(item.box[0] + dx);
+      item.box[1] = round1(item.box[1] + dy);
+    } else if (item.k === 'shape' && Array.isArray(item.pts)) {
+      const p = item.pts;
+      if (item.sh === 'rect' || item.sh === 'ellipse') {
+        p[0] = round1(p[0] + dx);
+        p[1] = round1(p[1] + dy);
+      } else {
+        for (let i = 0; i + 1 < p.length; i += 2) {
+          p[i] = round1(p[i] + dx);
+          p[i + 1] = round1(p[i + 1] + dy);
+        }
+      }
+    }
+  }
+
+  function scaleShapeOrStamp(item, ox, oy, sx, sy) {
+    if (!item) return;
+    if (item.k === 'math' && Array.isArray(item.box)) {
+      const [x, y, w, h] = item.box;
+      const nx1 = ox + (x - ox) * sx;
+      const ny1 = oy + (y - oy) * sy;
+      const nx2 = ox + (x + w - ox) * sx;
+      const ny2 = oy + (y + h - oy) * sy;
+      item.box = [
+        round1(Math.min(nx1, nx2)),
+        round1(Math.min(ny1, ny2)),
+        round1(Math.max(16, Math.abs(nx2 - nx1))),
+        round1(Math.max(12, Math.abs(ny2 - ny1)))
+      ];
+    } else if (item.k === 'shape' && Array.isArray(item.pts)) {
+      const p = item.pts;
+      if (item.sh === 'rect' && p.length >= 4) {
+        const nx1 = ox + (p[0] - ox) * sx;
+        const ny1 = oy + (p[1] - oy) * sy;
+        const nx2 = ox + (p[0] + p[2] - ox) * sx;
+        const ny2 = oy + (p[1] + p[3] - oy) * sy;
+        item.pts = [
+          round1(Math.min(nx1, nx2)),
+          round1(Math.min(ny1, ny2)),
+          round1(Math.max(8, Math.abs(nx2 - nx1))),
+          round1(Math.max(8, Math.abs(ny2 - ny1)))
+        ];
+      } else if (item.sh === 'ellipse' && p.length >= 4) {
+        item.pts = [
+          round1(ox + (p[0] - ox) * sx),
+          round1(oy + (p[1] - oy) * sy),
+          round1(Math.max(6, Math.abs(p[2] * sx))),
+          round1(Math.max(6, Math.abs(p[3] * sy)))
+        ];
+      } else {
+        for (let i = 0; i + 1 < p.length; i += 2) {
+          p[i] = round1(ox + (p[i] - ox) * sx);
+          p[i + 1] = round1(oy + (p[i + 1] - oy) * sy);
+        }
+      }
+    }
+  }
+
   window.soShapeSnap = {
     DEFAULT_SNAP_CATEGORIES,
     MATH_STAMP_LIST,
@@ -644,6 +1011,11 @@
     renderMathStampSvg,
     drawShapePreviewOnCanvas,
     hitTestShapeOrStamp,
+    shapeOrStampToPolylines,
+    splitPolylineByCircle,
+    getShapeOrStampBounds,
+    translateShapeOrStamp,
+    scaleShapeOrStamp,
     getShapeLabel
   };
 })();

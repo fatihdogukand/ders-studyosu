@@ -2479,7 +2479,7 @@
       .premise-box-head button, .side-note-head button, .modal-backdrop,
       .inline-box-unwrap-btn, .inline-premise-promote-btn, .inline-pin-remove,
       .auto-page-break-badge, .a4-page-guide, .parkur-wrap, .parkur-btn, .so-progress-marker, .block-row.filtered-out,
-      .so-ink-toolbar, .so-ink-capsule, .so-scratchpad-drawer, .so-ink-block-bar, .so-ink-block-foot, .so-ink-active-canvas { display: none !important; }
+      .so-ink-toolbar, .so-ink-capsule, .so-scratchpad-drawer, .so-ink-block-bar, .so-ink-block-foot, .so-ink-active-canvas, .so-ink-sel-overlay, .so-eraser-ring, .so-ink-placing-banner { display: none !important; }
       .so-ink-block { break-inside: avoid; page-break-inside: avoid; border: none !important; box-shadow: none !important; margin: 8px 0 !important; }
       .so-ink-block.allow-internal-break { break-inside: auto; page-break-inside: auto; }
       .so-ink-stage, .so-ink-svg { display: block !important; width: 100% !important; max-width: 100% !important; }
@@ -3624,3 +3624,495 @@
     }
     .so-scratchpad-block { margin: 0; }
     body.power-saver .so-scratchpad-drawer { box-shadow: none !important; }
+
+    /* ==========================================================================
+       FAZ 2B.2 (v4.15.2): ÖZEL SVG İKONLAR, 5 KİŞİSEL SLOT, GÖRÜNÜR SİLGİ HALKASI,
+       SEÇİM/KEMENT YÜZER ÇUBUĞU, ∑ YERLEŞTİRME & SEMANTİK TEMA PANELİ
+       ========================================================================== */
+    .so-ico {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+      display: block;
+    }
+    .so-ico-sm {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      display: block;
+    }
+    .so-ink-mini-sep {
+      width: 1px;
+      height: 18px;
+      background: var(--border-soft);
+      margin: 0 2px;
+      flex-shrink: 0;
+    }
+    .so-ink-mini-select {
+      height: 28px;
+      font-size: 11.5px;
+      padding: 0 6px;
+    }
+    .so-ink-role-select {
+      max-width: 112px;
+    }
+    .so-ink-sp-btn {
+      background: var(--accent-soft);
+      border-color: color-mix(in srgb, var(--accent) 40%, var(--border-soft));
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .so-ink-sp-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+    .topbar-scratchpad-btn {
+      display: none;
+    }
+    body.tablet-pen-mode .topbar-scratchpad-btn,
+    body.ink-mode .topbar-scratchpad-btn {
+      display: inline-flex;
+    }
+
+    /* 7 Ana Renk + 5 Boş Kişisel Renk Slotu (2 Satırlı Kompakt Palet) */
+    .so-ink-palette-stack {
+      display: inline-flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 2px 4px;
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-soft);
+    }
+    .so-ink-palette-row,
+    .so-ink-slots-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .so-slots-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+      margin-right: 1px;
+    }
+    .so-ink-slot {
+      position: relative;
+      width: 21px;
+      height: 21px;
+      border-radius: 50%;
+      display: inline-grid;
+      place-items: center;
+      cursor: pointer;
+      padding: 0;
+      overflow: hidden;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .so-ink-slot.is-empty {
+      border: 1.5px dashed var(--text-muted);
+      background: var(--bg-paper);
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1;
+    }
+    .so-ink-slot.is-empty:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .so-slot-native-picker {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+    .so-ink-slot.is-filled {
+      border: 2px solid var(--bg-paper);
+      box-shadow: 0 0 0 1px var(--border-soft);
+    }
+    .so-ink-slot.is-filled.active {
+      box-shadow: 0 0 0 2.5px var(--accent);
+      transform: scale(1.1);
+    }
+    .so-ink-slot-pop {
+      min-width: 210px;
+    }
+    .so-slot-edit-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .so-slot-recolor-lbl {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .so-slot-recolor-lbl input[type="color"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+    .so-ink-mode-opt.is-danger-opt {
+      color: #dc2626;
+      border-color: rgba(220, 38, 38, 0.35);
+    }
+
+    /* Silgi Boyut Noktaları & Gerçek Zamanlı Yarı Saydam Silgi Halkası */
+    .so-er-dot {
+      border-radius: 50% !important;
+      background: transparent !important;
+      border: 2px solid var(--text-main);
+      box-sizing: border-box;
+    }
+    .so-er-sz-btn.active .so-er-dot {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 22%, transparent) !important;
+    }
+    .so-eraser-ring {
+      position: absolute;
+      top: 0;
+      left: 0;
+      border-radius: 50%;
+      border: 2px solid rgba(239, 68, 68, 0.85);
+      background: rgba(239, 68, 68, 0.14);
+      pointer-events: none;
+      z-index: 6;
+      opacity: 0;
+      transition: opacity 0.08s ease;
+      will-change: transform;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.65) inset;
+    }
+    .so-eraser-ring.is-stroke-mode {
+      border-style: dashed;
+      border-color: rgba(220, 38, 38, 0.92);
+      background: rgba(220, 38, 38, 0.10);
+    }
+    .so-eraser-ring.visible { opacity: 1; }
+
+    /* ∑ Yapı Yerleştirme Modu Şeridi */
+    .so-ink-placing-banner {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 6px;
+      padding: 5px 12px;
+      border-radius: 9px;
+      background: var(--accent-soft);
+      border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    body.so-math-placing .so-ink-stage {
+      cursor: crosshair !important;
+      outline: 2px dashed var(--accent);
+      outline-offset: -2px;
+    }
+    .so-math-stamp-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    /* Tuval Sağ Üst Butonları (SVG + Kısa Etiket, iPad Dokunma Dostu) */
+    .so-ink-block-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 700;
+    }
+    .so-ink-mini-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-height: 28px;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .so-ink-del-btn {
+      color: #dc2626;
+      border-color: rgba(220, 38, 38, 0.28);
+    }
+    .so-ink-del-btn:hover {
+      background: rgba(220, 38, 38, 0.08);
+      border-color: #dc2626;
+    }
+    body.tablet-pen-mode .so-ink-mini-btn {
+      min-height: 34px;
+      padding: 0 10px;
+      font-size: 12px;
+    }
+
+    /* Seçim / Kement Kutusu, 4 Köşe Tutamacı & Yüzer Mini Eylem Çubuğu */
+    .so-ink-sel-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .so-ink-sel-box {
+      position: absolute;
+      border: 1.8px dashed var(--accent);
+      background: color-mix(in srgb, var(--accent) 8%, transparent);
+      border-radius: 6px;
+      pointer-events: auto;
+      cursor: move;
+      touch-action: none;
+    }
+    .so-sel-handle {
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2.5px solid var(--accent);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.24);
+      touch-action: none;
+    }
+    .so-sel-nw { left: -8px; top: -8px; cursor: nwse-resize; }
+    .so-sel-ne { right: -8px; top: -8px; cursor: nesw-resize; }
+    .so-sel-sw { left: -8px; bottom: -8px; cursor: nesw-resize; }
+    .so-sel-se { right: -8px; bottom: -8px; cursor: nwse-resize; }
+    .so-ink-sel-bar {
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 10px);
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 4px 6px;
+      border-radius: 11px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-soft);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+      white-space: nowrap;
+      z-index: 9;
+      max-width: min(92vw, 440px);
+    }
+    .so-ink-sel-bar.is-below {
+      bottom: auto;
+      top: calc(100% + 10px);
+    }
+    .so-sel-count {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding: 0 5px;
+    }
+    .so-sel-act {
+      height: 30px;
+      padding: 0 8px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      touch-action: manipulation;
+    }
+    .so-sel-act:hover { border-color: var(--accent); }
+    .so-sel-act.active {
+      background: var(--accent);
+      color: #fff;
+    }
+    .so-sel-act.is-danger {
+      color: #dc2626;
+      background: rgba(220, 38, 38, 0.08);
+    }
+    .so-sel-act.is-danger:hover {
+      background: #dc2626;
+      color: #fff;
+    }
+    .so-sel-style-pop {
+      width: 100%;
+      margin-top: 4px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .so-sel-style-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .so-sel-style-lbl {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      min-width: 34px;
+    }
+    .so-sel-swatches,
+    .so-sel-roles {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .so-sel-picker-mini {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      font-weight: 700;
+    }
+    .so-sel-role-chip {
+      height: 24px;
+      padding: 0 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border-soft);
+      background: var(--bg-paper);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .so-sel-role-chip.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    /* Semantik Tema / Renk Güncelle Paneli */
+    .so-ink-theme-pop {
+      min-width: 286px;
+      max-width: min(336px, calc(100vw - 20px));
+    }
+    .so-theme-preset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px;
+    }
+    .so-theme-preset-btn {
+      padding: 6px 8px;
+      border-radius: 9px;
+      border: 1px solid var(--border-soft);
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      text-align: left;
+    }
+    .so-theme-preset-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .so-preset-dots {
+      display: inline-flex;
+      gap: 3px;
+    }
+    .so-preset-dots i {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      border: 1px solid rgba(0, 0, 0, 0.14);
+    }
+    .so-theme-role-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .so-theme-role-quick {
+      display: inline-flex;
+      gap: 6px;
+    }
+    .so-link-mini {
+      background: none;
+      border: none;
+      color: var(--accent);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0;
+    }
+    .so-theme-role-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .so-theme-role-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 6px;
+      border-radius: 8px;
+      background: var(--bg-subtle);
+    }
+    .so-theme-role-chk {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      flex: 1;
+    }
+    .so-role-cnt {
+      font-style: normal;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--bg-paper);
+      color: var(--text-muted);
+      border: 1px solid var(--border-soft);
+    }
+    .so-theme-color-pill {
+      position: relative;
+      width: 26px;
+      height: 22px;
+      border-radius: 6px;
+      border: 2px solid var(--bg-paper);
+      box-shadow: 0 0 0 1px var(--border-soft);
+      cursor: pointer;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .so-theme-color-pill input[type="color"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+    .so-theme-apply-row {
+      margin-top: 10px;
+    }
+
+    /* Kapsül Aktif Durumu */
+    .so-cap-btn.cap-active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
