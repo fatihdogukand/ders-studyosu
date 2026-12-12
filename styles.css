@@ -1594,7 +1594,7 @@
       border: 1px solid var(--border-soft); border-radius: 12px;
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.32);
       padding: 5px; display: none; flex-direction: column; gap: 2px;
-      z-index: 90;
+      z-index: 950;
     }
     .sb-dropdown-menu.open-up { top: auto; bottom: calc(100% + 4px); }
     .sb-dropdown-menu.open { display: flex; }
@@ -4818,7 +4818,7 @@
     .sidebar .brand-title,
     .sidebar .brand-sub,
     .sidebar .note-item-title,
-    .sidebar .folder-header > span:not(.item-actions),
+    .sidebar .folder-header > .sb-rename-label,
     .sidebar .sb-nav-item > span:first-child,
     .sidebar .sb-footer-link,
     .sidebar .passive-add-note-btn,
@@ -4830,13 +4830,48 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .sidebar .folder-header > span:not(.item-actions) {
-      flex: 1 1 auto;
+    .sidebar .folder-block,
+    .sidebar .folder-children {
+      overflow: visible;
     }
-    .sidebar .folder-header,
+    .sidebar .folder-header {
+      justify-content: flex-start;
+      align-items: center;
+      gap: 6px;
+      max-width: 100%;
+      overflow: visible;
+    }
+    .sidebar .folder-collapse-arrow,
+    .sidebar .folder-icon,
+    .sidebar .folder-header > span:not(.sb-rename-label):not(.item-actions),
+    .sidebar .sb-item-menu-wrap,
+    .sidebar .sb-item-menu-wrap > .mini-icon-btn {
+      flex: 0 0 auto;
+    }
+    .sidebar .folder-header > .sb-rename-label {
+      flex: 1 1 auto;
+      min-width: 0;
+      text-align: left;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     .sidebar .note-item {
       max-width: 100%;
-      overflow: hidden;
+      overflow: visible;
+    }
+    .sidebar .note-item-title {
+      flex: 1 1 auto;
+      min-width: 0;
+      text-align: left;
+    }
+    .sidebar .note-pool-main {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .sidebar .folder-header.sb-menu-active,
+    .sidebar .note-item.sb-menu-active {
+      z-index: 65;
     }
     .sidebar .item-actions,
     .sidebar .sb-nav-count,

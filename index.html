@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143528" />
-  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.15.7</title>
+  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.15.8</title>
 
   <!-- 8 Eğitim & Okuma Yazı Tipi (Offline'da sistem fontlarına sorunsuz düşer) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -37,7 +37,7 @@
           </div>
           <div>
             <div class="brand-title">Sohbet Okulu</div>
-            <div class="brand-sub">Ders stüdyosu · v4.15.7</div>
+            <div class="brand-sub">Ders stüdyosu · v4.15.8</div>
           </div>
         </div>
         <button type="button" class="sidebar-collapse-icon" onclick="toggleSidebar(event)" title="Sol Paneli Daralt">◧</button>
@@ -583,11 +583,11 @@
     </div>
   </div>
 
-  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.15.7) -->
+  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.15.8) -->
   <div class="modal-backdrop" id="backupModal">
     <div class="modal-box" style="max-width:680px;">
       <div class="modal-head">
-        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.15.7)</strong>
+        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.15.8)</strong>
         <button class="card-mini-btn" onclick="closeModal('backupModal')">✕ Kapat</button>
       </div>
 
@@ -642,7 +642,12 @@
         <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📜 Sürüm Notları (Son 3 Güncelleme)</div>
 
         <div class="changelog-item">
-          <span class="changelog-ver">v4.15.7 — Katlanabilir Tuval Çekmecesi, PDF Çizim Seçeneği &amp; Standalone HTML Aç/Kapa (Güncel)</span>
+          <span class="changelog-ver">v4.15.8 — Sol Çekmece Klasör Hizalama &amp; ••• Seçenekler Menüsü Onarımı (Güncel)</span>
+          Sol çekmecedeki klasör satırlarında ok (<code>▸</code>) + klasör ikonu ile klasör adı arasında boşluk oluşturan geniş <code>span</code> kuralı kaldırıldı; yalnızca klasör adı (<code>.sb-rename-label</code>) <code>flex: 1 1 auto; text-align: left</code> ile ikonun hemen sağından başlayacak şekilde hizalandı. Klasör ve not satırlarındaki <code>overflow: hidden</code> kırpması kaldırılıp (<code>overflow: visible</code>) <code>•••</code> seçenekler menüsü <code>position: fixed</code>, <code>z-index: 950</code> ve <code>8px</code> ekran kenarı korumasıyla tüm klasör ve not satırlarında kesintisiz açılır hale getirildi.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.15.7 — Katlanabilir Tuval Çekmecesi, PDF Çizim Seçeneği &amp; Standalone HTML Aç/Kapa</span>
           Her çizim tuvalinin üst barına (<code>.so-ink-block-bar</code>) <code>▾</code>/<code>▸</code> <strong>Çekmece Aç/Kapa</strong> düğmesi eklendi; kapalı tuvaller (<code>data-ink-collapsed="1"</code>) not kaydında ve bulut eşitlemesinde korunarak tek ince şeride daralır. PDF / A4 yazdırma modalına <strong>Çizim Tuvalleri</strong> seçicisi (<code>Ekrandaki gibi</code> / <code>Tüm çizimleri açık bas</code> / <code>Tüm çizimleri gizle</code>) eklendi. Standalone HTML çıktısındaki çizim tuvalleri sıfır-JS yerel HTML5 <code>&lt;details&gt;</code>/<code>&lt;summary&gt;</code> çekmecesiyle sarılarak tüm cihazlarda tek tıkla açılıp kapanır hale getirildi.
         </div>
 

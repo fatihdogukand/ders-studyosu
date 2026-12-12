@@ -72,31 +72,89 @@
       }
     }
 
+    let _sbMenuScrollBound = false;
+    function ensureSidebarMenuCloseBindings() {
+      if (_sbMenuScrollBound) return;
+      _sbMenuScrollBound = true;
+      const treeEl = document.getElementById('sidebarTree');
+      if (treeEl) {
+        treeEl.addEventListener('scroll', () => {
+          if (openSidebarMenuId) closeAllSidebarMenus();
+        }, { passive: true });
+      }
+      window.addEventListener('resize', () => {
+        if (openSidebarMenuId) closeAllSidebarMenus();
+      }, { passive: true });
+    }
+
     function toggleSidebarItemMenu(e, menuKey) {
-      e.stopPropagation();
+      if (e) {
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        if (typeof e.stopPropagation === 'function') e.stopPropagation();
+      }
+      if (folderSingleClickTimer) {
+        clearTimeout(folderSingleClickTimer);
+        folderSingleClickTimer = null;
+      }
       const wasOpen = openSidebarMenuId === menuKey;
-      document.querySelectorAll('.sb-dropdown-menu.open').forEach(m => {
-        m.classList.remove('open', 'open-up');
-      });
-      openSidebarMenuId = wasOpen ? null : menuKey;
-      if (!wasOpen) {
-        const el = document.getElementById('sbMenu_' + menuKey);
-        if (el) {
-          el.classList.add('open');
-          const treeEl = document.getElementById('sidebarTree');
-          const treeBottom = treeEl ? treeEl.getBoundingClientRect().bottom : window.innerHeight;
-          const maxBottom = Math.min(treeBottom, window.innerHeight - 16);
-          const rect = el.getBoundingClientRect();
-          if (rect.bottom > maxBottom) {
+      closeAllSidebarMenus();
+      if (wasOpen) return;
+      ensureSidebarMenuCloseBindings();
+      openSidebarMenuId = menuKey;
+      const el = document.getElementById('sbMenu_' + menuKey);
+      if (!el) return;
+      const row = el.closest('.folder-header, .note-item');
+      if (row) row.classList.add('sb-menu-active');
+      el.classList.add('open');
+      const trigger = (e && e.currentTarget && typeof e.currentTarget.getBoundingClientRect === 'function')
+        ? e.currentTarget
+        : (el.previousElementSibling || el.parentElement);
+      if (trigger && typeof trigger.getBoundingClientRect === 'function') {
+        const tRect = trigger.getBoundingClientRect();
+        const pad = 8;
+        const vw = window.innerWidth || document.documentElement.clientWidth || 360;
+        const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 640;
+        el.style.position = 'fixed';
+        el.style.right = 'auto';
+        el.style.bottom = 'auto';
+        el.style.maxHeight = Math.max(140, vh - pad * 2) + 'px';
+        el.style.overflowY = 'auto';
+        el.style.left = '0px';
+        el.style.top = '0px';
+        const mRect = el.getBoundingClientRect();
+        const menuW = mRect.width || 210;
+        const menuH = mRect.height || 220;
+        let left = tRect.right - menuW;
+        if (left < pad) left = Math.min(tRect.left, vw - menuW - pad);
+        left = Math.max(pad, Math.min(left, vw - menuW - pad));
+        let top = tRect.bottom + 4;
+        if (top + menuH > vh - pad) {
+          const aboveTop = tRect.top - menuH - 4;
+          if (aboveTop >= pad) {
+            top = aboveTop;
             el.classList.add('open-up');
+          } else {
+            top = Math.max(pad, vh - menuH - pad);
           }
         }
+        el.style.left = Math.round(left) + 'px';
+        el.style.top = Math.round(top) + 'px';
       }
     }
 
     function closeAllSidebarMenus() {
       openSidebarMenuId = null;
-      document.querySelectorAll('.sb-dropdown-menu.open').forEach(m => m.classList.remove('open', 'open-up'));
+      document.querySelectorAll('.sb-dropdown-menu.open').forEach(m => {
+        m.classList.remove('open', 'open-up');
+        m.style.position = '';
+        m.style.left = '';
+        m.style.top = '';
+        m.style.right = '';
+        m.style.bottom = '';
+        m.style.maxHeight = '';
+        m.style.overflowY = '';
+      });
+      document.querySelectorAll('.sb-menu-active').forEach(r => r.classList.remove('sb-menu-active'));
     }
 
     function exportSpecificNoteHtml(noteId) {
@@ -145,10 +203,10 @@
                  ondblclick="onFolderHeaderDblClick(event, '${folder.id}')"
                  onclick="onFolderHeaderClick(event, '${folder.id}')">
               <button type="button" class="folder-collapse-arrow" onclick="event.stopPropagation();toggleFolderCollapse('${folder.id}')" title="Klasörü Aç / Kapat">${folder.collapsed ? '▸' : '▾'}</button>
-              <span>${folder.pinned ? '📌' : '📁'}</span>
-              <span class="sb-rename-label" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="Çift tıkla veya ••• ile adlandır">${escapeHtml(folder.name)}</span>
+              <span class="folder-icon">${folder.pinned ? '📌' : '📁'}</span>
+              <span class="sb-rename-label" style="flex:1 1 auto;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="Çift tıkla veya ••• ile adlandır">${escapeHtml(folder.name)}</span>
               <div class="sb-item-menu-wrap" onclick="event.stopPropagation()">
-                <button class="mini-icon-btn" onclick="toggleSidebarItemMenu(event, 'f_${folder.id}')" title="Klasör İşlemleri">•••</button>
+                <button type="button" class="mini-icon-btn" onclick="toggleSidebarItemMenu(event, 'f_${folder.id}')" title="Klasör İşlemleri">•••</button>
                 <div class="sb-dropdown-menu" id="sbMenu_f_${folder.id}">
                   <button class="dropdown-menu-item" onclick="closeAllSidebarMenus();createNewFolder('${folder.id}')">
                     <span>📁+</span><span>Alt Klasör Aç</span>
@@ -191,7 +249,7 @@
                      onclick="selectNote('${n.id}')">
                   <span class="note-item-title sb-rename-label" title="Çift tıkla: doğrudan adlandır">${n.pinned ? '☆ ' : '📄 '}${escapeHtml(n.title || 'Adsız Not')}</span>
                   <div class="sb-item-menu-wrap" onclick="event.stopPropagation()">
-                    <button class="mini-icon-btn" onclick="toggleSidebarItemMenu(event, 'n_${n.id}')" title="Not İşlemleri">•••</button>
+                    <button type="button" class="mini-icon-btn" onclick="toggleSidebarItemMenu(event, 'n_${n.id}')" title="Not İşlemleri">•••</button>
                     <div class="sb-dropdown-menu" id="sbMenu_n_${n.id}">
                       <button class="dropdown-menu-item" onclick="closeAllSidebarMenus();startInlineRename('note', '${n.id}')">
                         <span>✎</span><span>Yeniden Adlandır</span>
@@ -297,7 +355,7 @@
               <input type="checkbox" ${checked} onclick="event.stopPropagation();toggleQuickSelect('${n.id}')" />
               <span class="note-item-title sb-rename-label" title="Çift tıkla: doğrudan adlandır">${escapeHtml(n.title || 'Adsız Hızlı Not')}</span>
               <div class="sb-item-menu-wrap" onclick="event.stopPropagation()">
-                <button class="mini-icon-btn" onclick="toggleSidebarItemMenu(event, 'q_${n.id}')">•••</button>
+                <button type="button" class="mini-icon-btn" onclick="toggleSidebarItemMenu(event, 'q_${n.id}')" title="Not İşlemleri">•••</button>
                 <div class="sb-dropdown-menu" id="sbMenu_q_${n.id}">
                   <button class="dropdown-menu-item" onclick="closeAllSidebarMenus();startInlineRename('note', '${n.id}')">
                     <span>✎</span><span>Yeniden Adlandır</span>
@@ -338,7 +396,7 @@
                 <span class="note-folder-badge" title="Klasör: ${escapeAttr(folderName)}">📁 ${escapeHtml(folderName)}</span>
               </div>
               <div class="sb-item-menu-wrap" onclick="event.stopPropagation()">
-                <button class="mini-icon-btn" onclick="toggleSidebarItemMenu(event, 'p_${n.id}')" title="Not İşlemleri">•••</button>
+                <button type="button" class="mini-icon-btn" onclick="toggleSidebarItemMenu(event, 'p_${n.id}')" title="Not İşlemleri">•••</button>
                 <div class="sb-dropdown-menu" id="sbMenu_p_${n.id}">
                   <button class="dropdown-menu-item" onclick="closeAllSidebarMenus();startInlineRename('note', '${n.id}')">
                     <span>✎</span><span>Yeniden Adlandır</span>

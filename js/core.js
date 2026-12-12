@@ -1,5 +1,5 @@
     /* ==========================================================================
-       SOHBET OKULU v4.15.7 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
+       SOHBET OKULU v4.15.8 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
        ========================================================================== */
     const MOBILE_MAX_W = 720, TABLET_MAX_W = 1180;
     const DB_KEY = 'ders_studyosu_db_v1';
@@ -19,7 +19,7 @@
     const ROMANS = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.'];
 
     let db = {
-      version: '4.15.7',
+      version: '4.15.8',
       folders: [],
       deletedFolderIds: {},
       deletedNoteIds: {},
@@ -294,8 +294,12 @@
         document.querySelectorAll('.card-dropdown-menu.open').forEach(m => m.classList.remove('open'));
       }
       if (openSidebarMenuId && !e.target.closest('.sb-item-menu-wrap')) {
-        openSidebarMenuId = null;
-        document.querySelectorAll('.sb-dropdown-menu.open').forEach(m => m.classList.remove('open'));
+        if (typeof closeAllSidebarMenus === 'function') {
+          closeAllSidebarMenus();
+        } else {
+          openSidebarMenuId = null;
+          document.querySelectorAll('.sb-dropdown-menu.open').forEach(m => m.classList.remove('open', 'open-up'));
+        }
       }
     });
 
@@ -1105,7 +1109,7 @@
 
       if (parsed) {
         db = {
-          version: '4.15.7',
+          version: '4.15.8',
           folders: Array.isArray(parsed.folders) ? parsed.folders : [],
           deletedFolderIds: (parsed.deletedFolderIds && typeof parsed.deletedFolderIds === 'object') ? parsed.deletedFolderIds : {},
           deletedNoteIds: (parsed.deletedNoteIds && typeof parsed.deletedNoteIds === 'object') ? parsed.deletedNoteIds : {},
@@ -2007,7 +2011,7 @@
     window.onCloudPowerStateChange = (st) => updatePowerSyncBadgeUI(st);
 
     function saveDatabase(triggerCloud = true, immediatePersist = false) {
-      db.version = '4.15.7';
+      db.version = '4.15.8';
       if (triggerCloud) {
         db.updatedAt = Date.now();
         const activeNote = getActiveNote();
