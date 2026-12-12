@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143528" />
-  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.15.4</title>
+  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.15.5</title>
 
   <!-- 8 Eğitim & Okuma Yazı Tipi (Offline'da sistem fontlarına sorunsuz düşer) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -37,7 +37,7 @@
           </div>
           <div>
             <div class="brand-title">Sohbet Okulu</div>
-            <div class="brand-sub">Ders stüdyosu · v4.15.4</div>
+            <div class="brand-sub">Ders stüdyosu · v4.15.5</div>
           </div>
         </div>
         <button type="button" class="sidebar-collapse-icon" onclick="toggleSidebar(event)" title="Sol Paneli Daralt">◧</button>
@@ -583,11 +583,11 @@
     </div>
   </div>
 
-  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.15.4) -->
+  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.15.5) -->
   <div class="modal-backdrop" id="backupModal">
     <div class="modal-box" style="max-width:680px;">
       <div class="modal-head">
-        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.15.4)</strong>
+        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.15.5)</strong>
         <button class="card-mini-btn" onclick="closeModal('backupModal')">✕ Kapat</button>
       </div>
 
@@ -642,7 +642,12 @@
         <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📜 Sürüm Notları (Son 3 Güncelleme)</div>
 
         <div class="changelog-item">
-          <span class="changelog-ver">v4.15.4 — Faz 2C Final: Yana Genişleme + Oto-Uzama/Daraltma, Grafik Rolü, Döndürme/Aynalama, 2D/3D Grafik &amp; Tablo, Zoom Box ve Tekrar Bandı (Güncel)</span>
+          <span class="changelog-ver">v4.15.5 — Cerrahi UI &amp; Esnek Ekran Düzeni Onarımı (Güncel)</span>
+          Serbest döndürme tutamacı (<code>↻</code>) seçim kutusu üst kenarından en az 28px yukarıya (32×32px dokunma alanı) alındı ve <code>#soInkSelectionBar</code> varsayılan olarak seçim kutusunun altına (<code>rect.bottom + 12px</code>, yer yoksa <code>↻</code> üstüne binmeden en az 52px yukarıya + 8px ekran clamp) konumlandırıldı. Üst çubuk (<code>.topbar</code>) sol grup ve <code>Oku | Metin | Kalem</code> anahtarı çakışmayacak şekilde sabitlenip sağ ikincil araçlar yatay kaydırılabilir tek satıra alındı; dar telefon (<code>&lt;=430px</code>, %100 çekmece), geniş telefon (<code>431–720px</code>), dikey tablet (<code>721–920px</code>, 280px overlay sol panel), yatay tablet (<code>921–1180px</code>), standart PC ve geniş monitör (<code>body.ink-mode</code> 1360px) kırılımlarıyla <code>100dvh</code> / <code>safe-area-inset</code> uyumu eklendi. <code>#soInkToolbar</code> kırılmayan kompakt yatay kaydırılabilir ince şeride, <code>#sidebar</code> taşma korumasına ve <code>.so-ink-block-bar</code> dar kartlarda temiz satır sarmaya geçirildi.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.15.4 — Faz 2C Final: Yana Genişleme + Oto-Uzama/Daraltma, Grafik Rolü, Döndürme/Aynalama, 2D/3D Grafik &amp; Tablo, Zoom Box ve Tekrar Bandı</span>
           Yana genişlemeyi kilitleyen <code>.card-content * { max-width: 100% !important; }</code> çakışması ve kaydırma sarmalayıcısı onarıldı; tuval sahnesi + SVG gerçek piksel genişliğine geçirildi, alt çubuğa her zaman erişilebilir <strong>[ + Aşağı (+280px) ] [ + Yana (+320px) ] [ ↙️ Daralt ]</strong> (geri alınabilir boşluk toplayıcı) ve üst bara 1-tık <strong>⚡ Oto Uzama: Açık / Kapalı</strong> anahtarı eklendi, aktif <code>&lt;canvas&gt;</code> yatay kaydırmayla (<code>scrollLeft</code>) sıfır kayma ile hizalandı. Semantik rollere ve tüm 5 tema paletine bağımsız <strong>Grafik (<code>g</code>)</strong> rolü; seçim kutusuna 15° mıknatıslanmalı <strong>Serbest Döndürme (<code>↻</code>)</strong> tutamacı ve kapsüle <strong>↻ 90° / ⇄ / ⇅</strong> düğmeleri eklendi. Yeni izole <code>js/math-widgets.js</code> modülüyle <strong>2D X–Y</strong> (nokta &amp; kesikli eksen iz düşümleri, doğru/eğri), <strong>3D X–Y–Z</strong> (İzometrik / Mühendislik / Yatay, 3B iz düşüm kutusu) ve <strong>Vektör Tablo</strong> (Ham / Hibrit) eklendi. Yeni <code>js/zoom-box.js</code> ile iPadOS Scribble uyumlu <strong>Zoom Box</strong> (<em>Temiz Metin / El Yazısı Stili</em>) ve kalem araç çubuğuna <strong>🎞️ Tekrar Bandı (Tape)</strong> (<code>📖 Oku</code> modunda dokun-aç/kapa, baskıda varsayılan açık + isteğe bağlı <em>Çalışma Kağıdı kapalı bas</em>) devreye alındı.
         </div>
 

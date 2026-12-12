@@ -1,5 +1,5 @@
     /* ==========================================================================
-       SOHBET OKULU v4.15.4 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
+       SOHBET OKULU v4.15.5 — HİBRİT DEPOLAMA (LOCALSTORAGE + INDEXEDDB) & MODEL
        ========================================================================== */
     const MOBILE_MAX_W = 720, TABLET_MAX_W = 1180;
     const DB_KEY = 'ders_studyosu_db_v1';
@@ -19,7 +19,7 @@
     const ROMANS = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.'];
 
     let db = {
-      version: '4.15.4',
+      version: '4.15.5',
       folders: [],
       deletedFolderIds: {},
       deletedNoteIds: {},
@@ -1105,7 +1105,7 @@
 
       if (parsed) {
         db = {
-          version: '4.15.4',
+          version: '4.15.5',
           folders: Array.isArray(parsed.folders) ? parsed.folders : [],
           deletedFolderIds: (parsed.deletedFolderIds && typeof parsed.deletedFolderIds === 'object') ? parsed.deletedFolderIds : {},
           deletedNoteIds: (parsed.deletedNoteIds && typeof parsed.deletedNoteIds === 'object') ? parsed.deletedNoteIds : {},
@@ -2007,7 +2007,7 @@
     window.onCloudPowerStateChange = (st) => updatePowerSyncBadgeUI(st);
 
     function saveDatabase(triggerCloud = true, immediatePersist = false) {
-      db.version = '4.15.4';
+      db.version = '4.15.5';
       if (triggerCloud) {
         db.updatedAt = Date.now();
         const activeNote = getActiveNote();

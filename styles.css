@@ -4286,9 +4286,9 @@
     .so-sel-rot-stem {
       position: absolute;
       left: 50%;
-      top: -26px;
+      top: -28px;
       width: 2px;
-      height: 20px;
+      height: 28px;
       background: var(--accent);
       transform: translateX(-50%);
       pointer-events: none;
@@ -4296,34 +4296,35 @@
     .so-sel-rot-handle {
       position: absolute;
       left: 50%;
-      top: -46px;
-      width: 26px;
-      height: 26px;
+      top: -60px;
+      width: 32px;
+      height: 32px;
       transform: translateX(-50%);
       border-radius: 50%;
       background: var(--bg-elevated, #fff);
       border: 2.2px solid var(--accent);
       color: var(--accent);
-      font-size: 14px;
+      font-size: 16px;
       font-weight: 800;
       display: flex;
       align-items: center;
       justify-content: center;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
       cursor: grab;
+      pointer-events: auto;
       touch-action: none;
-      z-index: 4;
+      z-index: 6;
     }
     .so-sel-rot-handle::after {
       content: '';
       position: absolute;
-      inset: -9px;
+      inset: -6px;
     }
     .so-sel-rot-handle:active { cursor: grabbing; background: var(--accent); color: #fff; }
     .so-sel-angle-badge {
       position: absolute;
       left: 50%;
-      top: -74px;
+      top: -90px;
       transform: translateX(-50%);
       padding: 2px 8px;
       border-radius: 999px;
@@ -4661,4 +4662,397 @@
     body:not(.ink-mode) .so-ink-tape {
       pointer-events: auto;
       cursor: pointer;
+    }
+
+    /* ==========================================================================
+       v4.15.5 — CERRAHİ UI, ESNEK CİHAZ KIRILIMLARI, 100dvh / SAFE-AREA &
+       ÜST ÇUBUK / KALEM ŞERİDİ / SOL ÇEKMECE / TUVAL BAŞLIĞI ONARIMI
+       ========================================================================== */
+    html, body {
+      height: 100%;
+      height: 100dvh;
+    }
+    .app-shell {
+      height: 100vh;
+      height: 100dvh;
+    }
+    .main-stage {
+      min-height: 0;
+      height: 100%;
+    }
+    .mobile-bottom-nav {
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .so-scratchpad-drawer {
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    /* 1. Üst Çubuk (.topbar): Çakışmasız Tek Satır + Yatay Kaydırılabilir Sağ Grup */
+    .topbar {
+      flex-wrap: nowrap;
+      padding-top: max(6px, env(safe-area-inset-top));
+      padding-left: max(12px, env(safe-area-inset-left));
+      padding-right: max(12px, env(safe-area-inset-right));
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    .topbar-left > .sidebar-reopen-btn,
+    .topbar-left > .tool-btn {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 6px;
+      flex: 0 1 auto;
+      min-width: 0;
+      max-width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .topbar-right::-webkit-scrollbar { display: none; }
+    .topbar-right > * {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .topbar-right > .studio-mode-switch {
+      margin-left: auto;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    /* 2. Kalem Çubuğu (#soInkToolbar): Kırılmayan, Kompakt Yatay Kaydırılabilir Maks 2 İnce Şerit */
+    .so-ink-toolbar {
+      padding: 4px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
+    }
+    .so-ink-bar-inner {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 5px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      max-width: 1360px;
+      margin: 0 auto;
+    }
+    .so-ink-bar-inner::-webkit-scrollbar { display: none; }
+    .so-ink-bar-inner > * { flex-shrink: 0; }
+    .so-ink-tb-btn {
+      height: 30px;
+      min-width: 30px;
+      padding: 0 7px;
+      flex-shrink: 0;
+    }
+    .so-ink-palette-stack {
+      display: inline-flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 2px 5px;
+      flex-shrink: 0;
+    }
+    .so-ink-palette-row,
+    .so-ink-slots-row {
+      display: inline-flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 4px;
+    }
+    .so-ink-swatch {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+    .so-ink-color-picker-wrap {
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+    .so-ink-slot {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+    .so-ink-w-btn {
+      width: 26px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+    .so-ink-tpl-select {
+      height: 30px;
+      flex-shrink: 0;
+    }
+
+    /* 3. Sol Çekmece (#sidebar): Dikey Sıkışma & Taşma Koruması */
+    .sidebar .brand-bar,
+    .sidebar .brand-id,
+    .sidebar .brand-id > div,
+    .sidebar .sb-section-label,
+    .sidebar .folder-header,
+    .sidebar .note-item,
+    .sidebar .sb-nav-item,
+    .sidebar .sb-footer-link,
+    .sidebar .sidebar-search-box,
+    .sidebar .cta-new-note-btn,
+    .sidebar .passive-add-note-btn,
+    .sidebar .account-bottom-card,
+    .sidebar .user-status-info,
+    .sidebar .sidebar-pool-switch {
+      min-width: 0;
+    }
+    .sidebar .brand-title,
+    .sidebar .brand-sub,
+    .sidebar .note-item-title,
+    .sidebar .folder-header > span:not(.item-actions),
+    .sidebar .sb-nav-item > span:first-child,
+    .sidebar .sb-footer-link,
+    .sidebar .passive-add-note-btn,
+    .sidebar .user-name-text,
+    .sidebar .user-role-sub,
+    .sidebar .sb-pool-tab {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .sidebar .folder-header > span:not(.item-actions) {
+      flex: 1 1 auto;
+    }
+    .sidebar .folder-header,
+    .sidebar .note-item {
+      max-width: 100%;
+      overflow: hidden;
+    }
+    .sidebar .item-actions,
+    .sidebar .sb-nav-count,
+    .sidebar .folder-create-pill,
+    .sidebar .sidebar-collapse-icon,
+    .sidebar .auth-mini-btn {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    /* 4. Tuval Üst Başlığı (.so-ink-block-bar): Dar Kartlarda Temiz Satır Sarma & Gap */
+    .so-ink-block-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px 8px;
+      padding: 6px 10px;
+      min-width: 0;
+    }
+    .so-ink-block-badge {
+      min-width: 0;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .so-ink-block-bar-acts {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px 6px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .so-ink-block-bar-acts > * {
+      flex-shrink: 0;
+      max-width: 100%;
+    }
+    .so-ink-mini-btn {
+      white-space: nowrap;
+    }
+
+    /* 5. Esnek Cihaz Kırılımları: Dar Telefon -> Geniş Telefon -> Tablet -> PC -> Geniş Monitör */
+    /* Standart PC (1181-1600px) & Geniş Monitör (>=1601px) */
+    @media (min-width: 1181px) {
+      .editor-container {
+        max-width: var(--reading-max-w, 980px);
+        margin: 0 auto;
+      }
+      body.ink-mode:not([data-read-width="narrow"]):not([data-read-width="full"]) .editor-container {
+        max-width: 1360px;
+      }
+    }
+    @media (min-width: 1601px) {
+      .editor-scroll {
+        padding-left: 32px;
+        padding-right: 32px;
+      }
+    }
+
+    /* Yatay Tablet / Yarım PC (921-1180px, iPad 9 Yatay) */
+    @media (min-width: 921px) and (max-width: 1180px) {
+      .topbar {
+        gap: 6px;
+        padding-left: max(10px, env(safe-area-inset-left));
+        padding-right: max(10px, env(safe-area-inset-right));
+      }
+      .topbar-left {
+        flex: 0 1 auto;
+        min-width: 0;
+        gap: 6px;
+      }
+      .topbar-note-crumb {
+        max-width: 140px;
+      }
+      .battery-detail-text,
+      .topbar-scratchpad-btn .tb-lbl {
+        display: none;
+      }
+      .topbar-right {
+        flex: 0 1 auto;
+        gap: 5px;
+      }
+      .topbar .tool-btn {
+        padding: 0 8px;
+        font-size: 12px;
+      }
+    }
+
+    /* Dikey Tablet (721-920px, iPad 9 Dikey / Android Tablet) */
+    @media (min-width: 721px) and (max-width: 920px) {
+      .topbar {
+        gap: 5px;
+        padding-left: max(8px, env(safe-area-inset-left));
+        padding-right: max(8px, env(safe-area-inset-right));
+      }
+      .topbar-left {
+        flex: 0 0 auto;
+        gap: 5px;
+      }
+      .topbar-note-crumb,
+      .battery-detail-text,
+      .topbar-scratchpad-btn .tb-lbl {
+        display: none;
+      }
+      .topbar-right {
+        flex: 1 1 auto;
+        gap: 4px;
+        min-width: 0;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .topbar .tool-btn {
+        padding: 0 8px;
+        font-size: 12px;
+      }
+      .sidebar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 280px;
+        max-width: 85vw;
+        height: 100dvh;
+        max-height: min(100dvh, var(--vv-h, 100dvh));
+        z-index: 50;
+        padding-top: env(safe-area-inset-top);
+        box-shadow: 8px 0 24px rgba(0, 0, 0, 0.22);
+      }
+      .app-shell.sidebar-collapsed .sidebar {
+        width: 0 !important;
+        min-width: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        overflow: hidden !important;
+        pointer-events: none !important;
+        visibility: hidden !important;
+      }
+    }
+
+    /* Geniş Telefon / iPad Split View (431-720px) */
+    @media (min-width: 431px) and (max-width: 720px) {
+      .topbar {
+        gap: 4px;
+        padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
+      }
+      .topbar-left {
+        flex: 0 0 auto;
+        gap: 4px;
+      }
+      .topbar-right {
+        flex: 1 1 auto;
+        gap: 4px;
+        min-width: 0;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .topbar .tb-lbl { display: none; }
+    }
+
+    /* Dar Telefon & Kompakt Mobil Üst/Kalem/Tuval Düzeni (<=720px ve <=430px) */
+    @media (max-width: 720px) {
+      .so-ink-tb-btn {
+        height: 28px;
+        min-width: 28px;
+        padding: 0 5px;
+      }
+      .so-ink-swatch { width: 19px; height: 19px; }
+      .so-ink-slot { width: 17px; height: 17px; }
+      .so-ink-sep { height: 18px; }
+    }
+    @media (max-width: 520px) {
+      .so-ink-block-bar {
+        align-items: flex-start;
+        gap: 6px;
+        padding: 6px 8px;
+      }
+      .so-ink-block-bar-acts {
+        width: 100%;
+        gap: 5px;
+      }
+      .so-ink-expand-select {
+        max-width: 132px;
+      }
+      .so-ink-mini-btn {
+        min-height: 28px;
+        padding: 0 7px;
+      }
+    }
+    @media (max-width: 430px) {
+      .topbar {
+        gap: 3px;
+        padding: max(5px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) 5px max(6px, env(safe-area-inset-left));
+      }
+      .topbar-left {
+        flex: 0 0 auto;
+        gap: 3px;
+      }
+      .topbar-right {
+        flex: 1 1 auto;
+        gap: 3px;
+        min-width: 0;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .topbar .tb-lbl,
+      .mode-seg-btn .mode-lbl {
+        display: none !important;
+      }
+      .topbar .tool-btn {
+        padding: 0 6px;
+        font-size: 11.5px;
+        min-height: 34px;
+        height: 34px;
+      }
+      .mode-seg-btn {
+        padding: 0 6px;
+        height: 30px;
+      }
+      body.is-mobile-ui .sidebar,
+      body.is-mobile-ui #rightDrawer {
+        width: 100%;
+        max-width: 100vw;
+      }
     }

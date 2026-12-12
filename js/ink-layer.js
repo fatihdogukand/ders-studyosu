@@ -1509,14 +1509,54 @@
     bar.style.visibility = 'visible';
 
     const footRect = selectionState.blockEl.querySelector('.so-ink-block-foot')?.getBoundingClientRect() || null;
-    const prefer = boxRect.top < (vp.top + 96) ? 'below' : (boxRect.bottom > (vp.bottom - 96) ? 'above' : 'above');
-    positionBodyPopover(bar, boxRect, {
-      prefer,
-      align: 'center',
-      gap: 12,
-      margin: 8,
-      avoidRect: footRect
-    });
+    const rotEl = box.querySelector('.so-sel-rot-handle');
+    const rotRect = rotEl ? rotEl.getBoundingClientRect() : null;
+    const margin = 8;
+
+    bar.style.position = 'fixed';
+    bar.style.right = 'auto';
+    bar.style.bottom = 'auto';
+    bar.style.transform = 'none';
+    bar.style.maxWidth = Math.max(180, Math.floor(vp.width - margin * 2)) + 'px';
+    bar.style.maxHeight = Math.max(160, Math.floor(vp.height - margin * 2)) + 'px';
+
+    const barMeasure = bar.getBoundingClientRect();
+    const barW = Math.min(barMeasure.width || bar.offsetWidth || 260, vp.width - margin * 2);
+    const barH = Math.min(barMeasure.height || bar.offsetHeight || 42, vp.height - margin * 2);
+
+    let barX = boxRect.left + (boxRect.width / 2) - (barW / 2);
+    barX = Math.max(vp.left + margin, Math.min(vp.right - margin - barW, barX));
+
+    // Varsayılan: seçili kutunun altına (rect.bottom + 12px); altta pay yoksa
+    // üstte ama ↻ tutamacının en az 52px üstünde (ve ↻ üst kenarından en az 12px temiz boşlukla).
+    const yBelow = boxRect.bottom + 12;
+    const topSafeEdge = Math.min(boxRect.top - 52, rotRect ? (rotRect.top - 12) : (boxRect.top - 72));
+    const yAbove = topSafeEdge - barH;
+    const fitsBelow = (yBelow + barH) <= (vp.bottom - margin);
+    const fitsAbove = yAbove >= (vp.top + margin);
+
+    let barY;
+    if (fitsBelow) {
+      barY = yBelow;
+    } else if (fitsAbove) {
+      barY = yAbove;
+    } else {
+      barY = vp.bottom - margin - barH;
+    }
+    barY = Math.max(vp.top + margin, Math.min(vp.bottom - margin - barH, barY));
+
+    // Clamp sonrası ↻ tutamacının üstüne binmeyi kesin engelle
+    if (rotRect && rotRect.height > 0) {
+      const rotGuardTop = rotRect.top - 6;
+      const rotGuardBottom = rotRect.bottom + 6;
+      if (barY < rotGuardBottom && (barY + barH) > rotGuardTop) {
+        const safeBelowRot = Math.min(vp.bottom - margin - barH, Math.max(boxRect.bottom + 12, rotGuardBottom + 8));
+        barY = Math.max(vp.top + margin, safeBelowRot);
+      }
+    }
+
+    bar.style.left = Math.round(barX) + 'px';
+    bar.style.top = Math.round(barY) + 'px';
 
     const stylePop = document.getElementById('soInkSelectionStylePopover');
     if (stylePop && selectionState.colorMenuOpen) {
