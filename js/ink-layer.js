@@ -2938,13 +2938,14 @@
       if (e.target.closest('.so-ink-sel-bar')) return;
       const touches = e.touches || [];
       const changed = e.changedTouches || [];
-      // "Sadece Kalem" açık olsa bile seçili öğe kutusu, 8 tutamaç ve döndürme kolu parmakla sürüklenebilsin
+      // Seçili öğe kutusu, 8 tutamaç ve ↻ döndürme kolu her zaman parmakla çalışsın
       if (e.target.closest('.so-ink-sel-box, .so-sel-handle, .so-sel-rot-handle')) {
         if (touches.length === 1) e.preventDefault();
         return;
       }
-      // ∑ Yapı / 3B şekil yerleştirme veya dokunarak çizimde tek parmak aktif
-      if (pendingMathStamp || prefs.inputMode === 'touch-draw') {
+      const isSelectTool = !pendingMathStamp && prefs.tool === 'select';
+      // Dokunarak çizim veya Seçim (Kement/Alan) aracında tek parmak etkileşimi aktif, 2 parmak kaydırır
+      if (prefs.inputMode === 'touch-draw' || isSelectTool) {
         if (touches.length === 1) {
           e.preventDefault();
         } else if (touches.length >= 2 && activeStroke && activeStroke.pointerType === 'touch') {
@@ -2954,6 +2955,7 @@
         }
         return;
       }
+      // Sadece Kalem (Çizim/Silgi/Yapı/Bant): parmak preventDefault() çağırmaz, yalnız stylus engeller
       if (prefs.inputMode === 'pen-only') {
         let hasStylus = false;
         for (let i = 0; i < touches.length; i++) {
@@ -2973,6 +2975,7 @@
 
     // Masaüstünde veya hover destekli kalemde silgi halkasını canlı göster
     stageEl.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch' && prefs.inputMode === 'pen-only') return;
       if (prefs.tool === 'eraser' && !activeStroke && canDrawOnStage(blockEl)) {
         const doc = getDocForElement(blockEl);
         showEraserRingAt(stageEl, doc, e.clientX, e.clientY);
@@ -3009,7 +3012,8 @@
         }
       }
 
-      if (e.pointerType === 'touch' && prefs.inputMode === 'pen-only' && !pendingMathStamp) return;
+      const isSelectTool = !pendingMathStamp && prefs.tool === 'select';
+      if (e.pointerType === 'touch' && prefs.inputMode === 'pen-only' && !isSelectTool) return;
 
       if (!isScratchpadEl(blockEl) && !document.body.classList.contains('ink-mode')) {
         if (typeof window.setStudioMode === 'function') {
@@ -3018,7 +3022,7 @@
       }
 
       e.stopPropagation();
-      if (e.pointerType === 'pen' || prefs.inputMode === 'touch-draw' || pendingMathStamp) {
+      if (e.pointerType === 'pen' || prefs.inputMode === 'touch-draw' || isSelectTool) {
         e.preventDefault();
       }
 
@@ -4378,7 +4382,12 @@
   }
 
   function applyInputModeBodyClass() {
-    document.body.classList.toggle('ink-touch-draw', prefs.inputMode === 'touch-draw');
+    const isSelectTool = !pendingMathStamp && prefs.tool === 'select';
+    const isTouchDraw = prefs.inputMode === 'touch-draw';
+    const isPenOnlyPan = !isTouchDraw && !isSelectTool;
+    document.body.classList.toggle('ink-touch-draw', isTouchDraw);
+    document.body.classList.toggle('ink-select-touch', !isTouchDraw && isSelectTool);
+    document.body.classList.toggle('ink-pen-only-pan', isPenOnlyPan);
   }
 
   function setDefaultTemplateFromToolbar(tplId) {
@@ -5054,6 +5063,7 @@
   }
 
   function refreshToolbarControls() {
+    applyInputModeBodyClass();
     const bar = document.getElementById('soInkToolbar');
     if (bar) {
       bar.querySelectorAll('[data-ink-tool]').forEach(btn => {

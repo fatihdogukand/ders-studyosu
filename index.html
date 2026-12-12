@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143528" />
-  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.15.5</title>
+  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.15.6</title>
 
   <!-- 8 Eğitim & Okuma Yazı Tipi (Offline'da sistem fontlarına sorunsuz düşer) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -37,7 +37,7 @@
           </div>
           <div>
             <div class="brand-title">Sohbet Okulu</div>
-            <div class="brand-sub">Ders stüdyosu · v4.15.5</div>
+            <div class="brand-sub">Ders stüdyosu · v4.15.6</div>
           </div>
         </div>
         <button type="button" class="sidebar-collapse-icon" onclick="toggleSidebar(event)" title="Sol Paneli Daralt">◧</button>
@@ -583,11 +583,11 @@
     </div>
   </div>
 
-  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.15.5) -->
+  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.15.6) -->
   <div class="modal-backdrop" id="backupModal">
     <div class="modal-box" style="max-width:680px;">
       <div class="modal-head">
-        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.15.5)</strong>
+        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.15.6)</strong>
         <button class="card-mini-btn" onclick="closeModal('backupModal')">✕ Kapat</button>
       </div>
 
@@ -642,7 +642,12 @@
         <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📜 Sürüm Notları (Son 3 Güncelleme)</div>
 
         <div class="changelog-item">
-          <span class="changelog-ver">v4.15.5 — Cerrahi UI &amp; Esnek Ekran Düzeni Onarımı (Güncel)</span>
+          <span class="changelog-ver">v4.15.6 — Sadece Kalem Modunda Parmakla Tuvalde Gezinme &amp; Seçim İzni (Güncel)</span>
+          <code>🖊️ Sadece Kalem</code> açıkken çizim/silgi/yapı/bant araçlarında parmak teması artık hiçbir çizim, silme, yerleştirme veya <code>preventDefault()</code> tetiklemez; <code>body.ink-pen-only-pan</code> ile tuval sahnesinde <code>touch-action: pan-x pan-y</code> aktif olarak geniş tuvalde sağa-sola ve sayfa boyunca yukarı-aşağı doğal gezinme sağlanır (yalnız stylus teması engeller). <code>Seçim (Kement / Alan)</code> aracına geçildiğinde <code>body.ink-select-touch</code> (<code>touch-action: none</code>) ile parmakla kement/alan taraması, seçme, taşıma, 8 noktadan boyutlandırma ve <code>↻</code> döndürme çalışır; kaleme/silgiye dönülünce anında parmakla gezinmeye geçilir.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.15.5 — Cerrahi UI &amp; Esnek Ekran Düzeni Onarımı</span>
           Serbest döndürme tutamacı (<code>↻</code>) seçim kutusu üst kenarından en az 28px yukarıya (32×32px dokunma alanı) alındı ve <code>#soInkSelectionBar</code> varsayılan olarak seçim kutusunun altına (<code>rect.bottom + 12px</code>, yer yoksa <code>↻</code> üstüne binmeden en az 52px yukarıya + 8px ekran clamp) konumlandırıldı. Üst çubuk (<code>.topbar</code>) sol grup ve <code>Oku | Metin | Kalem</code> anahtarı çakışmayacak şekilde sabitlenip sağ ikincil araçlar yatay kaydırılabilir tek satıra alındı; dar telefon (<code>&lt;=430px</code>, %100 çekmece), geniş telefon (<code>431–720px</code>), dikey tablet (<code>721–920px</code>, 280px overlay sol panel), yatay tablet (<code>921–1180px</code>), standart PC ve geniş monitör (<code>body.ink-mode</code> 1360px) kırılımlarıyla <code>100dvh</code> / <code>safe-area-inset</code> uyumu eklendi. <code>#soInkToolbar</code> kırılmayan kompakt yatay kaydırılabilir ince şeride, <code>#sidebar</code> taşma korumasına ve <code>.so-ink-block-bar</code> dar kartlarda temiz satır sarmaya geçirildi.
         </div>
 

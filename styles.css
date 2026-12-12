@@ -5056,3 +5056,28 @@
         max-width: 100vw;
       }
     }
+
+    /* ==========================================================================
+       v4.15.6 — SADECE KALEM PARMAKLA GEZİNME (PAN) & SEÇİM ARACI İZNİ
+       ========================================================================== */
+    body.ink-pen-only-pan .so-ink-stage,
+    body.ink-pen-only-pan .so-ink-active-canvas,
+    body.ink-pen-only-pan .so-ink-live-canvas,
+    body.ink-pen-only-pan .so-ink-svg {
+      touch-action: pan-x pan-y;
+    }
+    body.ink-select-touch .so-ink-stage,
+    body.ink-select-touch .so-ink-active-canvas,
+    body.ink-select-touch .so-ink-live-canvas,
+    body.ink-select-touch .so-ink-svg,
+    body.ink-touch-draw .so-ink-stage,
+    body.ink-touch-draw .so-ink-active-canvas,
+    body.ink-touch-draw .so-ink-live-canvas,
+    body.ink-touch-draw .so-ink-svg {
+      touch-action: none;
+    }
+    body.ink-pen-only-pan .so-ink-sel-box,
+    body.ink-pen-only-pan .so-sel-handle,
+    body.ink-pen-only-pan .so-sel-rot-handle {
+      touch-action: none;
+    }
