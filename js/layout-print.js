@@ -307,7 +307,7 @@
     let printPreviewBadgesVisible = false;
 
     function clearAutoPageBreaks() {
-      document.body.classList.remove('print-fit-tables', 'print-clean-book', 'print-closed-tapes');
+      document.body.classList.remove('print-fit-tables', 'print-clean-book', 'print-closed-tapes', 'so-print-ink-expand', 'so-print-ink-hide');
       document.querySelectorAll('.auto-page-break').forEach(el => el.classList.remove('auto-page-break'));
       document.querySelectorAll('.allow-internal-break').forEach(el => el.classList.remove('allow-internal-break'));
       document.querySelectorAll('.print-keep-with-next').forEach(el => el.classList.remove('print-keep-with-next'));
@@ -525,10 +525,13 @@
       const unitBreakOn = Boolean(document.getElementById('printUnitBreakChk')?.checked);
       const fitTables = document.getElementById('printFitTablesChk')?.checked !== false;
       const closeTapes = Boolean(document.getElementById('printClosedTapesChk')?.checked);
+      const inkPrintMode = document.getElementById('soPrintInkMode')?.value || 'screen';
       const plan = computeAutoPageBreaks(strategy, unitBreakOn);
       applyComputedPrintBreaks(plan, strategy, false);
       if (fitTables) document.body.classList.add('print-fit-tables');
       if (closeTapes) document.body.classList.add('print-closed-tapes');
+      if (inkPrintMode === 'expand') document.body.classList.add('so-print-ink-expand');
+      else if (inkPrintMode === 'hide') document.body.classList.add('so-print-ink-hide');
       closeModal('printOptimizerModal');
 
       const cleanup = () => {

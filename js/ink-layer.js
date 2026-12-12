@@ -2423,8 +2423,13 @@
       `;
       bindSafeTap(topBar.querySelector('.so-ink-tpl-btn'), () => cycleBlockTemplate(blockEl));
     } else {
+      const isCollapsed = blockEl.getAttribute('data-ink-collapsed') === '1';
       topBar.innerHTML = `
-        <span class="so-ink-block-badge">${SVG_ICONS.ballpoint}<span>Çizim Tuvali</span></span>
+        <div class="so-ink-bar-head">
+          <button type="button" class="so-ink-collapse-btn" title="Çizim tuvalini daralt / genişlet" aria-expanded="${isCollapsed ? 'false' : 'true'}">${isCollapsed ? '▸' : '▾'}</button>
+          <span class="so-ink-block-badge">${SVG_ICONS.ballpoint}<span>Çizim Tuvali</span></span>
+          <button type="button" class="so-ink-collapsed-pill" title="Çizim tuvalini aç">Kapalı · Aç</button>
+        </div>
         <div class="so-ink-block-bar-acts">
           <select class="so-ink-mini-btn so-ink-expand-select" title="Genişleme Yönü Kilidi">${expandOptionsHtml}</select>
           <button type="button" class="so-ink-mini-btn so-ink-auto-expand-btn" title="Otomatik genişlemeyi aç/kapat">⚡ Oto Uzama: Açık</button>
@@ -2433,6 +2438,8 @@
           <button type="button" class="so-ink-mini-btn so-ink-del-btn" title="Çizim tuvalini karttan sil">${SVG_ICONS.trash}<span>Sil</span></button>
         </div>
       `;
+      bindSafeTap(topBar.querySelector('.so-ink-collapse-btn'), () => toggleInkBlockCollapsed(blockEl));
+      bindSafeTap(topBar.querySelector('.so-ink-collapsed-pill'), () => toggleInkBlockCollapsed(blockEl));
       bindSafeTap(topBar.querySelector('.so-ink-tpl-btn'), () => cycleBlockTemplate(blockEl));
       bindSafeTap(topBar.querySelector('.so-ink-clear-btn'), () => clearInkBlock(blockEl));
       bindSafeTap(topBar.querySelector('.so-ink-del-btn'), () => deleteInkBlock(blockEl));
@@ -2472,6 +2479,29 @@
 
     bindStageEvents(blockEl, stage);
     renderSvgIntoBlock(blockEl, doc);
+  }
+
+  function applyCollapsedUiToBlock(blockEl, collapsed) {
+    if (!blockEl) return;
+    if (collapsed) blockEl.setAttribute('data-ink-collapsed', '1');
+    else blockEl.removeAttribute('data-ink-collapsed');
+    const btn = blockEl.querySelector('.so-ink-collapse-btn');
+    if (btn) {
+      btn.textContent = collapsed ? '▸' : '▾';
+      btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    }
+  }
+
+  function toggleInkBlockCollapsed(blockEl) {
+    if (!blockEl || isOverlayEl(blockEl) || isScratchpadEl(blockEl)) return;
+    const nowCollapsed = blockEl.getAttribute('data-ink-collapsed') !== '1';
+    if (nowCollapsed && selectionState?.blockEl === blockEl) clearSelection();
+    applyCollapsedUiToBlock(blockEl, nowCollapsed);
+    const rowEl = blockEl.closest('.block-row');
+    const containerEl = blockEl.closest('.card-content, .premise-text-area, .premise-media-area, .side-note-body');
+    if (rowEl && containerEl) {
+      syncHostContainerToModel(rowEl, containerEl);
+    }
   }
 
   function extendCanvasHeight(blockEl, deltaPx = 280, isAuto = false) {
@@ -3803,7 +3833,8 @@
             h: n.getAttribute('data-ink-h'),
             tpl: n.getAttribute('data-ink-tpl'),
             expand: n.getAttribute('data-ink-expand'),
-            autoExpand: n.getAttribute('data-ink-auto-expand')
+            autoExpand: n.getAttribute('data-ink-auto-expand'),
+            collapsed: n.getAttribute('data-ink-collapsed') === '1'
           });
         });
       }
@@ -3811,6 +3842,9 @@
     for (const t of targets) {
       const live = document.querySelector(`[data-ink-id="${t.id}"]`);
       if (!live) continue;
+      if ((live.getAttribute('data-ink-collapsed') === '1') !== t.collapsed) {
+        applyCollapsedUiToBlock(live, t.collapsed);
+      }
       if (live.getAttribute('data-asset') !== t.hash) {
         if (t.hash) live.setAttribute('data-asset', t.hash);
         if (t.w) live.setAttribute('data-ink-w', t.w);

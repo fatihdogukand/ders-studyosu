@@ -20,7 +20,7 @@
       return out;
     }
     function buildStandaloneNoteHtml(note) {
-      const APP_VER = '4.15.6';
+      const APP_VER = '4.15.7';
       const safeTitle = escapeHtml(note.title || 'Ders Notu');
       const liveCss = getLiveAppCssText();
       const standaloneExtraCss = `
@@ -65,13 +65,81 @@
           color: var(--text-main);
           border-color: var(--accent);
         }
+        details.so-standalone-ink-drawer {
+          margin: 10px 0;
+          border: 1px solid var(--border-soft);
+          border-radius: 12px;
+          background: var(--bg-subtle);
+          overflow: hidden;
+        }
+        details.so-standalone-ink-drawer > summary.so-standalone-ink-summary {
+          list-style: none;
+          cursor: pointer;
+          padding: 8px 12px;
+          font-size: 12.5px;
+          font-weight: 700;
+          color: var(--text-main);
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          user-select: none;
+          -webkit-user-select: none;
+        }
+        details.so-standalone-ink-drawer > summary.so-standalone-ink-summary::-webkit-details-marker { display: none; }
+        details.so-standalone-ink-drawer > summary.so-standalone-ink-summary::before {
+          content: '▸';
+          font-size: 12px;
+          color: var(--accent);
+        }
+        details.so-standalone-ink-drawer[open] > summary.so-standalone-ink-summary {
+          border-bottom: 1px solid var(--border-soft);
+        }
+        details.so-standalone-ink-drawer[open] > summary.so-standalone-ink-summary::before {
+          content: '▾';
+        }
+        details.so-standalone-ink-drawer > .so-ink-block {
+          margin: 0 !important;
+          border: none !important;
+          border-radius: 0 !important;
+          overflow-x: auto;
+          -webkit-overflow-scrolling: touch;
+        }
+        details.so-standalone-ink-drawer > .so-ink-block .so-ink-svg {
+          display: block;
+          max-width: 100%;
+          height: auto;
+        }
         @media (max-width: 480px) {
           .so-brand-name { display: none; }
         }
         @media print {
           .so-standalone-footer { border: none; border-top: 1px solid #ddd; border-radius: 0; margin-top: 18px; padding: 10px 0; }
+          details.so-standalone-ink-drawer { border: none !important; background: transparent !important; }
+          details.so-standalone-ink-drawer > summary.so-standalone-ink-summary { display: none !important; }
         }
       `;
+
+      const wrapStandaloneInkDrawers = (rawHtml) => {
+        const str = String(rawHtml || '');
+        if (!str.includes('so-ink-block')) return str;
+        const host = document.createElement('div');
+        host.innerHTML = str;
+        host.querySelectorAll('.so-ink-block').forEach(blk => {
+          if (blk.closest('details.so-standalone-ink-drawer')) return;
+          const isCollapsed = blk.getAttribute('data-ink-collapsed') === '1';
+          const det = document.createElement('details');
+          det.className = 'so-standalone-ink-drawer';
+          if (!isCollapsed) det.setAttribute('open', '');
+          const sum = document.createElement('summary');
+          sum.className = 'so-standalone-ink-summary';
+          sum.textContent = '✏️ Çizim Tuvali (Aç / Gizle)';
+          blk.removeAttribute('data-ink-collapsed');
+          blk.parentNode.insertBefore(det, blk);
+          det.appendChild(sum);
+          det.appendChild(blk);
+        });
+        return host.innerHTML;
+      };
 
       const cleanNote = {
         id: String(note.id || 'shared_note'),
@@ -92,17 +160,17 @@
             align: ['left', 'full', 'right'].includes(p.align) ? p.align : 'full',
             customW: String(p.customW || ''),
             customH: String(p.customH || ''),
-            html: String(p.html || ''),
-            mediaHtml: String(p.mediaHtml || '')
+            html: wrapStandaloneInkDrawers(p.html || ''),
+            mediaHtml: wrapStandaloneInkDrawers(p.mediaHtml || '')
           })) : [],
-          html: String(b.html || ''),
+          html: wrapStandaloneInkDrawers(b.html || ''),
           sideNotes: Array.isArray(b.sideNotes) ? b.sideNotes.map((s, si) => ({
             id: String(s.id || ('sn_' + bi + '_' + si)),
             pos: s.pos === 'bottom' ? 'bottom' : 'right',
             offsetTop: Number(s.offsetTop || 0),
             customW: String(s.customW || ''),
             customH: String(s.customH || ''),
-            html: String(s.html ?? escapeHtml(s.text || ''))
+            html: wrapStandaloneInkDrawers(s.html ?? escapeHtml(s.text || ''))
           })) : []
         }))
       };

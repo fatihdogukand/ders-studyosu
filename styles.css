@@ -2482,6 +2482,11 @@
       .so-ink-toolbar, .so-ink-capsule, .so-scratchpad-drawer, .so-ink-block-bar, .so-ink-block-foot, .so-ink-active-canvas, .so-ink-sel-overlay, .so-ink-sel-bar, .so-sel-style-pop, .so-ink-popover, .so-eraser-ring, .so-ink-placing-banner, .so-zoom-box, .so-mw-modal-backdrop { display: none !important; }
       .so-ink-block { break-inside: avoid; page-break-inside: avoid; border: none !important; box-shadow: none !important; margin: 8px 0 !important; }
       .so-ink-block.allow-internal-break { break-inside: auto; page-break-inside: auto; }
+      .so-ink-block[data-ink-collapsed="1"] { display: none !important; }
+      body.so-print-ink-expand .so-ink-block[data-ink-collapsed="1"] { display: block !important; }
+      body.so-print-ink-expand .so-ink-block[data-ink-collapsed="1"] > .so-ink-scroll-wrap { display: block !important; }
+      body.so-print-ink-hide .so-ink-block,
+      body.so-print-ink-hide .so-ink-overlay { display: none !important; }
       .so-ink-scroll-wrap { overflow: visible !important; }
       .so-ink-stage, .so-ink-svg { display: block !important; width: 100% !important; max-width: 100% !important; height: auto !important; }
       /* Tekrar Bandı (Tape): varsayılan şeffaf/açık basılır (içerik okunabilir); Çalışma Kağıdı modunda kapalı/opak basılır */
@@ -5080,4 +5085,68 @@
     body.ink-pen-only-pan .so-sel-handle,
     body.ink-pen-only-pan .so-sel-rot-handle {
       touch-action: none;
+    }
+
+    /* ==========================================================================
+       v4.15.7 — KATLANABİLİR TUVAL ÇEKMECESİ (TEK İNCE SATIR / PİL DOSTU)
+       ========================================================================== */
+    .so-ink-bar-head {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .so-ink-collapse-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      border: 1px solid var(--border-soft);
+      background: var(--bg-paper);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-grid;
+      place-items: center;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+      touch-action: manipulation;
+    }
+    .so-ink-collapse-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .so-ink-collapsed-pill {
+      display: none;
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 999px;
+      border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border-soft));
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      touch-action: manipulation;
+    }
+    .so-ink-block[data-ink-collapsed="1"] {
+      margin: 6px 0;
+    }
+    .so-ink-block[data-ink-collapsed="1"] > .so-ink-scroll-wrap,
+    .so-ink-block[data-ink-collapsed="1"] > .so-ink-block-foot,
+    .so-ink-block[data-ink-collapsed="1"] > .so-ink-block-bar .so-ink-block-bar-acts {
+      display: none !important;
+    }
+    .so-ink-block[data-ink-collapsed="1"] > .so-ink-block-bar {
+      border-bottom: none;
+      border-radius: 10px;
+      padding: 4px 10px;
+      min-height: 34px;
+    }
+    .so-ink-block[data-ink-collapsed="1"] > .so-ink-block-bar .so-ink-collapsed-pill {
+      display: inline-flex;
+      align-items: center;
     }

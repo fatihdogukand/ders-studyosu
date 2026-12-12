@@ -372,10 +372,13 @@
       const clone = el.cloneNode(true);
       clone.querySelectorAll('.fit-zoom-btn, .auto-page-break-badge, .a4-page-guide, .inline-box-bar[data-ui-ephemeral="1"], .so-ink-active-canvas, .so-ink-block-bar, .so-ink-block-foot, .so-ink-sel-overlay, .so-eraser-ring').forEach(b => b.remove());
       clone.querySelectorAll('.so-ink-block, .so-ink-overlay').forEach(ink => {
+        const isCollapsed = ink.getAttribute('data-ink-collapsed') === '1';
         ink.innerHTML = '';
         ink.removeAttribute('data-hydrated-hash');
         ink.classList.remove('ink-focused');
         ink.setAttribute('contenteditable', 'false');
+        if (isCollapsed) ink.setAttribute('data-ink-collapsed', '1');
+        else ink.removeAttribute('data-ink-collapsed');
       });
       clone.querySelectorAll('.inline-photo-card.ink-annotating').forEach(c => c.classList.remove('ink-annotating'));
       clone.querySelectorAll('mark.search-hit').forEach(m => {

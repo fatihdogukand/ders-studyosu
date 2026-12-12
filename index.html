@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143528" />
-  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.15.6</title>
+  <title>Sohbet Okulu · Ders Çalışma Stüdyosu v4.15.7</title>
 
   <!-- 8 Eğitim & Okuma Yazı Tipi (Offline'da sistem fontlarına sorunsuz düşer) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -37,7 +37,7 @@
           </div>
           <div>
             <div class="brand-title">Sohbet Okulu</div>
-            <div class="brand-sub">Ders stüdyosu · v4.15.6</div>
+            <div class="brand-sub">Ders stüdyosu · v4.15.7</div>
           </div>
         </div>
         <button type="button" class="sidebar-collapse-icon" onclick="toggleSidebar(event)" title="Sol Paneli Daralt">◧</button>
@@ -583,11 +583,11 @@
     </div>
   </div>
 
-  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.15.6) -->
+  <!-- YEDEKLEME, BULUT SNAPSHOT & YÖNETİCİ ÇÖP KUTUSU (v4.15.7) -->
   <div class="modal-backdrop" id="backupModal">
     <div class="modal-box" style="max-width:680px;">
       <div class="modal-head">
-        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.15.6)</strong>
+        <strong>💾 Yedekleme, Bulut Yedekleri ve Sürüm Notları (v4.15.7)</strong>
         <button class="card-mini-btn" onclick="closeModal('backupModal')">✕ Kapat</button>
       </div>
 
@@ -642,7 +642,12 @@
         <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">📜 Sürüm Notları (Son 3 Güncelleme)</div>
 
         <div class="changelog-item">
-          <span class="changelog-ver">v4.15.6 — Sadece Kalem Modunda Parmakla Tuvalde Gezinme &amp; Seçim İzni (Güncel)</span>
+          <span class="changelog-ver">v4.15.7 — Katlanabilir Tuval Çekmecesi, PDF Çizim Seçeneği &amp; Standalone HTML Aç/Kapa (Güncel)</span>
+          Her çizim tuvalinin üst barına (<code>.so-ink-block-bar</code>) <code>▾</code>/<code>▸</code> <strong>Çekmece Aç/Kapa</strong> düğmesi eklendi; kapalı tuvaller (<code>data-ink-collapsed="1"</code>) not kaydında ve bulut eşitlemesinde korunarak tek ince şeride daralır. PDF / A4 yazdırma modalına <strong>Çizim Tuvalleri</strong> seçicisi (<code>Ekrandaki gibi</code> / <code>Tüm çizimleri açık bas</code> / <code>Tüm çizimleri gizle</code>) eklendi. Standalone HTML çıktısındaki çizim tuvalleri sıfır-JS yerel HTML5 <code>&lt;details&gt;</code>/<code>&lt;summary&gt;</code> çekmecesiyle sarılarak tüm cihazlarda tek tıkla açılıp kapanır hale getirildi.
+        </div>
+
+        <div class="changelog-item">
+          <span class="changelog-ver">v4.15.6 — Sadece Kalem Modunda Parmakla Tuvalde Gezinme &amp; Seçim İzni</span>
           <code>🖊️ Sadece Kalem</code> açıkken çizim/silgi/yapı/bant araçlarında parmak teması artık hiçbir çizim, silme, yerleştirme veya <code>preventDefault()</code> tetiklemez; <code>body.ink-pen-only-pan</code> ile tuval sahnesinde <code>touch-action: pan-x pan-y</code> aktif olarak geniş tuvalde sağa-sola ve sayfa boyunca yukarı-aşağı doğal gezinme sağlanır (yalnız stylus teması engeller). <code>Seçim (Kement / Alan)</code> aracına geçildiğinde <code>body.ink-select-touch</code> (<code>touch-action: none</code>) ile parmakla kement/alan taraması, seçme, taşıma, 8 noktadan boyutlandırma ve <code>↻</code> döndürme çalışır; kaleme/silgiye dönülünce anında parmakla gezinmeye geçilir.
         </div>
 
@@ -1072,10 +1077,20 @@
           <input type="checkbox" id="printFitTablesChk" checked onchange="refreshPrintOptimizerSummary()" />
           <span>Tabloları A4 genişliğine otomatik sığdır ve başlık satırını her sayfada tekrarla</span>
         </label>
-        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-          <input type="checkbox" id="printClosedTapesChk" onchange="refreshPrintOptimizerSummary()" />
-          <span>🎞️ Tekrar bantlarını kapalı bas (Çalışma Kağıdı)</span>
-        </label>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input type="checkbox" id="printClosedTapesChk" onchange="refreshPrintOptimizerSummary()" />
+            <span>🎞️ Tekrar bantlarını kapalı bas (Çalışma Kağıdı)</span>
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-weight:600;">
+            <span>🎨 Çizim Tuvalleri:</span>
+            <select id="soPrintInkMode" class="tool-btn" style="height:32px;padding:0 8px;font-weight:600;" onchange="refreshPrintOptimizerSummary()">
+              <option value="screen" selected>Ekrandaki gibi</option>
+              <option value="expand">Tüm çizimleri açık bas</option>
+              <option value="hide">Tüm çizimleri gizle</option>
+            </select>
+          </label>
+        </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:4px;">
           <button class="tool-btn" id="btnTogglePrintPreviewBadges" onclick="togglePrintPreviewBadges()">👁️ Sayfa Sınırlarını Göster</button>
           <button class="tool-btn active" onclick="executeSmartPrint()">🖨️ PDF Al / Yazdır</button>
